@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="">
+  <head>
+    <meta charset="utf-8">
+    <title>ControlBar</title>
+    <style>
+    .top-bar{
+      display:flex;
+      width:100%;
+      background-color:rgba(0.2,0.2,0.2,0.5)
+    }
+    .icon{
+      height: 32px;
+    }
+    .blank{
+      flex-grow:1;
+    }
+    .task-bar{
+      display:flex;
+
+    }
+
+    .status-bar{
+      display:flex;
+
+    }
+    </style>
+  </head>
+  <body style="margin:0 0 0 0;">
+    <div class="top-bar">
+      <img src='assets/sample-logo.png' class="icon">
+      <div class="task-bar">
+        <span>[Fav-1]</span>
+        <span>[Fav-2]</span>
+        <span>[Run-1]</span>
+      </div>
+
+      <div class="blank"></div>
+
+      <div class="status-bar">
+        <img src='assets/sample-notification.png' class="icon">
+        <span>[Network Stat.]</span>
+        <span class="clock">AM 10:37</span>
+      </div>
+    </div>
+  </body>
+</html>
