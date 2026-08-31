@@ -1,0 +1,65 @@
+#pragma once
+
+#include "pane/SignalListener.hpp"
+
+#include <memory>
+
+struct wlr_scene_tree;
+struct wlr_surface;
+struct wlr_xdg_toplevel;
+
+namespace pane {
+
+class Server;
+
+class View final {
+public:
+	static std::unique_ptr<View> create(Server& server,
+		wlr_xdg_toplevel* toplevel);
+	~View();
+
+	View(const View&) = delete;
+	View& operator=(const View&) = delete;
+
+	void focus(wlr_surface* surface);
+	void close();
+
+	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
+	[[nodiscard]] wlr_xdg_toplevel* toplevel() const noexcept {
+		return toplevel_;
+	}
+	[[nodiscard]] wlr_scene_tree* sceneTree() const noexcept {
+		return sceneTree_;
+	}
+
+private:
+	View(Server& server, wlr_xdg_toplevel* toplevel) noexcept;
+	bool initialize();
+
+	static void handleMap(wl_listener* listener, void* data);
+	static void handleUnmap(wl_listener* listener, void* data);
+	static void handleCommit(wl_listener* listener, void* data);
+	static void handleDestroy(wl_listener* listener, void* data);
+	static void handleRequestMove(wl_listener* listener, void* data);
+	static void handleRequestResize(wl_listener* listener, void* data);
+	static void handleRequestMaximize(wl_listener* listener, void* data);
+	static void handleRequestFullscreen(wl_listener* listener, void* data);
+	static void handleRequestMinimize(wl_listener* listener, void* data);
+
+	Server& server_;
+	wlr_xdg_toplevel* toplevel_{};
+	wlr_scene_tree* sceneTree_{};
+	bool mapped_{};
+	SignalListener mapListener_;
+	SignalListener unmapListener_;
+	SignalListener commitListener_;
+	SignalListener destroyListener_;
+	SignalListener requestMoveListener_;
+	SignalListener requestResizeListener_;
+	SignalListener requestMaximizeListener_;
+	SignalListener requestFullscreenListener_;
+	SignalListener requestMinimizeListener_;
+};
+
+} // namespace pane
+

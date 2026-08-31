@@ -1,0 +1,129 @@
+#pragma once
+
+#include "pane/SignalListener.hpp"
+
+#include <list>
+#include <memory>
+#include <cstdint>
+
+struct wl_display;
+struct wl_event_loop;
+struct wl_event_source;
+struct wlr_allocator;
+struct wlr_backend;
+struct wlr_compositor;
+struct wlr_data_device_manager;
+struct wlr_input_device;
+struct wlr_layer_shell_v1;
+struct wlr_layer_surface_v1;
+struct wlr_output;
+struct wlr_output_layout;
+struct wlr_renderer;
+struct wlr_scene;
+struct wlr_scene_output_layout;
+struct wlr_scene_tree;
+struct wlr_seat;
+struct wlr_subcompositor;
+struct wlr_surface;
+struct wlr_xdg_shell;
+struct wlr_xdg_toplevel;
+
+namespace pane {
+
+class Cursor;
+class Keyboard;
+class LayerSurface;
+class Output;
+class Pointer;
+class ShellProcess;
+class View;
+
+class Server final {
+public:
+	static std::unique_ptr<Server> create();
+	~Server();
+
+	Server(const Server&) = delete;
+	Server& operator=(const Server&) = delete;
+
+	bool run();
+	void terminate() noexcept;
+
+	[[nodiscard]] wl_display* display() const noexcept { return display_; }
+	[[nodiscard]] wl_event_loop* eventLoop() const noexcept { return eventLoop_; }
+	[[nodiscard]] wlr_allocator* allocator() const noexcept { return allocator_; }
+	[[nodiscard]] wlr_renderer* renderer() const noexcept { return renderer_; }
+	[[nodiscard]] wlr_output_layout* outputLayout() const noexcept {
+		return outputLayout_;
+	}
+	[[nodiscard]] wlr_scene* scene() const noexcept { return scene_; }
+	[[nodiscard]] wlr_scene_tree* viewTree() const noexcept { return viewTree_; }
+	[[nodiscard]] wlr_scene_tree* layerTree(std::uint32_t layer) const noexcept;
+	[[nodiscard]] wlr_scene_output_layout* sceneOutputLayout() const noexcept {
+		return sceneOutputLayout_;
+	}
+	[[nodiscard]] wlr_seat* seat() const noexcept { return seat_; }
+	[[nodiscard]] Cursor& cursor() const noexcept { return *cursor_; }
+
+	void updateSeatCapabilities() noexcept;
+	void focusSurface(wlr_surface* surface);
+	void focusNext(View* current);
+	[[nodiscard]] View* viewForSurface(wlr_surface* surface) const noexcept;
+
+	void removeOutput(Output& output);
+	void removeView(View& view);
+	void removePointer(Pointer& pointer);
+	void removeKeyboard(Keyboard& keyboard);
+	void removeLayerSurface(LayerSurface& surface);
+
+private:
+	Server() noexcept;
+	bool initialize();
+	bool createProtocolGlobals();
+
+	static void handleNewOutput(wl_listener* listener, void* data);
+	static void handleNewInput(wl_listener* listener, void* data);
+	static void handleNewToplevel(wl_listener* listener, void* data);
+	static void handleNewLayerSurface(wl_listener* listener, void* data);
+	static void handleRequestSelection(wl_listener* listener, void* data);
+	static int handleTerminateSignal(int signalNumber, void* data);
+
+	wl_display* display_{};
+	wl_event_loop* eventLoop_{};
+	wl_event_source* sigintSource_{};
+	wl_event_source* sigtermSource_{};
+	wlr_backend* backend_{};
+	wlr_renderer* renderer_{};
+	wlr_allocator* allocator_{};
+
+	wlr_compositor* compositor_{};
+	wlr_subcompositor* subcompositor_{};
+	wlr_data_device_manager* dataDeviceManager_{};
+	wlr_xdg_shell* xdgShell_{};
+	wlr_layer_shell_v1* layerShell_{};
+	wlr_output_layout* outputLayout_{};
+	wlr_scene* scene_{};
+	wlr_scene_tree* backgroundLayer_{};
+	wlr_scene_tree* bottomLayer_{};
+	wlr_scene_tree* viewTree_{};
+	wlr_scene_tree* topLayer_{};
+	wlr_scene_tree* overlayLayer_{};
+	wlr_scene_output_layout* sceneOutputLayout_{};
+	wlr_seat* seat_{};
+	std::unique_ptr<Cursor> cursor_;
+	std::unique_ptr<ShellProcess> shellProcess_;
+
+	std::list<std::unique_ptr<Output>> outputs_;
+	std::list<std::unique_ptr<View>> views_;
+	std::list<std::unique_ptr<Pointer>> pointers_;
+	std::list<std::unique_ptr<Keyboard>> keyboards_;
+	std::list<std::unique_ptr<LayerSurface>> layerSurfaces_;
+
+	SignalListener newOutputListener_;
+	SignalListener newInputListener_;
+	SignalListener newToplevelListener_;
+	SignalListener newLayerSurfaceListener_;
+	SignalListener requestSelectionListener_;
+};
+
+} // namespace pane

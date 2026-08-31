@@ -1,0 +1,112 @@
+#include "pane/LayerSurface.hpp"
+
+#include "pane/Server.hpp"
+#include "pane/Wlroots.hpp"
+
+namespace pane {
+
+LayerSurface::LayerSurface(Server& server,
+		wlr_layer_surface_v1* layerSurface) noexcept
+	: server_{server}, layerSurface_{layerSurface},
+	  commitListener_{this, &LayerSurface::handleCommit},
+	  mapListener_{this, &LayerSurface::handleMap},
+	  unmapListener_{this, &LayerSurface::handleUnmap},
+	  destroyListener_{this, &LayerSurface::handleDestroy} {}
+
+std::unique_ptr<LayerSurface> LayerSurface::create(Server& server,
+		wlr_layer_surface_v1* layerSurface) {
+	auto surface = std::unique_ptr<LayerSurface>{
+		new LayerSurface{server, layerSurface}};
+	return surface->initialize() ? std::move(surface) : nullptr;
+}
+
+bool LayerSurface::initialize() {
+	if (!layerSurface_->output) {
+		layerSurface_->output = wlr_output_layout_get_center_output(
+			server_.outputLayout());
+	}
+	if (!layerSurface_->output) {
+		wlr_log(WLR_ERROR, "Cannot place layer surface without an output");
+		return false;
+	}
+
+	sceneLayerSurface_ = wlr_scene_layer_surface_v1_create(
+		server_.layerTree(layerSurface_->pending.layer), layerSurface_);
+	if (!sceneLayerSurface_) {
+		return false;
+	}
+	commitListener_.connect(layerSurface_->surface->events.commit);
+	mapListener_.connect(layerSurface_->surface->events.map);
+	unmapListener_.connect(layerSurface_->surface->events.unmap);
+	destroyListener_.connect(layerSurface_->events.destroy);
+	return true;
+}
+
+LayerSurface::~LayerSurface() {
+	commitListener_.disconnect();
+	mapListener_.disconnect();
+	unmapListener_.disconnect();
+	destroyListener_.disconnect();
+	if (sceneLayerSurface_) {
+		wlr_scene_node_destroy(&sceneLayerSurface_->tree->node);
+		sceneLayerSurface_ = nullptr;
+	}
+}
+
+bool LayerSurface::owns(wlr_surface* surface) const noexcept {
+	return layerSurface_ && surface &&
+		wlr_surface_get_root_surface(surface) == layerSurface_->surface;
+}
+
+void LayerSurface::configure() {
+	if (!sceneLayerSurface_ || !layerSurface_->output) {
+		return;
+	}
+	wlr_scene_tree* targetLayer =
+		server_.layerTree(layerSurface_->current.layer);
+	if (sceneLayerSurface_->tree->node.parent != targetLayer) {
+		wlr_scene_node_reparent(&sceneLayerSurface_->tree->node, targetLayer);
+	}
+	wlr_box fullArea{};
+	wlr_output_layout_get_box(server_.outputLayout(), layerSurface_->output,
+		&fullArea);
+	wlr_box usableArea = fullArea;
+	wlr_scene_layer_surface_v1_configure(sceneLayerSurface_, &fullArea,
+		&usableArea);
+}
+
+void LayerSurface::handleCommit(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& surface = SignalListener::owner<LayerSurface>(listener);
+	surface.configure();
+}
+
+void LayerSurface::handleMap(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& surface = SignalListener::owner<LayerSurface>(listener);
+	if (surface.layerSurface_->current.keyboard_interactive !=
+			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
+		surface.server_.focusSurface(surface.layerSurface_->surface);
+	}
+}
+
+void LayerSurface::handleUnmap(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& surface = SignalListener::owner<LayerSurface>(listener);
+	if (surface.owns(
+			surface.server_.seat()->keyboard_state.focused_surface)) {
+		surface.server_.focusNext(nullptr);
+	}
+}
+
+void LayerSurface::handleDestroy(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& surface = SignalListener::owner<LayerSurface>(listener);
+	Server& server = surface.server_;
+	// The scene helper destroys its tree from the same layer-surface signal.
+	surface.sceneLayerSurface_ = nullptr;
+	surface.layerSurface_ = nullptr;
+	server.removeLayerSurface(surface);
+}
+
+} // namespace pane

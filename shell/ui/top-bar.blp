@@ -1,0 +1,63 @@
+using Gtk 4.0;
+
+Gtk.ApplicationWindow top_bar {
+  name: "pane-top-bar";
+  title: _("Pane Shell Top Bar");
+  decorated: false;
+  deletable: false;
+  resizable: false;
+  default-width: 0;
+  default-height: 44;
+
+  Gtk.CenterBox {
+    margin-start: 8;
+    margin-end: 8;
+    margin-top: 4;
+    margin-bottom: 4;
+
+    [start]
+    Gtk.Box {
+      spacing: 6;
+
+      Gtk.Button launcher_button {
+        tooltip-text: _("Open applications");
+        icon-name: "view-app-grid-symbolic";
+      }
+
+      Gtk.Label {
+        label: _("Pane");
+
+        styles [
+          "pane-brand",
+        ]
+      }
+    }
+
+    [center]
+    Gtk.Label workspace_label {
+      label: _("Workspace 1");
+
+      styles [
+        "pane-workspace",
+      ]
+    }
+
+    [end]
+    Gtk.Box {
+      spacing: 6;
+
+      Gtk.Label clock_label {
+        label: _("--:--");
+
+        styles [
+          "pane-clock",
+        ]
+      }
+
+      Gtk.Button control_button {
+        tooltip-text: _("Open quick controls");
+        icon-name: "emblem-system-symbolic";
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+using Gtk 4.0;
+
+Gtk.ApplicationWindow launcher_panel {
+  name: "pane-launcher-panel";
+  title: _("Applications");
+  decorated: false;
+  resizable: true;
+  default-width: 360;
+  default-height: 0;
+
+  Gtk.Box {
+    orientation: vertical;
+    spacing: 12;
+    margin-start: 16;
+    margin-end: 16;
+    margin-top: 16;
+    margin-bottom: 16;
+
+    Gtk.Box {
+      spacing: 8;
+
+      Gtk.Label {
+        label: _("Applications");
+        xalign: 0.0;
+        hexpand: true;
+
+        styles [
+          "title-2",
+        ]
+      }
+
+      Gtk.Button launcher_close_button {
+        tooltip-text: _("Close launcher");
+        icon-name: "window-close-symbolic";
+      }
+    }
+
+    Gtk.SearchEntry launcher_search {
+      placeholder-text: _("Search applications");
+      hexpand: true;
+    }
+
+    Gtk.ScrolledWindow {
+      vexpand: true;
+      hscrollbar-policy: never;
+
+      Gtk.ListBox launcher_list {
+        selection-mode: none;
+
+        styles [
+          "navigation-sidebar",
+        ]
+      }
+    }
+  }
+}

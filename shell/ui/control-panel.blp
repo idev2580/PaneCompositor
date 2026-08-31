@@ -1,0 +1,111 @@
+using Gtk 4.0;
+
+Gtk.ApplicationWindow control_panel {
+  name: "pane-control-panel";
+  title: _("Quick Controls");
+  decorated: false;
+  resizable: false;
+  default-width: 360;
+  default-height: 0;
+
+  Gtk.Box {
+    orientation: vertical;
+    spacing: 16;
+    margin-start: 18;
+    margin-end: 18;
+    margin-top: 16;
+    margin-bottom: 18;
+
+    Gtk.Box {
+      spacing: 8;
+
+      Gtk.Label {
+        label: _("Quick Controls");
+        xalign: 0.0;
+        hexpand: true;
+
+        styles [
+          "title-2",
+        ]
+      }
+
+      Gtk.Button control_close_button {
+        tooltip-text: _("Close quick controls");
+        icon-name: "window-close-symbolic";
+      }
+    }
+
+    Gtk.Box {
+      orientation: vertical;
+      spacing: 12;
+
+      Gtk.Box {
+        homogeneous: true;
+        spacing: 12;
+
+        Gtk.ToggleButton wifi_toggle {
+          label: _("Wi-Fi");
+          active: true;
+        }
+
+        Gtk.ToggleButton bluetooth_toggle {
+          label: _("Bluetooth");
+        }
+      }
+
+      Gtk.Box {
+        homogeneous: true;
+        spacing: 12;
+
+        Gtk.ToggleButton night_light_toggle {
+          label: _("Night Light");
+        }
+
+        Gtk.ToggleButton do_not_disturb_toggle {
+          label: _("Do Not Disturb");
+        }
+      }
+    }
+
+    Gtk.Separator {}
+
+    Gtk.Label {
+      label: _("Volume");
+      xalign: 0.0;
+
+      styles [
+        "heading",
+      ]
+    }
+
+    Gtk.Scale volume_scale {
+      orientation: horizontal;
+      draw-value: false;
+      hexpand: true;
+
+    }
+
+    Gtk.Label {
+      label: _("Brightness");
+      xalign: 0.0;
+
+      styles [
+        "heading",
+      ]
+    }
+
+    Gtk.Scale brightness_scale {
+      orientation: horizontal;
+      draw-value: false;
+      hexpand: true;
+
+    }
+
+    Gtk.Separator {}
+
+    Gtk.Button settings_button {
+      label: _("Open Settings");
+      hexpand: true;
+    }
+  }
+}
