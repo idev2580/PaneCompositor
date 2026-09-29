@@ -2,7 +2,9 @@
 
 #include "pane/SignalListener.hpp"
 
+#include <cstdint>
 #include <memory>
+#include <optional>
 
 struct wlr_layer_surface_v1;
 struct wlr_scene_layer_surface_v1;
@@ -36,9 +38,25 @@ private:
 	static void handleUnmap(wl_listener* listener, void* data);
 	static void handleDestroy(wl_listener* listener, void* data);
 
+	struct ConfigureSnapshot {
+		std::uint32_t desiredWidth{};
+		std::uint32_t desiredHeight{};
+		std::uint32_t anchor{};
+		std::uint32_t actualWidth{};
+		std::uint32_t actualHeight{};
+		int areaX{};
+		int areaY{};
+		int areaWidth{};
+		int areaHeight{};
+		bool operator==(const ConfigureSnapshot&) const = default;
+	};
+
 	Server& server_;
 	wlr_layer_surface_v1* layerSurface_{};
 	wlr_scene_layer_surface_v1* sceneLayerSurface_{};
+	// Inputs of the last configure already traced. Empty until the first
+	// configure, so the trace fires once at startup and then only on change.
+	std::optional<ConfigureSnapshot> lastTraced_{};
 	SignalListener commitListener_;
 	SignalListener mapListener_;
 	SignalListener unmapListener_;

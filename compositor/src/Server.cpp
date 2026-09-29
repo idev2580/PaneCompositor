@@ -71,6 +71,12 @@ bool Server::initialize() {
 	if (!outputLayout_ || !scene_) {
 		return false;
 	}
+	// Direct scan-out needs a single output-sized scene entry, which cannot
+	// happen with the always-visible TopBar. Keep it off so backends do not
+	// log a failed scan-out probe ("Primary buffer size mismatch") on frames
+	// showing only shell surfaces. (WLR_PRIVATE is a plain member name, not
+	// a macro; there is no public setter in wlroots 0.20.)
+	scene_->WLR_PRIVATE.direct_scanout = false;
 	backgroundLayer_ = wlr_scene_tree_create(&scene_->tree);
 	bottomLayer_ = wlr_scene_tree_create(&scene_->tree);
 	viewTree_ = wlr_scene_tree_create(&scene_->tree);

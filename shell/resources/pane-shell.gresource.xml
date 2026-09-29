@@ -2,6 +2,7 @@
 <gresources>
   <gresource prefix="/org/pane/shell">
     <file alias="ui/top-bar.ui">top-bar.ui</file>
+    <file alias="ui/clock-widget.ui">clock-widget.ui</file>
     <file alias="ui/launcher-panel.ui">launcher-panel.ui</file>
     <file alias="ui/control-panel.ui">control-panel.ui</file>
     <file alias="style.css">style.css</file>

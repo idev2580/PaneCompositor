@@ -1,0 +1,97 @@
+{
+	"configurations" : 
+	[
+		{
+			"abstractTargets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "PkgConfig::GTK4_LAYER_SHELL::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-PkgConfig__GTK4_LAYER_SHELL-Debug-ce005e4f193c252396aa.json",
+					"name" : "PkgConfig::GTK4_LAYER_SHELL",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "PkgConfig::GTKMM::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-PkgConfig__GTKMM-Debug-68d6240287694ac8e64a.json",
+					"name" : "PkgConfig::GTKMM",
+					"projectIndex" : 0
+				}
+			],
+			"directories" : 
+			[
+				{
+					"abstractTargetIndexes" : 
+					[
+						0,
+						1
+					],
+					"build" : ".",
+					"hasInstallRule" : true,
+					"jsonFile" : "directory-.-Debug-5fef432d541f92bd992e.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.24"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0,
+						1
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"abstractTargetIndexes" : 
+					[
+						0,
+						1
+					],
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "PaneShell",
+					"targetIndexes" : 
+					[
+						0,
+						1
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "pane-shell::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-pane-shell-Debug-7320eb72ea87a16d5b8d.json",
+					"name" : "pane-shell",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "pane-shell-ui-lint::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-pane-shell-ui-lint-Debug-b15d7f022fe49c1c0d3a.json",
+					"name" : "pane-shell-ui-lint",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "/home/server/projects/PaneCompositor/shell/build",
+		"source" : "/home/server/projects/PaneCompositor/shell"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 11
+	}
+}

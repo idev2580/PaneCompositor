@@ -71,6 +71,23 @@ void LayerSurface::configure() {
 	wlr_output_layout_get_box(server_.outputLayout(), layerSurface_->output,
 		&fullArea);
 	wlr_box usableArea = fullArea;
+	// Traces the client request vs. the sent configure, but only when the
+	// inputs change, so steady-state frames stay quiet.
+	const ConfigureSnapshot snapshot{
+		layerSurface_->current.desired_width,
+		layerSurface_->current.desired_height, layerSurface_->current.anchor,
+		layerSurface_->current.actual_width,
+		layerSurface_->current.actual_height, fullArea.x, fullArea.y,
+		fullArea.width, fullArea.height};
+	if (!lastTraced_ || *lastTraced_ != snapshot) {
+		wlr_log(WLR_DEBUG,
+			"Configuring layer surface: desired=%ux%u anchor=%u "
+			"actual=%ux%u area=(%d,%d %dx%d)",
+			snapshot.desiredWidth, snapshot.desiredHeight, snapshot.anchor,
+			snapshot.actualWidth, snapshot.actualHeight, snapshot.areaX,
+			snapshot.areaY, snapshot.areaWidth, snapshot.areaHeight);
+		lastTraced_ = snapshot;
+	}
 	wlr_scene_layer_surface_v1_configure(sceneLayerSurface_, &fullArea,
 		&usableArea);
 }

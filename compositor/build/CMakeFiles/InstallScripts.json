@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/server/projects/PaneCompositor/compositor/build/cmake_install.cmake",
+		"/home/server/projects/PaneCompositor/compositor/build/shell/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

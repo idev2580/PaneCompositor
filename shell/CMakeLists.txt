@@ -12,6 +12,7 @@ pkg_check_modules(GTK4_LAYER_SHELL REQUIRED IMPORTED_TARGET gtk4-layer-shell-0)
 
 set(BLUEPRINT_NAMES
     top-bar
+    clock-widget
     launcher-panel
     control-panel
 )
@@ -54,6 +55,7 @@ add_executable(pane-shell
     src/main.cpp
     src/ShellApplication.cpp
     src/TopBar.cpp
+    src/ClockWidget.cpp
     src/LauncherPanel.cpp
     src/ControlPanel.cpp
     "${RESOURCE_C}"
@@ -78,6 +80,7 @@ target_link_libraries(pane-shell PRIVATE
 add_custom_target(pane-shell-ui-lint
     COMMAND "${BLUEPRINT_COMPILER}" lint
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/top-bar.blp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ui/clock-widget.blp"
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/launcher-panel.blp"
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/control-panel.blp"
     COMMENT "Linting Pane Shell Blueprint files"

@@ -5,11 +5,12 @@ Gtk.ApplicationWindow top_bar {
   title: _("Pane Shell Top Bar");
   decorated: false;
   deletable: false;
-  resizable: false;
+  resizable: true;
   default-width: 0;
   default-height: 44;
 
   Gtk.CenterBox {
+    hexpand: true;
     margin-start: 8;
     margin-end: 8;
     margin-top: 4;
@@ -46,12 +47,8 @@ Gtk.ApplicationWindow top_bar {
     Gtk.Box {
       spacing: 6;
 
-      Gtk.Label clock_label {
-        label: _("--:--");
-
-        styles [
-          "pane-clock",
-        ]
+      Gtk.Box clock_slot {
+        spacing: 6;
       }
 
       Gtk.Button control_button {

@@ -1,19 +1,21 @@
 #pragma once
 
 #include <glibmm/refptr.h>
-#include <sigc++/connection.h>
 
 #include <functional>
+#include <memory>
 
 namespace Gtk {
 class Application;
 class ApplicationWindow;
+class Box;
 class Builder;
 class Button;
-class Label;
 }
 
 namespace pane::shell {
+
+class ClockWidget;
 
 class TopBar final {
 public:
@@ -28,14 +30,12 @@ public:
 	void show();
 
 private:
-	bool updateClock();
-
 	Glib::RefPtr<Gtk::Builder> builder_;
 	Gtk::ApplicationWindow* window_{};
 	Gtk::Button* launcherButton_{};
 	Gtk::Button* controlButton_{};
-	Gtk::Label* clockLabel_{};
-	sigc::connection clockConnection_;
+	Gtk::Box* clockSlot_{};
+	std::unique_ptr<ClockWidget> clock_;
 };
 
 } // namespace pane::shell

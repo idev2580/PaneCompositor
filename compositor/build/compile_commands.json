@@ -1,0 +1,92 @@
+[
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/main.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/main.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/main.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/main.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/Server.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/Server.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/Server.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/Server.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/Output.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/Output.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/Output.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/Output.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/View.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/View.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/View.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/View.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/Cursor.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/Cursor.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/Cursor.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/Cursor.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/Pointer.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/Pointer.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/Pointer.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/Pointer.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/Keyboard.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/Keyboard.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/Keyboard.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/Keyboard.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/LayerSurface.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/LayerSurface.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/LayerSurface.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/LayerSurface.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -DWLR_USE_UNSTABLE -I/home/server/projects/PaneCompositor/compositor/include -isystem /home/server/projects/PaneCompositor/compositor/build/wlroots-cxx-compat -isystem /usr/include/wlroots-0.20 -isystem /usr/include/wayland -isystem /usr/include/libxkbcommon -isystem /usr/include/pixman-1 -isystem /usr/include/libdisplay-info -isystem /usr/include/libdrm -isystem /usr/include/libinput -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -o CMakeFiles/pane-compositor.dir/src/ShellProcess.cpp.o -c /home/server/projects/PaneCompositor/compositor/src/ShellProcess.cpp",
+  "file": "/home/server/projects/PaneCompositor/compositor/src/ShellProcess.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/CMakeFiles/pane-compositor.dir/src/ShellProcess.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -I/home/server/projects/PaneCompositor/shell/include -isystem /usr/include/gtk4-layer-shell -isystem /usr/include/gtk-4.0 -isystem /usr/include/pango-1.0 -isystem /usr/include/fribidi -isystem /usr/include/harfbuzz -isystem /usr/include/gdk-pixbuf-2.0 -isystem /usr/include/glycin-2 -isystem /usr/include/libseccomp -isystem /usr/include/cairo -isystem /usr/include/libpng16 -isystem /usr/include/freetype2 -isystem /usr/include/pixman-1 -isystem /usr/include/graphene-1.0 -isystem /usr/lib64/graphene-1.0/include -isystem /usr/include/glib-2.0 -isystem /usr/lib64/glib-2.0/include -isystem /usr/include/libmount -isystem /usr/include/blkid -isystem /usr/include/libxkbcommon -isystem /usr/include/wayland -isystem /usr/include/gtkmm-4.0 -isystem /usr/lib64/gtkmm-4.0/include -isystem /usr/include/pangomm-2.48 -isystem /usr/lib64/pangomm-2.48/include -isystem /usr/include/giomm-2.68 -isystem /usr/lib64/giomm-2.68/include -isystem /usr/include/glibmm-2.68 -isystem /usr/lib64/glibmm-2.68/include -isystem /usr/include/gio-unix-2.0 -isystem /usr/include/cairomm-1.16 -isystem /usr/lib64/cairomm-1.16/include -isystem /usr/include/sigc++-3.0 -isystem /usr/lib64/sigc++-3.0/include -isystem /usr/include/gtk-4.0/unix-print -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -mfpmath=sse -msse -msse2 -pthread -DWITH_GZFILEOP -o shell/CMakeFiles/pane-shell.dir/src/main.cpp.o -c /home/server/projects/PaneCompositor/shell/src/main.cpp",
+  "file": "/home/server/projects/PaneCompositor/shell/src/main.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/shell/CMakeFiles/pane-shell.dir/src/main.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -I/home/server/projects/PaneCompositor/shell/include -isystem /usr/include/gtk4-layer-shell -isystem /usr/include/gtk-4.0 -isystem /usr/include/pango-1.0 -isystem /usr/include/fribidi -isystem /usr/include/harfbuzz -isystem /usr/include/gdk-pixbuf-2.0 -isystem /usr/include/glycin-2 -isystem /usr/include/libseccomp -isystem /usr/include/cairo -isystem /usr/include/libpng16 -isystem /usr/include/freetype2 -isystem /usr/include/pixman-1 -isystem /usr/include/graphene-1.0 -isystem /usr/lib64/graphene-1.0/include -isystem /usr/include/glib-2.0 -isystem /usr/lib64/glib-2.0/include -isystem /usr/include/libmount -isystem /usr/include/blkid -isystem /usr/include/libxkbcommon -isystem /usr/include/wayland -isystem /usr/include/gtkmm-4.0 -isystem /usr/lib64/gtkmm-4.0/include -isystem /usr/include/pangomm-2.48 -isystem /usr/lib64/pangomm-2.48/include -isystem /usr/include/giomm-2.68 -isystem /usr/lib64/giomm-2.68/include -isystem /usr/include/glibmm-2.68 -isystem /usr/lib64/glibmm-2.68/include -isystem /usr/include/gio-unix-2.0 -isystem /usr/include/cairomm-1.16 -isystem /usr/lib64/cairomm-1.16/include -isystem /usr/include/sigc++-3.0 -isystem /usr/lib64/sigc++-3.0/include -isystem /usr/include/gtk-4.0/unix-print -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -mfpmath=sse -msse -msse2 -pthread -DWITH_GZFILEOP -o shell/CMakeFiles/pane-shell.dir/src/ShellApplication.cpp.o -c /home/server/projects/PaneCompositor/shell/src/ShellApplication.cpp",
+  "file": "/home/server/projects/PaneCompositor/shell/src/ShellApplication.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/shell/CMakeFiles/pane-shell.dir/src/ShellApplication.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -I/home/server/projects/PaneCompositor/shell/include -isystem /usr/include/gtk4-layer-shell -isystem /usr/include/gtk-4.0 -isystem /usr/include/pango-1.0 -isystem /usr/include/fribidi -isystem /usr/include/harfbuzz -isystem /usr/include/gdk-pixbuf-2.0 -isystem /usr/include/glycin-2 -isystem /usr/include/libseccomp -isystem /usr/include/cairo -isystem /usr/include/libpng16 -isystem /usr/include/freetype2 -isystem /usr/include/pixman-1 -isystem /usr/include/graphene-1.0 -isystem /usr/lib64/graphene-1.0/include -isystem /usr/include/glib-2.0 -isystem /usr/lib64/glib-2.0/include -isystem /usr/include/libmount -isystem /usr/include/blkid -isystem /usr/include/libxkbcommon -isystem /usr/include/wayland -isystem /usr/include/gtkmm-4.0 -isystem /usr/lib64/gtkmm-4.0/include -isystem /usr/include/pangomm-2.48 -isystem /usr/lib64/pangomm-2.48/include -isystem /usr/include/giomm-2.68 -isystem /usr/lib64/giomm-2.68/include -isystem /usr/include/glibmm-2.68 -isystem /usr/lib64/glibmm-2.68/include -isystem /usr/include/gio-unix-2.0 -isystem /usr/include/cairomm-1.16 -isystem /usr/lib64/cairomm-1.16/include -isystem /usr/include/sigc++-3.0 -isystem /usr/lib64/sigc++-3.0/include -isystem /usr/include/gtk-4.0/unix-print -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -mfpmath=sse -msse -msse2 -pthread -DWITH_GZFILEOP -o shell/CMakeFiles/pane-shell.dir/src/TopBar.cpp.o -c /home/server/projects/PaneCompositor/shell/src/TopBar.cpp",
+  "file": "/home/server/projects/PaneCompositor/shell/src/TopBar.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/shell/CMakeFiles/pane-shell.dir/src/TopBar.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -I/home/server/projects/PaneCompositor/shell/include -isystem /usr/include/gtk4-layer-shell -isystem /usr/include/gtk-4.0 -isystem /usr/include/pango-1.0 -isystem /usr/include/fribidi -isystem /usr/include/harfbuzz -isystem /usr/include/gdk-pixbuf-2.0 -isystem /usr/include/glycin-2 -isystem /usr/include/libseccomp -isystem /usr/include/cairo -isystem /usr/include/libpng16 -isystem /usr/include/freetype2 -isystem /usr/include/pixman-1 -isystem /usr/include/graphene-1.0 -isystem /usr/lib64/graphene-1.0/include -isystem /usr/include/glib-2.0 -isystem /usr/lib64/glib-2.0/include -isystem /usr/include/libmount -isystem /usr/include/blkid -isystem /usr/include/libxkbcommon -isystem /usr/include/wayland -isystem /usr/include/gtkmm-4.0 -isystem /usr/lib64/gtkmm-4.0/include -isystem /usr/include/pangomm-2.48 -isystem /usr/lib64/pangomm-2.48/include -isystem /usr/include/giomm-2.68 -isystem /usr/lib64/giomm-2.68/include -isystem /usr/include/glibmm-2.68 -isystem /usr/lib64/glibmm-2.68/include -isystem /usr/include/gio-unix-2.0 -isystem /usr/include/cairomm-1.16 -isystem /usr/lib64/cairomm-1.16/include -isystem /usr/include/sigc++-3.0 -isystem /usr/lib64/sigc++-3.0/include -isystem /usr/include/gtk-4.0/unix-print -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -mfpmath=sse -msse -msse2 -pthread -DWITH_GZFILEOP -o shell/CMakeFiles/pane-shell.dir/src/LauncherPanel.cpp.o -c /home/server/projects/PaneCompositor/shell/src/LauncherPanel.cpp",
+  "file": "/home/server/projects/PaneCompositor/shell/src/LauncherPanel.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/shell/CMakeFiles/pane-shell.dir/src/LauncherPanel.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/g++ -I/home/server/projects/PaneCompositor/shell/include -isystem /usr/include/gtk4-layer-shell -isystem /usr/include/gtk-4.0 -isystem /usr/include/pango-1.0 -isystem /usr/include/fribidi -isystem /usr/include/harfbuzz -isystem /usr/include/gdk-pixbuf-2.0 -isystem /usr/include/glycin-2 -isystem /usr/include/libseccomp -isystem /usr/include/cairo -isystem /usr/include/libpng16 -isystem /usr/include/freetype2 -isystem /usr/include/pixman-1 -isystem /usr/include/graphene-1.0 -isystem /usr/lib64/graphene-1.0/include -isystem /usr/include/glib-2.0 -isystem /usr/lib64/glib-2.0/include -isystem /usr/include/libmount -isystem /usr/include/blkid -isystem /usr/include/libxkbcommon -isystem /usr/include/wayland -isystem /usr/include/gtkmm-4.0 -isystem /usr/lib64/gtkmm-4.0/include -isystem /usr/include/pangomm-2.48 -isystem /usr/lib64/pangomm-2.48/include -isystem /usr/include/giomm-2.68 -isystem /usr/lib64/giomm-2.68/include -isystem /usr/include/glibmm-2.68 -isystem /usr/lib64/glibmm-2.68/include -isystem /usr/include/gio-unix-2.0 -isystem /usr/include/cairomm-1.16 -isystem /usr/lib64/cairomm-1.16/include -isystem /usr/include/sigc++-3.0 -isystem /usr/lib64/sigc++-3.0/include -isystem /usr/include/gtk-4.0/unix-print -g -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -mfpmath=sse -msse -msse2 -pthread -DWITH_GZFILEOP -o shell/CMakeFiles/pane-shell.dir/src/ControlPanel.cpp.o -c /home/server/projects/PaneCompositor/shell/src/ControlPanel.cpp",
+  "file": "/home/server/projects/PaneCompositor/shell/src/ControlPanel.cpp",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/shell/CMakeFiles/pane-shell.dir/src/ControlPanel.cpp.o"
+},
+{
+  "directory": "/home/server/projects/PaneCompositor/compositor/build",
+  "command": "/usr/bin/gcc -I/home/server/projects/PaneCompositor/shell/include -isystem /usr/include/gtk4-layer-shell -isystem /usr/include/gtk-4.0 -isystem /usr/include/pango-1.0 -isystem /usr/include/fribidi -isystem /usr/include/harfbuzz -isystem /usr/include/gdk-pixbuf-2.0 -isystem /usr/include/glycin-2 -isystem /usr/include/libseccomp -isystem /usr/include/cairo -isystem /usr/include/libpng16 -isystem /usr/include/freetype2 -isystem /usr/include/pixman-1 -isystem /usr/include/graphene-1.0 -isystem /usr/lib64/graphene-1.0/include -isystem /usr/include/glib-2.0 -isystem /usr/lib64/glib-2.0/include -isystem /usr/include/libmount -isystem /usr/include/blkid -isystem /usr/include/libxkbcommon -isystem /usr/include/wayland -isystem /usr/include/gtkmm-4.0 -isystem /usr/lib64/gtkmm-4.0/include -isystem /usr/include/pangomm-2.48 -isystem /usr/lib64/pangomm-2.48/include -isystem /usr/include/giomm-2.68 -isystem /usr/lib64/giomm-2.68/include -isystem /usr/include/glibmm-2.68 -isystem /usr/lib64/glibmm-2.68/include -isystem /usr/include/gio-unix-2.0 -isystem /usr/include/cairomm-1.16 -isystem /usr/lib64/cairomm-1.16/include -isystem /usr/include/sigc++-3.0 -isystem /usr/lib64/sigc++-3.0/include -isystem /usr/include/gtk-4.0/unix-print -g -mfpmath=sse -msse -msse2 -pthread -DWITH_GZFILEOP -o shell/CMakeFiles/pane-shell.dir/generated/pane-shell-resources.c.o -c /home/server/projects/PaneCompositor/compositor/build/shell/generated/pane-shell-resources.c",
+  "file": "/home/server/projects/PaneCompositor/compositor/build/shell/generated/pane-shell-resources.c",
+  "output": "/home/server/projects/PaneCompositor/compositor/build/shell/CMakeFiles/pane-shell.dir/generated/pane-shell-resources.c.o"
+}
+]

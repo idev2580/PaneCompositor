@@ -1,0 +1,173 @@
+{
+	"configurations" : 
+	[
+		{
+			"abstractTargets" : 
+			[
+				{
+					"directoryIndex" : 1,
+					"id" : "PkgConfig::GTK4_LAYER_SHELL::@1853d830bb945de99790",
+					"jsonFile" : "target-PkgConfig__GTK4_LAYER_SHELL-Debug-c755d1d8c9628e857205.json",
+					"name" : "PkgConfig::GTK4_LAYER_SHELL",
+					"projectIndex" : 1
+				},
+				{
+					"directoryIndex" : 1,
+					"id" : "PkgConfig::GTKMM::@1853d830bb945de99790",
+					"jsonFile" : "target-PkgConfig__GTKMM-Debug-f2b293c8fa72ea839d15.json",
+					"name" : "PkgConfig::GTKMM",
+					"projectIndex" : 1
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "PkgConfig::WAYLAND_SERVER::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-PkgConfig__WAYLAND_SERVER-Debug-7c948db75db19989628c.json",
+					"name" : "PkgConfig::WAYLAND_SERVER",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "PkgConfig::WLROOTS::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-PkgConfig__WLROOTS-Debug-7387e28d08c17741faf8.json",
+					"name" : "PkgConfig::WLROOTS",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "PkgConfig::XKBCOMMON::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-PkgConfig__XKBCOMMON-Debug-c87022b803b1877b3fc7.json",
+					"name" : "PkgConfig::XKBCOMMON",
+					"projectIndex" : 0
+				}
+			],
+			"directories" : 
+			[
+				{
+					"abstractTargetIndexes" : 
+					[
+						2,
+						3,
+						4
+					],
+					"build" : ".",
+					"childIndexes" : 
+					[
+						1
+					],
+					"hasInstallRule" : true,
+					"jsonFile" : "directory-.-Debug-e1d7064ef9b73fd6e564.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.24"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0
+					]
+				},
+				{
+					"abstractTargetIndexes" : 
+					[
+						0,
+						1
+					],
+					"build" : "shell",
+					"hasInstallRule" : true,
+					"jsonFile" : "directory-shell-Debug-4aca4ffd3abaab1bb7a7.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.24"
+					},
+					"parentIndex" : 0,
+					"projectIndex" : 1,
+					"source" : "/home/server/projects/PaneCompositor/shell",
+					"targetIndexes" : 
+					[
+						1,
+						2
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"abstractTargetIndexes" : 
+					[
+						2,
+						3,
+						4
+					],
+					"childIndexes" : 
+					[
+						1
+					],
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "PaneCompositor",
+					"targetIndexes" : 
+					[
+						0
+					]
+				},
+				{
+					"abstractTargetIndexes" : 
+					[
+						0,
+						1
+					],
+					"directoryIndexes" : 
+					[
+						1
+					],
+					"name" : "PaneShell",
+					"parentIndex" : 0,
+					"targetIndexes" : 
+					[
+						1,
+						2
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "pane-compositor::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-pane-compositor-Debug-604dbf15371030a96d99.json",
+					"name" : "pane-compositor",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 1,
+					"id" : "pane-shell::@1853d830bb945de99790",
+					"jsonFile" : "target-pane-shell-Debug-d5b9e89fd26701d1e5c3.json",
+					"name" : "pane-shell",
+					"projectIndex" : 1
+				},
+				{
+					"directoryIndex" : 1,
+					"id" : "pane-shell-ui-lint::@1853d830bb945de99790",
+					"jsonFile" : "target-pane-shell-ui-lint-Debug-9f6a4f9a3e57c032da31.json",
+					"name" : "pane-shell-ui-lint",
+					"projectIndex" : 1
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "/home/server/projects/PaneCompositor/compositor/build",
+		"source" : "/home/server/projects/PaneCompositor/compositor"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 11
+	}
+}
