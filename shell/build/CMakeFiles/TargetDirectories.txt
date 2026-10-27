@@ -1,8 +1,0 @@
-/home/server/projects/PaneCompositor/shell/build/CMakeFiles/pane-shell.dir
-/home/server/projects/PaneCompositor/shell/build/CMakeFiles/pane-shell-ui-lint.dir
-/home/server/projects/PaneCompositor/shell/build/CMakeFiles/edit_cache.dir
-/home/server/projects/PaneCompositor/shell/build/CMakeFiles/rebuild_cache.dir
-/home/server/projects/PaneCompositor/shell/build/CMakeFiles/list_install_components.dir
-/home/server/projects/PaneCompositor/shell/build/CMakeFiles/install.dir
-/home/server/projects/PaneCompositor/shell/build/CMakeFiles/install/local.dir
-/home/server/projects/PaneCompositor/shell/build/CMakeFiles/install/strip.dir
