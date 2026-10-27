@@ -64,12 +64,14 @@ add_executable(pane-compositor
     src/Keyboard.cpp
     src/LayerSurface.cpp
     src/ShellProcess.cpp
+    src/Placement.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
 set_target_properties(pane-compositor PROPERTIES
     CXX_EXTENSIONS OFF
     CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
 )
 target_compile_definitions(pane-compositor PRIVATE WLR_USE_UNSTABLE)
 target_compile_options(pane-compositor PRIVATE
@@ -89,11 +91,31 @@ target_link_libraries(pane-compositor PRIVATE
     PkgConfig::XKBCOMMON
 )
 
-option(PANE_BUILD_SHELL "Build the GTK Pane Shell" ON)
-if(PANE_BUILD_SHELL)
-    add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shell"
-        "${CMAKE_CURRENT_BINARY_DIR}/shell")
-    add_dependencies(pane-compositor pane-shell)
-endif()
-
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(test-placement
+        tests/test_placement.cpp
+        src/Placement.cpp
+    )
+    target_compile_features(test-placement PRIVATE cxx_std_20)
+    set_target_properties(test-placement PROPERTIES
+        CXX_EXTENSIONS OFF
+        CXX_STANDARD_REQUIRED ON
+    )
+    target_compile_definitions(test-placement PRIVATE WLR_USE_UNSTABLE)
+    target_compile_options(test-placement PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wshadow
+        -Wconversion
+    )
+    target_include_directories(test-placement SYSTEM BEFORE PRIVATE
+        "${WLROOTS_CXX_COMPAT_DIR}"
+    )
+    target_include_directories(test-placement PRIVATE include)
+    target_link_libraries(test-placement PRIVATE PkgConfig::WLROOTS)
+    add_test(NAME placement COMMAND test-placement)
+endif()

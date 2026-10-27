@@ -97,6 +97,7 @@ void View::handleMap(wl_listener* listener, void* data) {
 	auto& view = SignalListener::owner<View>(listener);
 	view.mapped_ = true;
 	wlr_scene_node_set_enabled(&view.sceneTree_->node, true);
+	view.server_.placeView(view);
 	view.focus(view.toplevel_->base->surface);
 }
 

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <utility>
 
 struct wlr_cursor;
 struct wlr_input_device;
@@ -34,6 +35,9 @@ public:
 	void beginInteractive(View& view, CursorMode mode, std::uint32_t edges);
 	void cancelInteractive() noexcept;
 	[[nodiscard]] View* grabbedView() const noexcept { return grabbedView_; }
+	[[nodiscard]] std::pair<double, double> position() const noexcept {
+		return {cursor_->x, cursor_->y};
+	}
 
 private:
 	Cursor(Server& server) noexcept;

@@ -4,6 +4,7 @@
 #include "pane/Keyboard.hpp"
 #include "pane/LayerSurface.hpp"
 #include "pane/Output.hpp"
+#include "pane/Placement.hpp"
 #include "pane/Pointer.hpp"
 #include "pane/ShellProcess.hpp"
 #include "pane/View.hpp"
@@ -299,6 +300,81 @@ void Server::focusNext(View* current) {
 		}
 	}
 	wlr_seat_keyboard_notify_clear_focus(seat_);
+}
+
+void Server::arrangeLayers(wlr_output* output) {
+	Output* target = outputFor(output);
+	if (!output || !target) {
+		return;
+	}
+	wlr_box fullArea{};
+	wlr_output_layout_get_box(outputLayout_, output, &fullArea);
+	wlr_box usable = fullArea;
+	// Outermost first: exclusive-zero panels keep full-area positioning
+	// while exclusive bars shrink what remains for views.
+	constexpr std::uint32_t layerOrder[] = {
+		ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
+		ZWLR_LAYER_SHELL_V1_LAYER_TOP,
+		ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM,
+		ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND,
+	};
+	for (std::uint32_t layer : layerOrder) {
+		for (const auto& surface : layerSurfaces_) {
+			wlr_layer_surface_v1* state = surface->surface();
+			if (!state || state->output != output ||
+					state->current.layer != layer) {
+				continue;
+			}
+			if (surface->mapped()) {
+				surface->configure(fullArea, usable);
+			} else {
+				// Unmapped surfaces still need sizing configures before
+				// their first map, but must not consume usable area.
+				wlr_box scratch = usable;
+				surface->configure(fullArea, scratch);
+			}
+		}
+	}
+	target->setUsableArea(usable);
+}
+
+wlr_box Server::usableArea(wlr_output* output) const {
+	if (output) {
+		if (Output* target = outputFor(output)) {
+			return target->usableArea();
+		}
+		wlr_box fullArea{};
+		wlr_output_layout_get_box(outputLayout_, output, &fullArea);
+		return fullArea;
+	}
+	return wlr_box{};
+}
+
+void Server::placeView(View& view) {
+	const auto [cursorX, cursorY] = cursor_->position();
+	wlr_output* target =
+		wlr_output_layout_output_at(outputLayout_, cursorX, cursorY);
+	if (!target) {
+		target = wlr_output_layout_get_center_output(outputLayout_);
+	}
+	const wlr_box usable = usableArea(target);
+	const wlr_box geometry = view.toplevel()->base->geometry;
+	const Point position = initialViewPosition(usable, geometry.width,
+		geometry.height, placementCount_++);
+	wlr_scene_node_set_position(&view.sceneTree()->node,
+		position.x - geometry.x, position.y - geometry.y);
+}
+
+Output* Server::outputFor(wlr_output* output) const noexcept {
+	if (!output) {
+		return nullptr;
+	}
+	for (const auto& item : outputs_) {
+		if (item->wlrOutput() == output) {
+			return item.get();
+		}
+	}
+	return nullptr;
 }
 
 void Server::removeOutput(Output& output) { eraseOwned(outputs_, output); }

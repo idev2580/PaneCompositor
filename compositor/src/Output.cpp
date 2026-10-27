@@ -46,6 +46,9 @@ bool Output::initialize() {
 	}
 	wlr_scene_output_layout_add_output(server_.sceneOutputLayout(),
 		layoutOutput, sceneOutput_);
+	wlr_box fullArea{};
+	wlr_output_layout_get_box(server_.outputLayout(), wlrOutput_, &fullArea);
+	usableArea_ = fullArea;
 	frameListener_.connect(wlrOutput_->events.frame);
 	requestStateListener_.connect(wlrOutput_->events.request_state);
 	destroyListener_.connect(wlrOutput_->events.destroy);

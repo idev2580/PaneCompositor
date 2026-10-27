@@ -18,7 +18,8 @@ shell, both written in C++20. It supports:
 - application discovery and launching from desktop application metadata;
 - automatic Shell startup and shutdown with the compositor;
 - clean shutdown through `Alt+Escape`, `SIGINT`, or `SIGTERM`;
-- focus cycling with `Alt+F1`.
+- focus cycling with `Alt+F1`;
+- new windows cascade into the usable area below the TopBar.
 
 The compositor lives under `compositor/` and is split into C++ classes by
 object responsibility:
@@ -65,20 +66,20 @@ PaneCompositor currently targets the `wlroots-0.20` pkg-config module.
 ## Build
 
 ```sh
-cmake -S compositor -B build -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --parallel
 ```
 
-The compositor build includes the Shell by default and produces both
-`build/pane-compositor` and `build/pane-shell`. To build only the Shell:
+This produces both `build/pane-compositor` and `build/pane-shell`.
+To build only one of them:
 
 ```sh
-cmake -S shell -B build-shell -DCMAKE_BUILD_TYPE=Debug
-cmake --build build-shell --parallel
+cmake -S . -B build -DPANE_BUILD_SHELL=OFF        # compositor only
+cmake -S . -B build -DPANE_BUILD_COMPOSITOR=OFF   # shell only
 ```
 
-To build the compositor without its Shell target, configure with
-`-DPANE_BUILD_SHELL=OFF`. The standalone `pane-shell-ui-lint` target checks all
+Each project can also be configured standalone (`cmake -S compositor ...` or
+`cmake -S shell ...`). The standalone `pane-shell-ui-lint` target checks all
 Blueprint sources.
 
 ## Run

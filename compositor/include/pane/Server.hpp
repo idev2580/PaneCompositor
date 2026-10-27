@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pane/SignalListener.hpp"
+#include "pane/Wlroots.hpp"
 
 #include <list>
 #include <memory>
@@ -69,6 +70,9 @@ public:
 	void focusSurface(wlr_surface* surface);
 	void focusNext(View* current);
 	[[nodiscard]] View* viewForSurface(wlr_surface* surface) const noexcept;
+	void arrangeLayers(wlr_output* output);
+	void placeView(View& view);
+	[[nodiscard]] wlr_box usableArea(wlr_output* output) const;
 
 	void removeOutput(Output& output);
 	void removeView(View& view);
@@ -80,6 +84,8 @@ private:
 	Server() noexcept;
 	bool initialize();
 	bool createProtocolGlobals();
+
+	[[nodiscard]] Output* outputFor(wlr_output* output) const noexcept;
 
 	static void handleNewOutput(wl_listener* listener, void* data);
 	static void handleNewInput(wl_listener* listener, void* data);
@@ -112,6 +118,7 @@ private:
 	wlr_seat* seat_{};
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<ShellProcess> shellProcess_;
+	std::uint64_t placementCount_{};
 
 	std::list<std::unique_ptr<Output>> outputs_;
 	std::list<std::unique_ptr<View>> views_;
