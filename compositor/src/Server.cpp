@@ -7,6 +7,7 @@
 #include "pane/Pointer.hpp"
 #include "pane/ShellProcess.hpp"
 #include "pane/View.hpp"
+#include "pane/Touch.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
@@ -146,6 +147,7 @@ Server::~Server() {
 	}
 	outputs_.clear();
 	pointers_.clear();
+	touches_.clear();
 	keyboards_.clear();
 	views_.clear();
 	layerSurfaces_.clear();
@@ -232,6 +234,9 @@ void Server::updateSeatCapabilities() noexcept {
 	if (!keyboards_.empty()) {
 		capabilities |= WL_SEAT_CAPABILITY_KEYBOARD;
 	}
+	if (!touches_.empty()) {
+		capabilities |= WL_SEAT_CAPABILITY_TOUCH;
+	}
 	wlr_seat_set_capabilities(seat_, capabilities);
 }
 
@@ -307,6 +312,19 @@ void Server::removePointer(Pointer& pointer) {
 	eraseOwned(pointers_, pointer);
 	updateSeatCapabilities();
 }
+void Server::removeTouch(Touch& touch) {
+	eraseOwned(touches_, touch);
+	updateSeatCapabilities();
+}
+
+std::int32_t Server::allocateTouchId() noexcept {
+	std::int32_t id;
+	do {
+		id = static_cast<std::int32_t>(nextTouchId_++ & 0x7fffffffU);
+	} while (wlr_seat_touch_get_point(seat_, id));
+	return id;
+}
+
 void Server::removeKeyboard(Keyboard& keyboard) {
 	eraseOwned(keyboards_, keyboard);
 	updateSeatCapabilities();
@@ -346,6 +364,9 @@ void Server::handleNewInput(wl_listener* listener, void* data) {
 			wlr_log(WLR_ERROR, "Failed to configure pointer %s",
 				device->name ? device->name : "(unnamed)");
 		}
+	} else if (device->type == WLR_INPUT_DEVICE_TOUCH) {
+		server.touches_.push_back(Touch::create(server, device));
+		server.updateSeatCapabilities();
 	} else {
 		wlr_log(WLR_INFO, "Ignoring unsupported input device %s",
 			device->name ? device->name : "(unnamed)");

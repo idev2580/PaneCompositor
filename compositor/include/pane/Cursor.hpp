@@ -14,6 +14,7 @@ struct wlr_xcursor_manager;
 namespace pane {
 
 class Server;
+class PointerGestures;
 class View;
 
 enum class CursorMode {
@@ -35,13 +36,15 @@ public:
 	void cancelInteractive() noexcept;
 	[[nodiscard]] View* grabbedView() const noexcept { return grabbedView_; }
 
+	void absoluteToLayout(wlr_input_device* device, double x, double y,
+		double& lx, double& ly) const;
+	View* viewAt(double lx, double ly, wlr_surface*& surface,
+		double& sx, double& sy) const;
+
 private:
 	Cursor(Server& server) noexcept;
 	bool initialize();
 	void processMotion(std::uint32_t timeMsec);
-	View* viewAt(double lx, double ly, wlr_surface*& surface,
-		double& sx, double& sy) const;
-
 	static void handleMotion(wl_listener* listener, void* data);
 	static void handleMotionAbsolute(wl_listener* listener, void* data);
 	static void handleButton(wl_listener* listener, void* data);
@@ -51,6 +54,7 @@ private:
 
 	Server& server_;
 	wlr_cursor* cursor_{};
+	std::unique_ptr<PointerGestures> gestures_;
 	wlr_xcursor_manager* xcursorManager_{};
 	CursorMode mode_{CursorMode::Passthrough};
 	View* grabbedView_{};

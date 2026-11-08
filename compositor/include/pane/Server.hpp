@@ -37,6 +37,7 @@ class Output;
 class Pointer;
 class ShellProcess;
 class View;
+class Touch;
 
 class Server final {
 public:
@@ -73,6 +74,8 @@ public:
 	void removeOutput(Output& output);
 	void removeView(View& view);
 	void removePointer(Pointer& pointer);
+	void removeTouch(Touch& touch);
+	std::int32_t allocateTouchId() noexcept;
 	void removeKeyboard(Keyboard& keyboard);
 	void removeLayerSurface(LayerSurface& surface);
 
@@ -116,6 +119,8 @@ private:
 	std::list<std::unique_ptr<Output>> outputs_;
 	std::list<std::unique_ptr<View>> views_;
 	std::list<std::unique_ptr<Pointer>> pointers_;
+	std::list<std::unique_ptr<Touch>> touches_;
+	std::uint32_t nextTouchId_{};
 	std::list<std::unique_ptr<Keyboard>> keyboards_;
 	std::list<std::unique_ptr<LayerSurface>> layerSurfaces_;
 

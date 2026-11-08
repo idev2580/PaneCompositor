@@ -1,6 +1,7 @@
 #include "pane/Cursor.hpp"
 
 #include "pane/Server.hpp"
+#include "pane/PointerGestures.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
 
@@ -26,6 +27,10 @@ bool Cursor::initialize() {
 	if (!cursor_ || !xcursorManager_) {
 		return false;
 	}
+	gestures_ = PointerGestures::create(server_, *cursor_);
+	if (!gestures_) {
+		return false;
+	}
 	wlr_cursor_attach_output_layout(cursor_, server_.outputLayout());
 	if (!wlr_xcursor_manager_load(xcursorManager_, 1.0F)) {
 		return false;
@@ -41,6 +46,7 @@ bool Cursor::initialize() {
 }
 
 Cursor::~Cursor() {
+	gestures_.reset();
 	motionListener_.disconnect();
 	motionAbsoluteListener_.disconnect();
 	buttonListener_.disconnect();
@@ -59,6 +65,11 @@ Cursor::~Cursor() {
 
 void Cursor::attach(wlr_input_device* device) {
 	wlr_cursor_attach_input_device(cursor_, device);
+}
+
+void Cursor::absoluteToLayout(wlr_input_device* device, double x, double y,
+		double& lx, double& ly) const {
+	wlr_cursor_absolute_to_layout_coords(cursor_, device, x, y, &lx, &ly);
 }
 
 View* Cursor::viewAt(double lx, double ly, wlr_surface*& surface,

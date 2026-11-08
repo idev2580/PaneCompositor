@@ -60,6 +60,8 @@ add_executable(pane-compositor
     src/Output.cpp
     src/View.cpp
     src/Cursor.cpp
+    src/Touch.cpp
+    src/PointerGestures.cpp
     src/Pointer.cpp
     src/Keyboard.cpp
     src/LayerSurface.cpp
