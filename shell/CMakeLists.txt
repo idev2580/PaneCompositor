@@ -18,15 +18,16 @@ qt_add_qml_module(pane-shell
 )
 target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS)
 target_compile_features(pane-shell PRIVATE cxx_std_20)
-set_target_properties(pane-shell PROPERTIES CXX_EXTENSIONS OFF
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+set_target_properties(pane-shell PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(pane-shell PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 target_include_directories(pane-shell PRIVATE include)
 target_link_libraries(pane-shell PRIVATE Qt6::Quick Qt6::QuickControls2
     LayerShellQt::Interface PkgConfig::GIO)
 install(TARGETS pane-shell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-include(CTest)
+if(PROJECT_IS_TOP_LEVEL)
+    include(CTest)
+endif()
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest Test)
     qt_add_executable(pane-shell-ui-test tests/main.cpp)

@@ -89,11 +89,4 @@ target_link_libraries(pane-compositor PRIVATE
     PkgConfig::XKBCOMMON
 )
 
-option(PANE_BUILD_SHELL "Build the GTK Pane Shell" ON)
-if(PANE_BUILD_SHELL)
-    add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shell"
-        "${CMAKE_CURRENT_BINARY_DIR}/shell")
-    add_dependencies(pane-compositor pane-shell)
-endif()
-
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

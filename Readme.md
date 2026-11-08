@@ -1,6 +1,6 @@
 # PaneCompositor
 
-A simple, lightweight, configuratble and automatable compositor + shell project based on GTK + wlroots.
+A simple, lightweight, configurable and automatable compositor + shell project based on Qt Quick + wlroots.
 
 ## Current milestone
 
@@ -14,7 +14,7 @@ shell, using C++20 and QML. It supports:
 - keyboard input and clipboard selection;
 - layer-shell surfaces ordered into background, bottom, top, and overlay scene
   layers;
-- an always-visible GTK TopBar and toggleable left/right side panels;
+- an always-visible Qt Quick TopBar and toggleable left/right side panels;
 - application discovery and launching from desktop application metadata;
 - automatic Shell startup and shutdown with the compositor;
 - clean shutdown through `Alt+Escape`, `SIGINT`, or `SIGTERM`;
@@ -68,24 +68,35 @@ PaneCompositor currently targets the `wlroots-0.20` pkg-config module.
 ## Build
 
 ```sh
-cmake -S compositor -B build -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --parallel
 ```
 
-The compositor build includes the Shell by default and produces both
-`build/pane-compositor` and `build/pane-shell`. To build only the Shell:
+The root CMake project builds `compositor/` and `shell/` independently and produces
+both `build/pane-compositor` and `build/pane-shell`. Each subdirectory owns only
+its own target and dependencies.
+
+If `build/` was configured with the old `-S compositor` command, migrate its
+generated CMake cache once with:
+
+```sh
+cmake --fresh -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+```
+
+Use `-DPANE_BUILD_COMPOSITOR=OFF` or `-DPANE_BUILD_SHELL=OFF` with the root
+configuration to build only one component. Both directories also support
+standalone builds. For example, to build only the Shell:
 
 ```sh
 cmake -S shell -B build-shell -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-shell --parallel
 ```
 
-To build the compositor without its Shell target, configure with
-`-DPANE_BUILD_SHELL=OFF`. The `pane-shell_qmllint` target checks QML sources.
-Run the shell tests
-with `ctest --test-dir build/shell --output-on-failure` (or `build-shell` for a
-standalone build). They use the offscreen platform and software rendering; actual
-layer-shell placement still needs a Wayland runtime check.
+The `pane-shell_qmllint` target checks QML sources. Run tests from the root build
+directory with `ctest --test-dir build --output-on-failure` (or `build-shell` for
+a standalone Shell build). They use the offscreen platform and software
+rendering; actual layer-shell placement still needs a Wayland runtime check.
 
 ## Run
 
