@@ -58,6 +58,7 @@ PanelWindow {
                 text: name
                 icon.name: iconName
                 icon.source: iconSource
+                icon.color: "transparent"
                 icon.width: 24
                 icon.height: 24
                 onClicked: {
