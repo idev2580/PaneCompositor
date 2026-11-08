@@ -1,8 +1,11 @@
 #include "pane/View.hpp"
 
 #include "pane/Cursor.hpp"
+#include "pane/ForeignToplevel.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
+
+#include <algorithm>
 
 namespace pane {
 
@@ -46,6 +49,7 @@ bool View::initialize() {
 }
 
 View::~View() {
+	foreign_.reset();
 	mapListener_.disconnect();
 	unmapListener_.disconnect();
 	commitListener_.disconnect();
@@ -71,10 +75,10 @@ void View::focus(wlr_surface* surface) {
 		return;
 	}
 	if (View* previousView = server_.viewForSurface(previous)) {
-		wlr_xdg_toplevel_set_activated(previousView->toplevel(), false);
+		previousView->setActive(false);
 	}
 	wlr_scene_node_raise_to_top(&sceneTree_->node);
-	wlr_xdg_toplevel_set_activated(toplevel_, true);
+	setActive(true);
 
 	if (wlr_keyboard* keyboard = wlr_seat_get_keyboard(server_.seat())) {
 		wlr_seat_keyboard_notify_enter(server_.seat(), surface,
@@ -86,6 +90,11 @@ void View::focus(wlr_surface* surface) {
 	}
 }
 
+void View::setActive(bool active) {
+	wlr_xdg_toplevel_set_activated(toplevel_, active);
+	if (foreign_) foreign_->setActive(active);
+}
+
 void View::close() {
 	if (toplevel_) {
 		wlr_xdg_toplevel_send_close(toplevel_);
@@ -95,7 +104,15 @@ void View::close() {
 void View::handleMap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
+	const wlr_box area = view.server_.placementArea();
+	const wlr_box geometry = view.toplevel_->base->geometry;
+	if (area.width > 0 && area.height > 0) {
+		wlr_scene_node_set_position(&view.sceneTree_->node,
+			area.x + std::max(0, (area.width - geometry.width) / 2) - geometry.x,
+			area.y + std::max(0, (area.height - geometry.height) / 2) - geometry.y);
+	}
 	view.mapped_ = true;
+	view.foreign_ = ForeignToplevel::create(view.server_, view, view.server_.foreignToplevelManager());
 	wlr_scene_node_set_enabled(&view.sceneTree_->node, true);
 	view.focus(view.toplevel_->base->surface);
 }
@@ -103,6 +120,7 @@ void View::handleMap(wl_listener* listener, void* data) {
 void View::handleUnmap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
+	view.foreign_.reset();
 	view.mapped_ = false;
 	wlr_scene_node_set_enabled(&view.sceneTree_->node, false);
 	if (view.server_.cursor().grabbedView() == &view) {
@@ -117,6 +135,7 @@ void View::handleUnmap(wl_listener* listener, void* data) {
 void View::handleCommit(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
+	if (view.foreign_) view.foreign_->update();
 	if (!view.toplevel_->base->initial_commit) {
 		return;
 	}
@@ -134,6 +153,7 @@ void View::handleDestroy(wl_listener* listener, void* data) {
 		server.cursor().cancelInteractive();
 	}
 	// wlr_scene_xdg_surface owns and destroys its tree with the XDG surface.
+	view.foreign_.reset();
 	view.sceneTree_ = nullptr;
 	view.toplevel_ = nullptr;
 	server.removeView(view);

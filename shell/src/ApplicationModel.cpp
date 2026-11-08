@@ -1,8 +1,13 @@
 #include "pane/shell/ApplicationModel.hpp"
+#include "pane/shell/ApplicationSection.hpp"
+#include <QCollator>
 #include <algorithm>
+#include <gio/gdesktopappinfo.h>
+#include <QSettings>
 
 namespace pane::shell {
 ApplicationModel::ApplicationModel(QObject* parent) : QAbstractListModel{parent} {
+    favoriteIds_ = QSettings{}.value(QStringLiteral("launcher/favorites")).toStringList();
     GList* apps = g_app_info_get_all();
     for (GList* item = apps; item; item = item->next) {
         auto* app = G_APP_INFO(item->data);
@@ -11,6 +16,7 @@ ApplicationModel::ApplicationModel(QObject* parent) : QAbstractListModel{parent}
             continue;
         }
         const QString name = QString::fromUtf8(g_app_info_get_display_name(app));
+        const QString description = QString::fromUtf8(g_app_info_get_description(app));
         QString iconName;
         QString iconSource;
         if (GIcon* icon = g_app_info_get_icon(app)) {
@@ -23,13 +29,42 @@ ApplicationModel::ApplicationModel(QObject* parent) : QAbstractListModel{parent}
                 g_free(uri);
             }
         }
-        entries_.push_back({std::unique_ptr<GAppInfo, Unref>{app}, name,
-            name.toCaseFolded(), iconName, iconSource});
+        QStringList categories;
+        if (G_IS_DESKTOP_APP_INFO(app)) {
+            const char* value = g_desktop_app_info_get_categories(G_DESKTOP_APP_INFO(app));
+            if (value) categories = QString::fromUtf8(value).split(';', Qt::SkipEmptyParts);
+        }
+        // Use the freedesktop main categories, rather than exposing technical
+        // subcategories such as GTK or Qt in the launcher selector.
+        static const QStringList mainCategories = {"AudioVideo", "Development", "Education",
+            "Game", "Graphics", "Network", "Office", "Science", "Settings", "System", "Utility"};
+        QStringList visibleCategories;
+        for (const auto& category : mainCategories) {
+            if (categories.contains(category)) {
+                visibleCategories.push_back(category);
+                if (!categories_.contains(category)) categories_.push_back(category);
+            }
+        }
+        entries_.push_back({std::unique_ptr<GAppInfo, Unref>{app},
+            QString::fromUtf8(g_app_info_get_id(app)), name,
+            (name + " " + description).toCaseFolded(), description, applicationSection(name),
+            iconName, iconSource, visibleCategories});
     }
     g_list_free(apps);
-    std::sort(entries_.begin(), entries_.end(), [](const Entry& a, const Entry& b) {
-        return a.searchable < b.searchable;
+    QCollator collator;
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    collator.setNumericMode(true);
+    std::sort(entries_.begin(), entries_.end(), [&collator](const Entry& a, const Entry& b) {
+        if (a.section != b.section) {
+            if (a.section == "#") return true;
+            if (b.section == "#") return false;
+            const int order = collator.compare(a.section, b.section);
+            return order != 0 ? order < 0 : a.section < b.section;
+        }
+        const int order = collator.compare(a.name, b.name);
+        return order != 0 ? order < 0 : a.id < b.id;
     });
+    categories_.sort();
     filter();
 }
 int ApplicationModel::rowCount(const QModelIndex& parent) const {
@@ -42,13 +77,19 @@ QVariant ApplicationModel::data(const QModelIndex& index, int role) const {
     case Qt::DisplayRole: return entry.name;
     case Qt::UserRole: return entry.iconName;
     case Qt::UserRole + 1: return entry.iconSource;
+    case Qt::UserRole + 2: return entry.id;
+    case Qt::UserRole + 3: return favoriteIds_.contains(entry.id);
+    case Qt::UserRole + 4: return entry.description;
+    case Qt::UserRole + 5: return entry.section;
     default: break;
     }
     return {};
 }
 QHash<int, QByteArray> ApplicationModel::roleNames() const {
     return {{Qt::DisplayRole, "name"}, {Qt::UserRole, "iconName"},
-        {Qt::UserRole + 1, "iconSource"}};
+        {Qt::UserRole + 1, "iconSource"}, {Qt::UserRole + 2, "appId"},
+        {Qt::UserRole + 3, "favorite"}, {Qt::UserRole + 4, "description"},
+        {Qt::UserRole + 5, "section"}};
 }
 void ApplicationModel::setQuery(const QString& query) {
     if (query_ == query) return;
@@ -60,18 +101,71 @@ void ApplicationModel::filter() {
     beginResetModel();
     filtered_.clear();
     for (std::size_t i = 0; i < entries_.size(); ++i) {
-        if (entries_[i].searchable.contains(query_.toCaseFolded())) filtered_.push_back(i);
+        if (entries_[i].searchable.contains(query_.toCaseFolded()) &&
+            (category_.isEmpty() || entries_[i].categories.contains(category_))) filtered_.push_back(i);
     }
     endResetModel();
 }
 bool ApplicationModel::launch(int row) {
     if (row < 0 || row >= rowCount()) return false;
+    return launchEntry(entries_[filtered_[static_cast<std::size_t>(row)]]);
+}
+bool ApplicationModel::launchEntry(const Entry& entry) {
     GError* error = nullptr;
-    const bool launched = g_app_info_launch(entries_[filtered_[static_cast<std::size_t>(row)]].app.get(),
+    const bool launched = g_app_info_launch(entry.app.get(),
         nullptr, nullptr, &error);
     error_ = error ? QString::fromUtf8(error->message) : QString{};
     if (error) g_error_free(error);
     Q_EMIT errorChanged();
     return launched;
+}
+void ApplicationModel::setCategory(const QString& category) {
+    if (category_ == category) return;
+    category_ = category;
+    filter();
+    Q_EMIT categoryChanged();
+}
+QVariantMap ApplicationModel::entryData(const Entry& entry) const {
+    return {{"appId", entry.id}, {"name", entry.name}, {"iconName", entry.iconName},
+        {"iconSource", entry.iconSource}, {"favorite", favoriteIds_.contains(entry.id)},
+        {"description", entry.description}, {"section", entry.section}};
+}
+QVariantList ApplicationModel::favorites() const {
+    QVariantList result;
+    for (const auto& id : favoriteIds_) {
+        for (const auto& entry : entries_) if (entry.id == id) result.push_back(entryData(entry));
+    }
+    return result;
+}
+QVariantMap ApplicationModel::application(const QString& id) const {
+    for (const auto& entry : entries_) {
+        if (entry.id.compare(id, Qt::CaseInsensitive) == 0 ||
+            entry.id.compare(id + ".desktop", Qt::CaseInsensitive) == 0) return entryData(entry);
+    }
+    return {{"appId", id}, {"name", id.isEmpty() ? tr("Application") : id},
+        {"iconName", "application-x-executable"}, {"iconSource", ""}};
+}
+bool ApplicationModel::launchId(const QString& id) {
+    for (const auto& entry : entries_) if (entry.id == id) return launchEntry(entry);
+    return false;
+}
+bool ApplicationModel::moveFavorite(const QString& id, const QString& targetId) {
+    const auto from = favoriteIds_.indexOf(id);
+    const auto to = favoriteIds_.indexOf(targetId);
+    if (from < 0 || to < 0 || from == to) return false;
+    favoriteIds_.move(from, to);
+    QSettings{}.setValue(QStringLiteral("launcher/favorites"), favoriteIds_);
+    Q_EMIT favoritesChanged();
+    return true;
+}
+void ApplicationModel::toggleFavorite(const QString& id) {
+    const bool exists = std::any_of(entries_.begin(), entries_.end(),
+        [&id](const Entry& entry) { return entry.id == id; });
+    if (!exists) return;
+    if (favoriteIds_.contains(id)) favoriteIds_.removeAll(id);
+    else favoriteIds_.push_back(id);
+    QSettings{}.setValue(QStringLiteral("launcher/favorites"), favoriteIds_);
+    if (rowCount() > 0) Q_EMIT dataChanged(index(0), index(rowCount() - 1), {Qt::UserRole + 3});
+    Q_EMIT favoritesChanged();
 }
 } // namespace pane::shell

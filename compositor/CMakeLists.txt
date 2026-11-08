@@ -59,6 +59,7 @@ add_executable(pane-compositor
     src/Server.cpp
     src/Output.cpp
     src/View.cpp
+    src/ForeignToplevel.cpp
     src/Cursor.cpp
     src/Touch.cpp
     src/PointerGestures.cpp

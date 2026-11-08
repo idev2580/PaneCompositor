@@ -11,6 +11,7 @@ struct wlr_xdg_toplevel;
 namespace pane {
 
 class Server;
+class ForeignToplevel;
 
 class View final {
 public:
@@ -23,6 +24,7 @@ public:
 
 	void focus(wlr_surface* surface);
 	void close();
+	void setActive(bool active);
 
 	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
 	[[nodiscard]] wlr_xdg_toplevel* toplevel() const noexcept {
@@ -50,6 +52,7 @@ private:
 	wlr_xdg_toplevel* toplevel_{};
 	wlr_scene_tree* sceneTree_{};
 	bool mapped_{};
+	std::unique_ptr<ForeignToplevel> foreign_;
 	SignalListener mapListener_;
 	SignalListener unmapListener_;
 	SignalListener commitListener_;

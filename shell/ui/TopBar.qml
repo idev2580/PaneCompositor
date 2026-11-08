@@ -5,9 +5,14 @@ import QtQuick.Layouts
 PanelWindow {
     id: bar
     title: qsTr("Pane Shell Top Bar")
+    color: shellBackground
+    required property var applications
+    required property var windows
     width: Screen.width
+    readonly property bool portrait: Screen.height > Screen.width
     signal launcherRequested()
     signal controlsRequested()
+    signal windowsRequested(string appId)
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 8
@@ -18,19 +23,20 @@ PanelWindow {
             text: qsTr("Apps")
             onClicked: bar.launcherRequested()
         }
-        Label { text: "Pane"; font.bold: true }
-        Item { Layout.fillWidth: true }
-        ClockWidget { }
+        Taskbar {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            applications: bar.applications
+            windows: bar.windows
+            portrait: bar.portrait
+            onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
+        }
+        ClockWidget { visible: !bar.portrait }
         Button {
             objectName: "controlsButton"
             text: qsTr("Controls")
             onClicked: bar.controlsRequested()
         }
-    }
-    Label {
-        anchors.centerIn: parent
-        text: qsTr("Workspace 1")
-        font.bold: true
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#30ffffff" }
 }

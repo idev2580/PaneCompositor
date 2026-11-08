@@ -1,6 +1,8 @@
 #pragma once
 #include <QAbstractListModel>
 #include <QString>
+#include <QStringList>
+#include <QVariantList>
 #include <gio/gio.h>
 #include <memory>
 #include <vector>
@@ -12,6 +14,9 @@ class ApplicationModel final : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(QString category READ category WRITE setCategory NOTIFY categoryChanged)
+    Q_PROPERTY(QStringList categories READ categories CONSTANT)
+    Q_PROPERTY(QVariantList favorites READ favorites NOTIFY favoritesChanged)
 public:
     explicit ApplicationModel(QObject* parent = nullptr);
     int rowCount(const QModelIndex& parent = {}) const override;
@@ -21,22 +26,41 @@ public:
     QString error() const { return error_; }
     void setQuery(const QString& query);
     Q_INVOKABLE bool launch(int row);
+    Q_INVOKABLE bool launchId(const QString& id);
+    Q_INVOKABLE void toggleFavorite(const QString& id);
+    Q_INVOKABLE bool moveFavorite(const QString& id, const QString& targetId);
+    Q_INVOKABLE QVariantMap application(const QString& id) const;
+    QString category() const { return category_; }
+    void setCategory(const QString& category);
+    QStringList categories() const { return categories_; }
+    QVariantList favorites() const;
 Q_SIGNALS:
     void queryChanged();
     void errorChanged();
+    void categoryChanged();
+    void favoritesChanged();
 private:
     struct Unref { void operator()(GAppInfo* app) const { g_object_unref(app); } };
     struct Entry {
         std::unique_ptr<GAppInfo, Unref> app;
+        QString id;
         QString name;
         QString searchable;
+        QString description;
+        QString section;
         QString iconName;
         QString iconSource;
+        QStringList categories;
     };
     void filter();
+    bool launchEntry(const Entry& entry);
+    QVariantMap entryData(const Entry& entry) const;
     std::vector<Entry> entries_;
     std::vector<std::size_t> filtered_;
     QString query_;
     QString error_;
+    QString category_;
+    QStringList categories_;
+    QStringList favoriteIds_;
 };
 } // namespace pane::shell

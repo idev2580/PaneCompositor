@@ -1,0 +1,49 @@
+import QtQuick
+
+Item {
+    id: reveal
+    objectName: "launcherReveal"
+    required property bool shown
+    required property color backgroundColor
+    property real progress: 0
+    readonly property int animationDuration: 200
+    readonly property bool animating: revealAnimation.running
+    readonly property bool opening: animating && shown
+    readonly property bool closing: animating && !shown
+    signal closed()
+    function reset() { revealAnimation.stop(); progress = 0 }
+    default property alias contents: content.data
+    onShownChanged: {
+        revealAnimation.stop()
+        const destination = shown ? 1 : 0
+        if (progress === destination) {
+            if (!shown) Qt.callLater(function() { if (!reveal.shown && reveal.progress === 0) reveal.closed() })
+            return
+        }
+        revealAnimation.from = progress
+        revealAnimation.to = destination
+        revealAnimation.duration = Math.max(1, Math.round(animationDuration * Math.abs(destination - progress)))
+        revealAnimation.easing.type = shown ? Easing.OutCubic : Easing.InCubic
+        revealAnimation.start()
+    }
+    property NumberAnimation animator: NumberAnimation {
+        id: revealAnimation
+        target: reveal
+        property: "progress"
+        onFinished: { if (!reveal.shown) reveal.closed() }
+    }
+    property Item viewport: Item {
+        parent: reveal
+        objectName: "launcherRevealClip"
+        width: reveal.width * reveal.progress
+        height: reveal.height * reveal.progress
+        clip: true
+        Rectangle { anchors.fill: parent; color: reveal.backgroundColor }
+        Item {
+            id: content
+            width: reveal.width
+            height: reveal.height
+            enabled: reveal.shown && !reveal.animating
+        }
+    }
+}

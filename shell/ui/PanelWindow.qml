@@ -3,6 +3,7 @@ import QtQuick
 Window {
     id: panel
     property int barHeight: 44
+    readonly property color shellBackground: "#181a20"
     width: 360
     height: Math.max(1, Screen.height - barHeight)
     visible: false
@@ -15,5 +16,6 @@ Window {
     palette.button: "#30343e"
     palette.buttonText: "#f5f6f7"
     palette.highlight: "#517dbd"
-    Shortcut { sequence: "Escape"; onActivated: panel.hide() }
+    function dismiss() { hide() }
+    Shortcut { sequence: "Escape"; onActivated: panel.dismiss() }
 }

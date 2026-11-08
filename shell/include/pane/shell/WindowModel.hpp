@@ -1,0 +1,26 @@
+#pragma once
+#include <QObject>
+#include <QVariantList>
+#include <memory>
+namespace pane::shell {
+class WindowConnection;
+class WindowModel final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList windows READ windows NOTIFY changed)
+    Q_PROPERTY(QVariantList groups READ groups NOTIFY changed)
+    Q_PROPERTY(bool available READ available NOTIFY changed)
+public:
+    explicit WindowModel(QObject* parent = nullptr);
+    ~WindowModel() override;
+    QVariantList windows() const;
+    QVariantList groups() const;
+    bool available() const;
+    Q_INVOKABLE void activate(int id);
+    Q_INVOKABLE void close(int id);
+    Q_INVOKABLE bool isRunning(const QString& appId) const;
+Q_SIGNALS:
+    void changed();
+private:
+    std::unique_ptr<WindowConnection> connection_;
+};
+}

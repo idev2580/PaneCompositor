@@ -6,9 +6,11 @@
 #include <memory>
 #include <cstdint>
 
+struct wlr_box;
 struct wl_display;
 struct wl_event_loop;
 struct wl_event_source;
+struct wlr_foreign_toplevel_manager_v1;
 struct wlr_allocator;
 struct wlr_backend;
 struct wlr_compositor;
@@ -66,6 +68,8 @@ public:
 	[[nodiscard]] wlr_seat* seat() const noexcept { return seat_; }
 	[[nodiscard]] Cursor& cursor() const noexcept { return *cursor_; }
 
+	wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return foreignToplevelManager_; }
+	[[nodiscard]] wlr_box placementArea() const noexcept;
 	void updateSeatCapabilities() noexcept;
 	void focusSurface(wlr_surface* surface);
 	void focusNext(View* current);
@@ -113,6 +117,7 @@ private:
 	wlr_scene_tree* overlayLayer_{};
 	wlr_scene_output_layout* sceneOutputLayout_{};
 	wlr_seat* seat_{};
+	wlr_foreign_toplevel_manager_v1* foreignToplevelManager_{};
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<ShellProcess> shellProcess_;
 

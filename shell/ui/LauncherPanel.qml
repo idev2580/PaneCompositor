@@ -7,68 +7,69 @@ PanelWindow {
     id: panel
     title: qsTr("Applications")
     required property var applications
+    required property var windows
+    required property var session
+    width: Screen.width
+    height: Screen.height
+    color: "transparent"
+    property int currentTab: 0
+    property bool requestedOpen: false
+    function open() { requestedOpen = true; show() }
+    function dismiss() { requestedOpen = false }
+    function toggle() { if (requestedOpen) dismiss(); else open() }
+    readonly property bool portrait: height > width
     onVisibleChanged: {
-        if (visible) search.forceActiveFocus()
+        if (!visible) { requestedOpen = false; reveal.reset() }
+        else if (currentTab === 1) allApps.focusSearch()
     }
-    onActiveChanged: {
-        if (active) search.forceActiveFocus()
-    }
-    ColumnLayout {
+    LauncherReveal {
+        id: reveal
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 12
-        RowLayout {
-            Layout.fillWidth: true
-            Label { text: qsTr("Applications"); font.bold: true; Layout.fillWidth: true }
-            Button { text: qsTr("Close"); onClicked: panel.hide() }
+        shown: panel.visible && panel.requestedOpen
+        backgroundColor: panel.shellBackground
+        onClosed: { if (!panel.requestedOpen) panel.hide() }
+        DismissArea {
+            objectName: "launcherBackground"
+            anchors.fill: parent
+            onDismissed: panel.dismiss()
         }
-        TextField {
-            id: search
-            objectName: "launcherSearch"
-            Layout.fillWidth: true
-            placeholderText: qsTr("Search applications")
-            onTextChanged: panel.applications.query = text
-            onAccepted: {
-                if (applicationsList.count > 0 && panel.applications.launch(0)) panel.hide()
-            }
-        }
-        Label {
-            visible: text.length > 0
-            text: panel.applications.error
-            color: "#ffaaaa"
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
-        }
-        ListView {
-            id: applicationsList
-            objectName: "applicationsList"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            model: panel.applications
-            spacing: 4
-            ScrollBar.vertical: ScrollBar { }
-            delegate: Button {
-                objectName: "applicationButton"
-                required property string name
-                required property string iconName
-                required property string iconSource
-                required property int index
-                width: ListView.view.width
-                text: name
-                icon.name: iconName
-                icon.source: iconSource
-                icon.color: "transparent"
-                icon.width: 24
-                icon.height: 24
-                onClicked: {
-                    if (panel.applications.launch(index)) panel.hide()
-                }
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Math.min(32, panel.width * 0.04)
+            spacing: 20
+            LauncherHeader {
+                Layout.fillWidth: true
+                session: panel.session
+                currentTab: panel.currentTab
+                compact: panel.width < 700
+                onTabSelected: function(tab) { panel.currentTab = tab; if (tab === 1) allApps.focusSearch() }
             }
             Label {
-                anchors.centerIn: parent
-                visible: applicationsList.count === 0
-                text: qsTr("No applications found")
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: panel.applications.error || panel.session.error
+                color: "#ffb9b9"
+                wrapMode: Text.Wrap
+            }
+            StackLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                currentIndex: panel.currentTab
+                FavoritesView {
+                    applications: panel.applications
+                    windows: panel.windows
+                    portrait: panel.portrait
+                    onLaunched: panel.dismiss()
+                    onBackgroundClicked: panel.dismiss()
+                    onBrowseRequested: { panel.currentTab = 1; allApps.focusSearch() }
+                }
+                AllAppsView {
+                    id: allApps
+                    applications: panel.applications
+                    windows: panel.windows
+                    onLaunched: panel.dismiss()
+                    onBackgroundClicked: panel.dismiss()
+                }
             }
         }
     }

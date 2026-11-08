@@ -111,12 +111,13 @@ bool Server::initialize() {
 }
 
 bool Server::createProtocolGlobals() {
+	foreignToplevelManager_ = wlr_foreign_toplevel_manager_v1_create(display_);
 	compositor_ = wlr_compositor_create(display_, 6, renderer_);
 	subcompositor_ = wlr_subcompositor_create(display_);
 	dataDeviceManager_ = wlr_data_device_manager_create(display_);
 	xdgShell_ = wlr_xdg_shell_create(display_, 6);
 	layerShell_ = wlr_layer_shell_v1_create(display_, 5);
-	return compositor_ && subcompositor_ && dataDeviceManager_ && xdgShell_ &&
+	return foreignToplevelManager_ && compositor_ && subcompositor_ && dataDeviceManager_ && xdgShell_ &&
 		layerShell_;
 }
 
@@ -226,6 +227,38 @@ void Server::terminate() noexcept {
 	}
 }
 
+wlr_box Server::placementArea() const noexcept {
+    wlr_box area{};
+    auto* output = wlr_output_layout_get_center_output(outputLayout_);
+    if (!output) return area;
+    wlr_output_layout_get_box(outputLayout_, output, &area);
+    int top = 0, bottom = 0, left = 0, right = 0;
+    for (const auto& item : layerSurfaces_) {
+        auto* layer = item->surface();
+        if (!layer || layer->output != output || !layer->surface->mapped) continue;
+        const auto& state = layer->current;
+        const int zone = state.exclusive_zone;
+        // Layer surfaces are currently positioned independently against the
+        // full output, so overlapping reservations use the largest extent.
+        switch (wlr_layer_surface_v1_get_exclusive_edge(layer)) {
+        case WLR_EDGE_TOP: top = std::max(top, zone + state.margin.top); break;
+        case WLR_EDGE_BOTTOM: bottom = std::max(bottom, zone + state.margin.bottom); break;
+        case WLR_EDGE_LEFT: left = std::max(left, zone + state.margin.left); break;
+        case WLR_EDGE_RIGHT: right = std::max(right, zone + state.margin.right); break;
+        default: break;
+        }
+    }
+    left = std::clamp(left, 0, std::max(0, area.width - 1));
+    right = std::clamp(right, 0, std::max(0, area.width - left - 1));
+    top = std::clamp(top, 0, std::max(0, area.height - 1));
+    bottom = std::clamp(bottom, 0, std::max(0, area.height - top - 1));
+    area.x += left;
+    area.y += top;
+    area.width -= left + right;
+    area.height -= top + bottom;
+    return area;
+}
+
 void Server::updateSeatCapabilities() noexcept {
 	std::uint32_t capabilities = 0;
 	if (!pointers_.empty()) {
@@ -258,7 +291,7 @@ void Server::focusSurface(wlr_surface* surface) {
 		return;
 	}
 	if (View* previousView = viewForSurface(previous)) {
-		wlr_xdg_toplevel_set_activated(previousView->toplevel(), false);
+		previousView->setActive(false);
 	}
 	if (wlr_keyboard* keyboard = wlr_seat_get_keyboard(seat_)) {
 		wlr_seat_keyboard_notify_enter(seat_, surface, keyboard->keycodes,
