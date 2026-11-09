@@ -5,6 +5,7 @@
 #include "pane/LayerSurface.hpp"
 #include "pane/Output.hpp"
 #include "pane/Pointer.hpp"
+#include "pane/Popup.hpp"
 #include "pane/ShellProcess.hpp"
 #include "pane/View.hpp"
 #include "pane/Touch.hpp"
@@ -33,6 +34,7 @@ Server::Server() noexcept
 	  newOutputListener_{this, &Server::handleNewOutput},
 	  newInputListener_{this, &Server::handleNewInput},
 	  newToplevelListener_{this, &Server::handleNewToplevel},
+	  newPopupListener_{this, &Server::handleNewPopup},
 	  newLayerSurfaceListener_{this, &Server::handleNewLayerSurface},
 	  requestSelectionListener_{this, &Server::handleRequestSelection} {}
 
@@ -107,6 +109,7 @@ bool Server::initialize() {
 	newOutputListener_.connect(backend_->events.new_output);
 	newInputListener_.connect(backend_->events.new_input);
 	newToplevelListener_.connect(xdgShell_->events.new_toplevel);
+	newPopupListener_.connect(xdgShell_->events.new_popup);
 	newLayerSurfaceListener_.connect(layerShell_->events.new_surface);
 	requestSelectionListener_.connect(seat_->events.request_set_selection);
 	return true;
@@ -133,6 +136,7 @@ Server::~Server() {
 	newOutputListener_.disconnect();
 	newInputListener_.disconnect();
 	newToplevelListener_.disconnect();
+	newPopupListener_.disconnect();
 	newLayerSurfaceListener_.disconnect();
 	requestSelectionListener_.disconnect();
 	if (sigintSource_) {
@@ -152,6 +156,7 @@ Server::~Server() {
 	pointers_.clear();
 	touches_.clear();
 	keyboards_.clear();
+	popups_.clear();
 	views_.clear();
 	layerSurfaces_.clear();
 	cursor_.reset();
@@ -264,6 +269,7 @@ wlr_box Server::placementArea(wlr_output* output) const noexcept {
 }
 
 void Server::refreshViewLayouts() {
+	if (cursor_) cursor_->refreshMaximizePreview();
 	for (const auto& view : views_) view->refreshLayout();
 }
 
@@ -316,6 +322,10 @@ View* Server::viewForSurface(wlr_surface* surface) const noexcept {
 		return nullptr;
 	}
 	wlr_surface* root = wlr_surface_get_root_surface(surface);
+	while (auto* popup = wlr_xdg_popup_try_from_wlr_surface(root)) {
+		if (!popup->parent) return nullptr;
+		root = wlr_surface_get_root_surface(popup->parent);
+	}
 	for (const auto& view : views_) {
 		if (view->toplevel()->base->surface == root) {
 			return view.get();
@@ -349,6 +359,7 @@ void Server::focusNext(View* current) {
 
 void Server::removeOutput(Output& output) { eraseOwned(outputs_, output); }
 void Server::removeView(View& view) { eraseOwned(views_, view); }
+void Server::removePopup(Popup& popup) { eraseOwned(popups_, popup); }
 void Server::removePointer(Pointer& pointer) {
 	eraseOwned(pointers_, pointer);
 	updateSeatCapabilities();
@@ -418,6 +429,11 @@ void Server::handleNewInput(wl_listener* listener, void* data) {
 		wlr_log(WLR_INFO, "Ignoring unsupported input device %s",
 			device->name ? device->name : "(unnamed)");
 	}
+}
+
+void Server::handleNewPopup(wl_listener* listener, void* data) {
+	auto& server = SignalListener::owner<Server>(listener);
+	server.popups_.push_back(Popup::create(server, static_cast<wlr_xdg_popup*>(data)));
 }
 
 void Server::handleNewToplevel(wl_listener* listener, void* data) {

@@ -2,12 +2,16 @@
 
 #include "pane/Server.hpp"
 #include "pane/PointerGestures.hpp"
+#include "pane/MaximizePreview.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
 
 namespace pane {
+namespace {
+constexpr double restoreDragDistance = 8.0;
+}
 
 Cursor::Cursor(Server& server) noexcept
 	: server_{server},
@@ -29,6 +33,8 @@ bool Cursor::initialize() {
 	if (!cursor_ || !xcursorManager_) {
 		return false;
 	}
+	maximizePreview_ = MaximizePreview::create(server_);
+	if (!maximizePreview_) return false;
 	gestures_ = PointerGestures::create(server_, *cursor_);
 	if (!gestures_) {
 		return false;
@@ -48,6 +54,7 @@ bool Cursor::initialize() {
 }
 
 Cursor::~Cursor() {
+	maximizePreview_.reset();
 	gestures_.reset();
 	motionListener_.disconnect();
 	motionAbsoluteListener_.disconnect();
@@ -92,9 +99,21 @@ View* Cursor::viewAt(double lx, double ly, wlr_surface*& surface,
 
 void Cursor::processMotion(std::uint32_t timeMsec) {
 	if (mode_ == CursorMode::Move) {
-		grabbedView_->setPosition(
+		if (restorePending_) {
+			if (cursor_->y - grabStartY_ < restoreDragDistance) return;
+			const auto normal = grabbedView_->normalGeometry();
+			const int width = grabbedView_->toplevel()->base->geometry.width;
+			const double horizontalAnchor = std::clamp(grabX_ / std::max(1, width), 0.0, 1.0);
+			grabX_ = horizontalAnchor * normal.width;
+			grabY_ = std::clamp(grabY_, 0.0, static_cast<double>(std::min(32, normal.height)));
+			restorePending_ = false;
+			grabbedView_->restoreForDrag(static_cast<int>(cursor_->x - grabX_),
+				static_cast<int>(cursor_->y - grabY_));
+		}
+		grabbedView_->moveForDrag(
 			static_cast<int>(cursor_->x - grabX_),
 			static_cast<int>(cursor_->y - grabY_));
+		updateMaximizePreview();
 		return;
 	}
 	if (mode_ == CursorMode::Resize) {
@@ -143,11 +162,16 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 
 void Cursor::beginInteractive(View& view, CursorMode mode,
 		std::uint32_t edges) {
-	if (view.toplevel()->scheduled.maximized || view.toplevel()->scheduled.fullscreen) return;
+	if (view.toplevel()->scheduled.fullscreen) return;
+	if (view.toplevel()->scheduled.maximized && mode != CursorMode::Move) return;
+	cancelInteractive();
 	grabbedView_ = &view;
 	mode_ = mode;
 	const wlr_box geometry = view.toplevel()->base->geometry;
 	if (mode == CursorMode::Move) {
+		moveButton_ = lastPressedButton_;
+		restorePending_ = view.toplevel()->scheduled.maximized;
+		grabStartY_ = cursor_->y;
 		grabX_ = cursor_->x - view.sceneTree()->node.x;
 		grabY_ = cursor_->y - view.sceneTree()->node.y;
 		return;
@@ -165,9 +189,61 @@ void Cursor::beginInteractive(View& view, CursorMode mode,
 }
 
 void Cursor::cancelInteractive() noexcept {
+	if (maximizePreview_) maximizePreview_->hide();
+	maximizeGesture_.reset();
+	moveButton_ = 0;
+	restorePending_ = false;
 	mode_ = CursorMode::Passthrough;
 	grabbedView_ = nullptr;
 	resizeEdges_ = 0;
+}
+
+void Cursor::updateMaximizePreview() {
+	if (mode_ != CursorMode::Move || !grabbedView_) return;
+	if (restorePending_ || grabbedView_->restoring()) {
+		maximizeGesture_.reset();
+		maximizePreview_->hide();
+		return;
+	}
+	auto* output = wlr_output_layout_output_at(server_.outputLayout(), cursor_->x, cursor_->y);
+	wlr_box target{};
+	bool windowAtBoundary = false;
+	bool pointerAtBoundary = false;
+	if (output) {
+		wlr_box full{};
+		wlr_output_layout_get_box(server_.outputLayout(), output, &full);
+		target = server_.placementArea(output);
+		const auto& node = grabbedView_->sceneTree()->node;
+		const auto& geometry = grabbedView_->toplevel()->base->geometry;
+		const bool overlapsOutput = node.x < full.x + full.width &&
+			node.x + geometry.width > full.x && node.y + geometry.height > full.y;
+		windowAtBoundary = overlapsOutput && node.y <= target.y;
+		// The reserved TopBar is the trigger; without one, use the topmost pixel.
+		pointerAtBoundary = cursor_->y <= target.y || cursor_->y < full.y + 1.0;
+	}
+	maximizeGesture_.update(windowAtBoundary, pointerAtBoundary);
+	if (maximizeGesture_.armed()) {
+		wlr_box from = grabbedView_->toplevel()->base->geometry;
+		from.x = grabbedView_->sceneTree()->node.x;
+		from.y = grabbedView_->sceneTree()->node.y;
+		maximizePreview_->show(from, target);
+	} else {
+		maximizePreview_->hide();
+	}
+}
+
+void Cursor::refreshMaximizePreview() {
+	// Recheck both positions when reservations or outputs change.
+	updateMaximizePreview();
+}
+
+void Cursor::finishInteractive() {
+	updateMaximizePreview();
+	View* view = grabbedView_;
+	auto* output = wlr_output_layout_output_at(server_.outputLayout(), cursor_->x, cursor_->y);
+	const bool maximize = mode_ == CursorMode::Move && maximizeGesture_.armed() && output;
+	cancelInteractive();
+	if (maximize && view) view->maximize(output);
 }
 
 void Cursor::handleMotion(wl_listener* listener, void* data) {
@@ -189,6 +265,7 @@ void Cursor::handleMotionAbsolute(wl_listener* listener, void* data) {
 void Cursor::handleButton(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_button_event*>(data);
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) cursor.lastPressedButton_ = event->button;
 	wlr_seat_pointer_notify_button(cursor.server_.seat(), event->time_msec,
 		event->button, event->state);
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
@@ -197,13 +274,13 @@ void Cursor::handleButton(wl_listener* listener, void* data) {
 		double sy = 0.0;
 		if (View* view = cursor.viewAt(cursor.cursor_->x, cursor.cursor_->y,
 				surface, sx, sy)) {
-			view->focus(surface);
+			view->focus(view->toplevel()->base->surface);
 		} else if (surface) {
 			cursor.server_.focusSurface(surface);
 		}
 	} else if (cursor.mode_ != CursorMode::Passthrough &&
-			cursor.server_.seat()->pointer_state.button_count == 0) {
-		cursor.cancelInteractive();
+			(event->button == cursor.moveButton_ || cursor.server_.seat()->pointer_state.button_count == 0)) {
+		cursor.finishInteractive();
 	}
 }
 

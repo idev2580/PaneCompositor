@@ -59,8 +59,12 @@ add_executable(pane-compositor
     src/Server.cpp
     src/Output.cpp
     src/View.cpp
+    src/Popup.cpp
     src/ForeignToplevel.cpp
     src/Cursor.cpp
+    src/MaximizeGesture.cpp
+    src/MaximizePreview.cpp
+    src/WindowRestoreAnimation.cpp
     src/Touch.cpp
     src/PointerGestures.cpp
     src/Pointer.cpp
@@ -93,3 +97,11 @@ target_link_libraries(pane-compositor PRIVATE
 )
 
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+if(BUILD_TESTING)
+    add_executable(pane-maximize-gesture-test
+        tests/MaximizeGestureTest.cpp src/MaximizeGesture.cpp)
+    target_compile_features(pane-maximize-gesture-test PRIVATE cxx_std_20)
+    target_include_directories(pane-maximize-gesture-test PRIVATE include)
+    add_test(NAME pane-maximize-gesture COMMAND pane-maximize-gesture-test)
+endif()

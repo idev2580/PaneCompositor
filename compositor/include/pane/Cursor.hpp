@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pane/SignalListener.hpp"
+#include "pane/MaximizeGesture.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <cstdint>
@@ -15,6 +16,7 @@ namespace pane {
 
 class Server;
 class PointerGestures;
+class MaximizePreview;
 class View;
 
 enum class CursorMode {
@@ -34,6 +36,7 @@ public:
 	void attach(wlr_input_device* device);
 	void beginInteractive(View& view, CursorMode mode, std::uint32_t edges);
 	void cancelInteractive() noexcept;
+	void refreshMaximizePreview();
 	[[nodiscard]] View* grabbedView() const noexcept { return grabbedView_; }
 
 	void absoluteToLayout(wlr_input_device* device, double x, double y,
@@ -45,6 +48,8 @@ private:
 	Cursor(Server& server) noexcept;
 	bool initialize();
 	void processMotion(std::uint32_t timeMsec);
+	void updateMaximizePreview();
+	void finishInteractive();
 	static void handleMotion(wl_listener* listener, void* data);
 	static void handleMotionAbsolute(wl_listener* listener, void* data);
 	static void handleButton(wl_listener* listener, void* data);
@@ -55,11 +60,17 @@ private:
 	Server& server_;
 	wlr_cursor* cursor_{};
 	std::unique_ptr<PointerGestures> gestures_;
+	std::unique_ptr<MaximizePreview> maximizePreview_;
+	MaximizeGesture maximizeGesture_;
+	std::uint32_t lastPressedButton_{};
+	std::uint32_t moveButton_{};
 	wlr_xcursor_manager* xcursorManager_{};
 	CursorMode mode_{CursorMode::Passthrough};
 	View* grabbedView_{};
 	double grabX_{};
 	double grabY_{};
+	double grabStartY_{};
+	bool restorePending_{};
 	wlr_box grabGeometry_{};
 	std::uint32_t resizeEdges_{};
 	SignalListener motionListener_;

@@ -12,12 +12,14 @@ extern "C" {
 
 struct wlr_scene_tree;
 struct wlr_surface;
+struct wlr_output;
 struct wlr_xdg_toplevel;
 
 namespace pane {
 
 class Server;
 class ForeignToplevel;
+class WindowRestoreAnimation;
 
 class View final {
 public:
@@ -33,6 +35,12 @@ public:
 	void setActive(bool active);
 	void refreshLayout();
 	void setPosition(int x, int y);
+	void maximize(wlr_output* output);
+	void restoreForDrag(int x, int y);
+	void moveForDrag(int x, int y);
+	void finishRestoreAnimation();
+	[[nodiscard]] wlr_box normalGeometry() const;
+	[[nodiscard]] bool restoring() const noexcept;
 
 	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
 	[[nodiscard]] wlr_xdg_toplevel* toplevel() const noexcept {
@@ -45,7 +53,7 @@ public:
 private:
 	View(Server& server, wlr_xdg_toplevel* toplevel) noexcept;
 	bool initialize();
-	void configureLayout(bool force = true);
+	void configureLayout(bool force = true, wlr_output* preferredOutput = nullptr);
 	void applyPosition();
 
 	static void handleMap(wl_listener* listener, void* data);
@@ -69,6 +77,8 @@ private:
 	std::optional<wlr_box> pendingGeometry_;
 	std::uint32_t layoutSerial_{};
 	std::unique_ptr<ForeignToplevel> foreign_;
+	std::unique_ptr<WindowRestoreAnimation> restoreAnimation_;
+	bool restoreFromDrag_{};
 	SignalListener mapListener_;
 	SignalListener unmapListener_;
 	SignalListener commitListener_;

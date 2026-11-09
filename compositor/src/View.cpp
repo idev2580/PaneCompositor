@@ -2,6 +2,7 @@
 
 #include "pane/Cursor.hpp"
 #include "pane/ForeignToplevel.hpp"
+#include "pane/WindowRestoreAnimation.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
 
@@ -34,6 +35,7 @@ bool View::initialize() {
 		return false;
 	}
 	sceneTree_->node.data = this;
+	toplevel_->base->data = sceneTree_;
 	wlr_scene_node_set_enabled(&sceneTree_->node, false);
 
 	mapListener_.connect(toplevel_->base->surface->events.map);
@@ -49,6 +51,8 @@ bool View::initialize() {
 }
 
 View::~View() {
+	if (toplevel_) toplevel_->base->data = nullptr;
+	restoreAnimation_.reset();
 	foreign_.reset();
 	mapListener_.disconnect();
 	unmapListener_.disconnect();
@@ -130,6 +134,8 @@ void View::applyPosition() {
 		sceneTree_->node.x, sceneTree_->node.y,
 		pendingGeometry_->width, pendingGeometry_->height);
 	pendingGeometry_.reset();
+	restoreFromDrag_ = false;
+	finishRestoreAnimation();
 	if (!maximized_ && !fullscreen_) restoreGeometry_.reset();
 }
 
@@ -141,11 +147,73 @@ void View::refreshLayout() {
 	}
 }
 
-void View::configureLayout(bool force) {
+void View::maximize(wlr_output* output) {
+	if (!mapped_ || fullscreen_) return;
+	toplevel_->requested.maximized = true;
+	configureLayout(true, output);
+}
+
+wlr_box View::normalGeometry() const {
+	if (restoreGeometry_) return *restoreGeometry_;
+	// A client may have started maximized, without a previous normal size.
+	const auto& geometry = toplevel_->base->geometry;
+	auto* output = wlr_output_layout_output_at(server_.outputLayout(),
+		sceneTree_->node.x + geometry.width / 2.0,
+		sceneTree_->node.y + geometry.height / 2.0);
+	const auto area = server_.placementArea(output);
+	return {area.x, area.y, std::max(1, area.width * 2 / 3),
+		std::max(1, area.height * 2 / 3)};
+}
+
+bool View::restoring() const noexcept {
+	return restoreAnimation_ && restoreAnimation_->active();
+}
+
+void View::restoreForDrag(int x, int y) {
+	if (!mapped_ || !maximized_ || fullscreen_) return;
+	wlr_box from = toplevel_->base->geometry;
+	from.x = sceneTree_->node.x;
+	from.y = sceneTree_->node.y;
+	wlr_box target = normalGeometry();
+	target.x = x;
+	target.y = y;
+	restoreAnimation_.reset();
+	restoreGeometry_ = target;
+	restoreFromDrag_ = true;
+	toplevel_->requested.maximized = false;
+	// Notify the client before preparing the visual transition.
+	configureLayout();
+	restoreAnimation_ = WindowRestoreAnimation::create(server_, *this, from, target);
+	moveForDrag(x, y);
+}
+
+void View::moveForDrag(int x, int y) {
+	setPosition(x, y);
+	if (restoreFromDrag_ && pendingGeometry_) {
+		// A delayed configure ACK must not move a continuing drag backwards.
+		pendingGeometry_->x = sceneTree_->node.x;
+		pendingGeometry_->y = sceneTree_->node.y;
+	}
+	if (restoring()) restoreAnimation_->moveTarget(sceneTree_->node.x, sceneTree_->node.y);
+}
+
+void View::finishRestoreAnimation() {
+	if (restoring() && restoreAnimation_->finished() && !pendingGeometry_) {
+		restoreAnimation_->hide();
+		wlr_scene_node_set_enabled(&sceneTree_->node, mapped_);
+	}
+}
+
+void View::configureLayout(bool force, wlr_output* preferredOutput) {
 	const bool maximized = toplevel_->requested.maximized;
 	const bool fullscreen = toplevel_->requested.fullscreen;
 	const bool wasManaged = maximized_ || fullscreen_;
 	const bool managed = maximized || fullscreen;
+	if (managed && restoreAnimation_) {
+		restoreAnimation_.reset();
+		restoreFromDrag_ = false;
+		wlr_scene_node_set_enabled(&sceneTree_->node, mapped_);
+	}
 	if (managed && !wasManaged && mapped_ && !restoreGeometry_) {
 		restoreGeometry_ = toplevel_->base->geometry;
 		restoreGeometry_->x = sceneTree_->node.x;
@@ -153,7 +221,7 @@ void View::configureLayout(bool force) {
 	}
 
 	const auto geometry = toplevel_->base->geometry;
-	auto* output = wlr_output_layout_output_at(server_.outputLayout(),
+	auto* output = preferredOutput ? preferredOutput : wlr_output_layout_output_at(server_.outputLayout(),
 		sceneTree_->node.x + geometry.width / 2.0,
 		sceneTree_->node.y + geometry.height / 2.0);
 	if (fullscreen && toplevel_->requested.fullscreen_output) {
@@ -214,6 +282,8 @@ void View::handleUnmap(wl_listener* listener, void* data) {
 	auto& view = SignalListener::owner<View>(listener);
 	view.foreign_.reset();
 	view.mapped_ = false;
+	view.restoreAnimation_.reset();
+	view.restoreFromDrag_ = false;
 	view.maximized_ = false;
 	view.fullscreen_ = false;
 	view.restoreGeometry_.reset();
@@ -223,8 +293,7 @@ void View::handleUnmap(wl_listener* listener, void* data) {
 	if (view.server_.cursor().grabbedView() == &view) {
 		view.server_.cursor().cancelInteractive();
 	}
-	if (view.server_.seat()->keyboard_state.focused_surface ==
-			view.toplevel_->base->surface) {
+	if (view.server_.viewForSurface(view.server_.seat()->keyboard_state.focused_surface) == &view) {
 		view.server_.focusNext(&view);
 	}
 }
@@ -233,6 +302,9 @@ void View::handleCommit(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
 	view.applyPosition();
+	if (view.restoring() && !view.pendingGeometry_ && !view.toplevel_->current.maximized) {
+		view.restoreAnimation_->useRestoredContent();
+	}
 	if (view.mapped_) view.setPosition(view.sceneTree_->node.x, view.sceneTree_->node.y);
 	if (view.foreign_) view.foreign_->update();
 	if (!view.toplevel_->base->initial_commit) {
@@ -248,11 +320,13 @@ void View::handleDestroy(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
 	Server& server = view.server_;
+	view.restoreAnimation_.reset();
 	if (server.cursor().grabbedView() == &view) {
 		server.cursor().cancelInteractive();
 	}
 	// wlr_scene_xdg_surface owns and destroys its tree with the XDG surface.
 	view.foreign_.reset();
+	view.toplevel_->base->data = nullptr;
 	view.sceneTree_ = nullptr;
 	view.toplevel_ = nullptr;
 	server.removeView(view);

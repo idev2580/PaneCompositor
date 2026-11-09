@@ -101,7 +101,7 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 	}
 	touch.points_.emplace(event.touch_id, seatId);
 	if (view) {
-		view->focus(surface);
+		view->focus(view->toplevel()->base->surface);
 	} else {
 		touch.server_.focusSurface(surface);
 	}

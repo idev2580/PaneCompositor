@@ -37,6 +37,7 @@ class Keyboard;
 class LayerSurface;
 class Output;
 class Pointer;
+class Popup;
 class ShellProcess;
 class View;
 class Touch;
@@ -78,6 +79,7 @@ public:
 
 	void removeOutput(Output& output);
 	void removeView(View& view);
+	void removePopup(Popup& popup);
 	void removePointer(Pointer& pointer);
 	void removeTouch(Touch& touch);
 	std::int32_t allocateTouchId() noexcept;
@@ -92,6 +94,7 @@ private:
 	static void handleOutputLayoutChange(wl_listener* listener, void* data);
 	static void handleNewOutput(wl_listener* listener, void* data);
 	static void handleNewInput(wl_listener* listener, void* data);
+	static void handleNewPopup(wl_listener* listener, void* data);
 	static void handleNewToplevel(wl_listener* listener, void* data);
 	static void handleNewLayerSurface(wl_listener* listener, void* data);
 	static void handleRequestSelection(wl_listener* listener, void* data);
@@ -125,6 +128,7 @@ private:
 
 	std::list<std::unique_ptr<Output>> outputs_;
 	std::list<std::unique_ptr<View>> views_;
+	std::list<std::unique_ptr<Popup>> popups_;
 	std::list<std::unique_ptr<Pointer>> pointers_;
 	std::list<std::unique_ptr<Touch>> touches_;
 	std::uint32_t nextTouchId_{};
@@ -135,6 +139,7 @@ private:
 	SignalListener newOutputListener_;
 	SignalListener newInputListener_;
 	SignalListener newToplevelListener_;
+	SignalListener newPopupListener_;
 	SignalListener newLayerSurfaceListener_;
 	SignalListener requestSelectionListener_;
 };

@@ -35,6 +35,7 @@ bool LayerSurface::initialize() {
 	if (!sceneLayerSurface_) {
 		return false;
 	}
+	layerSurface_->data = sceneLayerSurface_->tree;
 	commitListener_.connect(layerSurface_->surface->events.commit);
 	mapListener_.connect(layerSurface_->surface->events.map);
 	unmapListener_.connect(layerSurface_->surface->events.unmap);
@@ -43,6 +44,7 @@ bool LayerSurface::initialize() {
 }
 
 LayerSurface::~LayerSurface() {
+	if (layerSurface_) layerSurface_->data = nullptr;
 	commitListener_.disconnect();
 	mapListener_.disconnect();
 	unmapListener_.disconnect();
@@ -125,6 +127,7 @@ void LayerSurface::handleDestroy(wl_listener* listener, void* data) {
 	Server& server = surface.server_;
 	// The scene helper destroys its tree from the same layer-surface signal.
 	surface.sceneLayerSurface_ = nullptr;
+	surface.layerSurface_->data = nullptr;
 	surface.layerSurface_ = nullptr;
 	server.removeLayerSurface(surface);
 }
