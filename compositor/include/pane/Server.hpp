@@ -69,7 +69,8 @@ public:
 	[[nodiscard]] Cursor& cursor() const noexcept { return *cursor_; }
 
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return foreignToplevelManager_; }
-	[[nodiscard]] wlr_box placementArea() const noexcept;
+	[[nodiscard]] wlr_box placementArea(wlr_output* output = nullptr) const noexcept;
+	void refreshViewLayouts();
 	void updateSeatCapabilities() noexcept;
 	void focusSurface(wlr_surface* surface);
 	void focusNext(View* current);
@@ -88,6 +89,7 @@ private:
 	bool initialize();
 	bool createProtocolGlobals();
 
+	static void handleOutputLayoutChange(wl_listener* listener, void* data);
 	static void handleNewOutput(wl_listener* listener, void* data);
 	static void handleNewInput(wl_listener* listener, void* data);
 	static void handleNewToplevel(wl_listener* listener, void* data);
@@ -129,6 +131,7 @@ private:
 	std::list<std::unique_ptr<Keyboard>> keyboards_;
 	std::list<std::unique_ptr<LayerSurface>> layerSurfaces_;
 
+	SignalListener outputLayoutChangeListener_;
 	SignalListener newOutputListener_;
 	SignalListener newInputListener_;
 	SignalListener newToplevelListener_;

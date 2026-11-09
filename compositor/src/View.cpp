@@ -101,15 +101,86 @@ void View::close() {
 	}
 }
 
+void View::applyPosition() {
+	if (!pendingGeometry_ ||
+			static_cast<std::int32_t>(toplevel_->base->current.configure_serial - layoutSerial_) < 0) {
+		return;
+	}
+	// The XDG scene helper already offsets client-side decoration geometry.
+	wlr_scene_node_set_position(&sceneTree_->node,
+		pendingGeometry_->x, pendingGeometry_->y);
+	wlr_log(WLR_DEBUG, "Placed toplevel at (%d,%d), configured size %dx%d",
+		pendingGeometry_->x, pendingGeometry_->y,
+		pendingGeometry_->width, pendingGeometry_->height);
+	pendingGeometry_.reset();
+	if (!maximized_ && !fullscreen_) restoreGeometry_.reset();
+}
+
+void View::refreshLayout() {
+	if (toplevel_->base->initialized && (maximized_ || fullscreen_)) configureLayout(false);
+}
+
+void View::configureLayout(bool force) {
+	const bool maximized = toplevel_->requested.maximized;
+	const bool fullscreen = toplevel_->requested.fullscreen;
+	const bool wasManaged = maximized_ || fullscreen_;
+	const bool managed = maximized || fullscreen;
+	if (managed && !wasManaged && mapped_ && !restoreGeometry_) {
+		restoreGeometry_ = toplevel_->base->geometry;
+		restoreGeometry_->x = sceneTree_->node.x;
+		restoreGeometry_->y = sceneTree_->node.y;
+	}
+
+	const auto geometry = toplevel_->base->geometry;
+	auto* output = wlr_output_layout_output_at(server_.outputLayout(),
+		sceneTree_->node.x + geometry.width / 2.0,
+		sceneTree_->node.y + geometry.height / 2.0);
+	if (fullscreen && toplevel_->requested.fullscreen_output) {
+		output = toplevel_->requested.fullscreen_output;
+	}
+	if (!output) output = wlr_output_layout_get_center_output(server_.outputLayout());
+	wlr_box area = server_.placementArea(output);
+	const wlr_box bounds = area;
+	if (fullscreen && output) {
+		wlr_output_layout_get_box(server_.outputLayout(), output, &area);
+	}
+	const bool stateChanged = maximized_ != maximized || fullscreen_ != fullscreen;
+	if (!force && managed && !stateChanged && configuredArea_ &&
+			configuredArea_->x == area.x && configuredArea_->y == area.y &&
+			configuredArea_->width == area.width && configuredArea_->height == area.height) return;
+	wlr_xdg_toplevel_set_bounds(toplevel_, bounds.width, bounds.height);
+	maximized_ = maximized;
+	fullscreen_ = fullscreen;
+	wlr_xdg_toplevel_set_maximized(toplevel_, maximized);
+	wlr_xdg_toplevel_set_fullscreen(toplevel_, fullscreen);
+	if (managed && area.width > 0 && area.height > 0) {
+		if (server_.cursor().grabbedView() == this) server_.cursor().cancelInteractive();
+		configuredArea_ = area;
+		pendingGeometry_ = area;
+		layoutSerial_ = wlr_xdg_toplevel_set_size(toplevel_, area.width, area.height);
+	} else if (!managed) {
+		configuredArea_.reset();
+		if (wasManaged && restoreGeometry_) {
+			pendingGeometry_ = restoreGeometry_;
+			layoutSerial_ = wlr_xdg_toplevel_set_size(toplevel_,
+				restoreGeometry_->width, restoreGeometry_->height);
+		} else {
+			wlr_xdg_toplevel_set_size(toplevel_, 0, 0);
+		}
+	}
+}
+
 void View::handleMap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
-	const wlr_box area = view.server_.placementArea();
-	const wlr_box geometry = view.toplevel_->base->geometry;
-	if (area.width > 0 && area.height > 0) {
+	if (!view.maximized_ && !view.fullscreen_) {
+		const wlr_box area = view.server_.placementArea();
+		const wlr_box geometry = view.toplevel_->base->geometry;
 		wlr_scene_node_set_position(&view.sceneTree_->node,
-			area.x + std::max(0, (area.width - geometry.width) / 2) - geometry.x,
-			area.y + std::max(0, (area.height - geometry.height) / 2) - geometry.y);
+			area.x + std::max(0, (area.width - geometry.width) / 2),
+			area.y + std::max(0, (area.height - geometry.height) / 2));
+	} else {
+		view.applyPosition();
 	}
 	view.mapped_ = true;
 	view.foreign_ = ForeignToplevel::create(view.server_, view, view.server_.foreignToplevelManager());
@@ -122,6 +193,11 @@ void View::handleUnmap(wl_listener* listener, void* data) {
 	auto& view = SignalListener::owner<View>(listener);
 	view.foreign_.reset();
 	view.mapped_ = false;
+	view.maximized_ = false;
+	view.fullscreen_ = false;
+	view.restoreGeometry_.reset();
+	view.configuredArea_.reset();
+	view.pendingGeometry_.reset();
 	wlr_scene_node_set_enabled(&view.sceneTree_->node, false);
 	if (view.server_.cursor().grabbedView() == &view) {
 		view.server_.cursor().cancelInteractive();
@@ -135,6 +211,7 @@ void View::handleUnmap(wl_listener* listener, void* data) {
 void View::handleCommit(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
+	view.applyPosition();
 	if (view.foreign_) view.foreign_->update();
 	if (!view.toplevel_->base->initial_commit) {
 		return;
@@ -142,7 +219,7 @@ void View::handleCommit(wl_listener* listener, void* data) {
 	wlr_xdg_toplevel_set_wm_capabilities(view.toplevel_,
 		WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE |
 		WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN);
-	wlr_xdg_toplevel_set_size(view.toplevel_, 0, 0);
+	view.configureLayout();
 }
 
 void View::handleDestroy(wl_listener* listener, void* data) {
@@ -179,15 +256,13 @@ void View::handleRequestResize(wl_listener* listener, void* data) {
 void View::handleRequestMaximize(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
-	wlr_xdg_toplevel_set_maximized(view.toplevel_,
-		view.toplevel_->requested.maximized);
+	if (view.toplevel_->base->initialized) view.configureLayout();
 }
 
 void View::handleRequestFullscreen(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
-	wlr_xdg_toplevel_set_fullscreen(view.toplevel_,
-		view.toplevel_->requested.fullscreen);
+	if (view.toplevel_->base->initialized) view.configureLayout();
 }
 
 void View::handleRequestMinimize(wl_listener* listener, void* data) {

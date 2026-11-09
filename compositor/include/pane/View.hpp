@@ -3,6 +3,12 @@
 #include "pane/SignalListener.hpp"
 
 #include <memory>
+#include <cstdint>
+#include <optional>
+
+extern "C" {
+#include <wlr/util/box.h>
+}
 
 struct wlr_scene_tree;
 struct wlr_surface;
@@ -25,6 +31,7 @@ public:
 	void focus(wlr_surface* surface);
 	void close();
 	void setActive(bool active);
+	void refreshLayout();
 
 	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
 	[[nodiscard]] wlr_xdg_toplevel* toplevel() const noexcept {
@@ -37,6 +44,8 @@ public:
 private:
 	View(Server& server, wlr_xdg_toplevel* toplevel) noexcept;
 	bool initialize();
+	void configureLayout(bool force = true);
+	void applyPosition();
 
 	static void handleMap(wl_listener* listener, void* data);
 	static void handleUnmap(wl_listener* listener, void* data);
@@ -52,6 +61,12 @@ private:
 	wlr_xdg_toplevel* toplevel_{};
 	wlr_scene_tree* sceneTree_{};
 	bool mapped_{};
+	bool maximized_{};
+	bool fullscreen_{};
+	std::optional<wlr_box> restoreGeometry_;
+	std::optional<wlr_box> configuredArea_;
+	std::optional<wlr_box> pendingGeometry_;
+	std::uint32_t layoutSerial_{};
 	std::unique_ptr<ForeignToplevel> foreign_;
 	SignalListener mapListener_;
 	SignalListener unmapListener_;

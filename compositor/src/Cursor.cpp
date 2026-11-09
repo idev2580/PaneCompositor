@@ -141,6 +141,7 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 
 void Cursor::beginInteractive(View& view, CursorMode mode,
 		std::uint32_t edges) {
+	if (view.toplevel()->scheduled.maximized || view.toplevel()->scheduled.fullscreen) return;
 	grabbedView_ = &view;
 	mode_ = mode;
 	const wlr_box geometry = view.toplevel()->base->geometry;

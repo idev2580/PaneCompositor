@@ -96,11 +96,13 @@ void LayerSurface::handleCommit(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& surface = SignalListener::owner<LayerSurface>(listener);
 	surface.configure();
+	surface.server_.refreshViewLayouts();
 }
 
 void LayerSurface::handleMap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& surface = SignalListener::owner<LayerSurface>(listener);
+	surface.server_.refreshViewLayouts();
 	if (surface.layerSurface_->current.keyboard_interactive !=
 			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
 		surface.server_.focusSurface(surface.layerSurface_->surface);
@@ -110,6 +112,7 @@ void LayerSurface::handleMap(wl_listener* listener, void* data) {
 void LayerSurface::handleUnmap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& surface = SignalListener::owner<LayerSurface>(listener);
+	surface.server_.refreshViewLayouts();
 	if (surface.owns(
 			surface.server_.seat()->keyboard_state.focused_surface)) {
 		surface.server_.focusNext(nullptr);

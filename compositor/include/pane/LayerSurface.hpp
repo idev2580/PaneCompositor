@@ -27,11 +27,11 @@ public:
 		return layerSurface_;
 	}
 	[[nodiscard]] bool owns(wlr_surface* surface) const noexcept;
+	void configure();
 
 private:
 	LayerSurface(Server& server, wlr_layer_surface_v1* layerSurface) noexcept;
 	bool initialize();
-	void configure();
 
 	static void handleCommit(wl_listener* listener, void* data);
 	static void handleMap(wl_listener* listener, void* data);

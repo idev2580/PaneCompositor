@@ -29,7 +29,8 @@ void eraseOwned(std::list<std::unique_ptr<T>>& items, T& target) {
 } // namespace
 
 Server::Server() noexcept
-	: newOutputListener_{this, &Server::handleNewOutput},
+	: outputLayoutChangeListener_{this, &Server::handleOutputLayoutChange},
+	  newOutputListener_{this, &Server::handleNewOutput},
 	  newInputListener_{this, &Server::handleNewInput},
 	  newToplevelListener_{this, &Server::handleNewToplevel},
 	  newLayerSurfaceListener_{this, &Server::handleNewLayerSurface},
@@ -87,6 +88,7 @@ bool Server::initialize() {
 			!overlayLayer_) {
 		return false;
 	}
+	outputLayoutChangeListener_.connect(outputLayout_->events.change);
 	sceneOutputLayout_ = wlr_scene_attach_output_layout(scene_, outputLayout_);
 	if (!sceneOutputLayout_) {
 		return false;
@@ -158,6 +160,7 @@ Server::~Server() {
 		wlr_scene_node_destroy(&scene_->tree.node);
 		scene_ = nullptr;
 	}
+	outputLayoutChangeListener_.disconnect();
 	if (outputLayout_) {
 		wlr_output_layout_destroy(outputLayout_);
 		outputLayout_ = nullptr;
@@ -227,9 +230,9 @@ void Server::terminate() noexcept {
 	}
 }
 
-wlr_box Server::placementArea() const noexcept {
+wlr_box Server::placementArea(wlr_output* output) const noexcept {
     wlr_box area{};
-    auto* output = wlr_output_layout_get_center_output(outputLayout_);
+    if (!output) output = wlr_output_layout_get_center_output(outputLayout_);
     if (!output) return area;
     wlr_output_layout_get_box(outputLayout_, output, &area);
     int top = 0, bottom = 0, left = 0, right = 0;
@@ -238,6 +241,7 @@ wlr_box Server::placementArea() const noexcept {
         if (!layer || layer->output != output || !layer->surface->mapped) continue;
         const auto& state = layer->current;
         const int zone = state.exclusive_zone;
+        if (zone <= 0) continue;
         // Layer surfaces are currently positioned independently against the
         // full output, so overlapping reservations use the largest extent.
         switch (wlr_layer_surface_v1_get_exclusive_edge(layer)) {
@@ -257,6 +261,10 @@ wlr_box Server::placementArea() const noexcept {
     area.width -= left + right;
     area.height -= top + bottom;
     return area;
+}
+
+void Server::refreshViewLayouts() {
+	for (const auto& view : views_) view->refreshLayout();
 }
 
 void Server::updateSeatCapabilities() noexcept {
@@ -364,6 +372,12 @@ void Server::removeKeyboard(Keyboard& keyboard) {
 }
 void Server::removeLayerSurface(LayerSurface& surface) {
 	eraseOwned(layerSurfaces_, surface);
+}
+
+void Server::handleOutputLayoutChange(wl_listener* listener, void*) {
+	auto& server = SignalListener::owner<Server>(listener);
+	for (const auto& surface : server.layerSurfaces_) surface->configure();
+	server.refreshViewLayouts();
 }
 
 void Server::handleNewOutput(wl_listener* listener, void* data) {

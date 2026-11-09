@@ -16,7 +16,7 @@ ColumnLayout {
         objectName: "launcherTools"
         Layout.fillWidth: true
         spacing: 12
-        LauncherClock { compact: launcherHeader.compact }
+        LauncherClock { compact: launcherHeader.compact; browsing: launcherHeader.currentTab === 1 }
         Item { Layout.fillWidth: true }
         ColumnLayout {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter

@@ -197,8 +197,44 @@ TestCase {
     function test_launcherClockIsLarge() {
         const time = findChild(shell.launcher, "launcherTime")
         const date = findChild(shell.launcher, "launcherDate")
+        const clock = findChild(shell.launcher, "launcherClock")
+        tryCompare(clock, "collapseProgress", 0)
         verify(time.font.pixelSize >= 64)
         verify(date.text.length > 0)
+    }
+    function test_allAppsClockAnimation_data() {
+        return [{tag: "landscape", w: 1000, h: 700}, {tag: "portrait", w: 420, h: 900}]
+    }
+    function test_allAppsClockAnimation(data) {
+        const oldWidth = shell.launcher.width
+        const oldHeight = shell.launcher.height
+        try {
+            shell.launcher.width = data.w
+            shell.launcher.height = data.h
+            toggleLauncher()
+            const clock = findChild(shell.launcher, "launcherClock")
+            const time = findChild(shell.launcher, "launcherTime")
+            const header = findChild(shell.launcher, "launcherHeader")
+            const list = findChild(shell.launcher, "applicationsList")
+            tryCompare(clock, "collapseProgress", 0)
+            const expandedHeight = header.height
+            shell.launcher.currentTab = 1
+            wait(80)
+            verify(clock.collapseProgress > 0 && clock.collapseProgress < 1)
+            const intermediateListHeight = list.height
+            tryCompare(clock, "collapseProgress", 1)
+            compare(time.font.pixelSize, 32)
+            verify(header.height < expandedHeight)
+            verify(list.height > intermediateListHeight)
+            shell.launcher.currentTab = 0
+            wait(80)
+            verify(clock.collapseProgress > 0 && clock.collapseProgress < 1)
+            tryCompare(clock, "collapseProgress", 0)
+            tryCompare(header, "height", expandedHeight)
+        } finally {
+            shell.launcher.width = oldWidth
+            shell.launcher.height = oldHeight
+        }
     }
     function test_powerMenu() {
         toggleLauncher()
