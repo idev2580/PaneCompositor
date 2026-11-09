@@ -101,23 +101,44 @@ void View::close() {
 	}
 }
 
+void View::setPosition(int x, int y) {
+	if (!fullscreen_) {
+		// Use the window's top edge, including proposals above the output,
+		// so dragging under a panel cannot hide the title bar behind it.
+		double outputX = 0.0;
+		double outputY = 0.0;
+		wlr_output_layout_closest_point(server_.outputLayout(), nullptr,
+			x + toplevel_->base->geometry.width / 2.0, y, &outputX, &outputY);
+		if (auto* output = wlr_output_layout_output_at(server_.outputLayout(), outputX, outputY)) {
+			wlr_box fullArea{};
+			wlr_output_layout_get_box(server_.outputLayout(), output, &fullArea);
+			const auto workArea = server_.placementArea(output);
+			if (workArea.y > fullArea.y) y = std::max(y, workArea.y);
+		}
+	}
+	wlr_scene_node_set_position(&sceneTree_->node, x, y);
+}
+
 void View::applyPosition() {
 	if (!pendingGeometry_ ||
 			static_cast<std::int32_t>(toplevel_->base->current.configure_serial - layoutSerial_) < 0) {
 		return;
 	}
 	// The XDG scene helper already offsets client-side decoration geometry.
-	wlr_scene_node_set_position(&sceneTree_->node,
-		pendingGeometry_->x, pendingGeometry_->y);
+	setPosition(pendingGeometry_->x, pendingGeometry_->y);
 	wlr_log(WLR_DEBUG, "Placed toplevel at (%d,%d), configured size %dx%d",
-		pendingGeometry_->x, pendingGeometry_->y,
+		sceneTree_->node.x, sceneTree_->node.y,
 		pendingGeometry_->width, pendingGeometry_->height);
 	pendingGeometry_.reset();
 	if (!maximized_ && !fullscreen_) restoreGeometry_.reset();
 }
 
 void View::refreshLayout() {
-	if (toplevel_->base->initialized && (maximized_ || fullscreen_)) configureLayout(false);
+	if (toplevel_->base->initialized && (maximized_ || fullscreen_)) {
+		configureLayout(false);
+	} else if (mapped_) {
+		setPosition(sceneTree_->node.x, sceneTree_->node.y);
+	}
 }
 
 void View::configureLayout(bool force) {
@@ -176,7 +197,7 @@ void View::handleMap(wl_listener* listener, void* data) {
 	if (!view.maximized_ && !view.fullscreen_) {
 		const wlr_box area = view.server_.placementArea();
 		const wlr_box geometry = view.toplevel_->base->geometry;
-		wlr_scene_node_set_position(&view.sceneTree_->node,
+		view.setPosition(
 			area.x + std::max(0, (area.width - geometry.width) / 2),
 			area.y + std::max(0, (area.height - geometry.height) / 2));
 	} else {
@@ -212,6 +233,7 @@ void View::handleCommit(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
 	view.applyPosition();
+	if (view.mapped_) view.setPosition(view.sceneTree_->node.x, view.sceneTree_->node.y);
 	if (view.foreign_) view.foreign_->update();
 	if (!view.toplevel_->base->initial_commit) {
 		return;

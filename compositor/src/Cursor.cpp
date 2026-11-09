@@ -5,6 +5,8 @@
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
 
+#include <algorithm>
+
 namespace pane {
 
 Cursor::Cursor(Server& server) noexcept
@@ -90,7 +92,7 @@ View* Cursor::viewAt(double lx, double ly, wlr_surface*& surface,
 
 void Cursor::processMotion(std::uint32_t timeMsec) {
 	if (mode_ == CursorMode::Move) {
-		wlr_scene_node_set_position(&grabbedView_->sceneTree()->node,
+		grabbedView_->setPosition(
 			static_cast<int>(cursor_->x - grabX_),
 			static_cast<int>(cursor_->y - grabY_));
 		return;
@@ -118,9 +120,9 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 		if (bottom <= top) {
 			bottom = top + 1;
 		}
-		const wlr_box geometry = grabbedView_->toplevel()->base->geometry;
-		wlr_scene_node_set_position(&grabbedView_->sceneTree()->node,
-			left - geometry.x, top - geometry.y);
+		grabbedView_->setPosition(left, top);
+		top = grabbedView_->sceneTree()->node.y;
+		bottom = std::max(bottom, top + 1);
 		wlr_xdg_toplevel_set_size(grabbedView_->toplevel(), right - left,
 			bottom - top);
 		return;
@@ -150,15 +152,15 @@ void Cursor::beginInteractive(View& view, CursorMode mode,
 		grabY_ = cursor_->y - view.sceneTree()->node.y;
 		return;
 	}
-	const double borderX = view.sceneTree()->node.x + geometry.x +
+	const double borderX = view.sceneTree()->node.x +
 		((edges & WLR_EDGE_RIGHT) != 0U ? geometry.width : 0);
-	const double borderY = view.sceneTree()->node.y + geometry.y +
+	const double borderY = view.sceneTree()->node.y +
 		((edges & WLR_EDGE_BOTTOM) != 0U ? geometry.height : 0);
 	grabX_ = cursor_->x - borderX;
 	grabY_ = cursor_->y - borderY;
 	grabGeometry_ = geometry;
-	grabGeometry_.x += view.sceneTree()->node.x;
-	grabGeometry_.y += view.sceneTree()->node.y;
+	grabGeometry_.x = view.sceneTree()->node.x;
+	grabGeometry_.y = view.sceneTree()->node.y;
 	resizeEdges_ = edges;
 }
 

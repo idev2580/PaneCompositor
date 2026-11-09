@@ -32,6 +32,7 @@ public:
 	void close();
 	void setActive(bool active);
 	void refreshLayout();
+	void setPosition(int x, int y);
 
 	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
 	[[nodiscard]] wlr_xdg_toplevel* toplevel() const noexcept {
