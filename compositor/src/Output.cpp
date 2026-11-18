@@ -1,5 +1,6 @@
 #include "pane/Output.hpp"
 
+#include "pane/DisplayModes.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
 
@@ -61,6 +62,105 @@ Output::~Output() {
 		wlr_scene_output_destroy(sceneOutput_);
 		sceneOutput_ = nullptr;
 	}
+}
+
+const char* Output::name() const noexcept {
+	return wlrOutput_ ? wlrOutput_->name : "";
+}
+
+DisplayModeList Output::modes() const {
+	if (!wlrOutput_) {
+		return {};
+	}
+	return withCurrentModeReport(
+		collectModes(&wlrOutput_->modes, wlrOutput_->current_mode),
+		wlrOutput_->width, wlrOutput_->height, wlrOutput_->refresh);
+}
+
+DisplayInfo Output::info(bool primary) const {
+	DisplayInfo result;
+	result.primary = primary;
+	if (!wlrOutput_) {
+		return result;
+	}
+	result.name = wlrOutput_->name ? wlrOutput_->name : "";
+	result.description =
+		wlrOutput_->description ? wlrOutput_->description : "";
+	result.width = wlrOutput_->width;
+	result.height = wlrOutput_->height;
+	result.refresh = wlrOutput_->refresh;
+	result.scale = wlrOutput_->scale;
+	result.transform =
+		static_cast<std::uint32_t>(wlrOutput_->transform);
+	result.enabled = wlrOutput_->enabled;
+	wlr_box box{};
+	wlr_output_layout_get_box(server_.outputLayout(), wlrOutput_, &box);
+	result.x = box.x;
+	result.y = box.y;
+	return result;
+}
+
+bool Output::apply(const DisplayConfig& config) {
+	if (!wlrOutput_) {
+		return false;
+	}
+	wlr_output_state state{};
+	wlr_output_state_init(&state);
+	if (config.hasEnabled) {
+		wlr_output_state_set_enabled(&state, config.enabled);
+	}
+	if (config.hasMode) {
+		struct wlr_output_mode* match = nullptr;
+		struct wlr_output_mode* sizeMatch = nullptr;
+		struct wlr_output_mode* mode = nullptr;
+		wl_list_for_each(mode, &wlrOutput_->modes, link) {
+			if (mode->width != config.width ||
+					mode->height != config.height) {
+				continue;
+			}
+			if (config.refresh != 0 && mode->refresh != config.refresh) {
+				continue;
+			}
+			if (config.refresh != 0) {
+				match = mode;
+				break;
+			}
+			if (mode == wlrOutput_->current_mode) {
+				sizeMatch = mode;
+				break;
+			}
+			if (!sizeMatch || (!sizeMatch->preferred && mode->preferred)) {
+				sizeMatch = mode;
+			}
+		}
+		if (config.refresh == 0) {
+			match = sizeMatch;
+		}
+		if (match) {
+			wlr_output_state_set_mode(&state, match);
+		} else {
+			wlr_output_state_set_custom_mode(&state, config.width,
+				config.height, config.refresh);
+		}
+	}
+	if (config.hasScale) {
+		wlr_output_state_set_scale(&state,
+			static_cast<float>(config.scale));
+	}
+	if (config.hasTransform) {
+		wlr_output_state_set_transform(&state,
+			static_cast<wl_output_transform>(config.transform));
+	}
+	const bool committed = wlr_output_commit_state(wlrOutput_, &state);
+	wlr_output_state_finish(&state);
+	if (!committed) {
+		return false;
+	}
+	if (config.hasPosition) {
+		wlr_output_layout_add(server_.outputLayout(), wlrOutput_, config.x,
+			config.y);
+	}
+	return true;
 }
 
 void Output::handleFrame(wl_listener* listener, void* data) {

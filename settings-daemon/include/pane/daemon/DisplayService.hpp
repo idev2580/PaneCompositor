@@ -1,0 +1,52 @@
+#pragma once
+
+#include <QDBusContext>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QVariantMap>
+
+// QList<QVariantMap> is D-Bus aa{sv}. Qt streams it via its container
+// templates; it only needs qDBusRegisterMetaType() in main() before use
+// (its QMetaType is pre-declared, so no Q_DECLARE_METATYPE here).
+
+namespace pane::daemon {
+
+class CompositorClient;
+class SensorMonitor;
+class SettingsStore;
+
+// Session-bus policy endpoint: org.pane.Settings.Display at
+// /org/pane/Settings/Display. Every change is stored first and then
+// forwarded to the compositor; auto_rotate is consumed locally and never
+// sent to the compositor.
+class DisplayService : public QObject, protected QDBusContext {
+	Q_OBJECT
+	Q_CLASSINFO("D-Bus Interface", "org.pane.Settings.Display")
+
+public:
+	DisplayService(CompositorClient* client, SettingsStore* store,
+		SensorMonitor* sensor, QObject* parent = nullptr);
+
+public slots:
+	QStringList GetOutputs();
+	QVariantMap GetOutput(const QString& name);
+	QList<QVariantMap> GetModes(const QString& name);
+	bool ApplyOutput(const QString& name, const QVariantMap& config);
+	bool SetPrimary(const QString& name);
+	QString GetPrimary();
+
+signals:
+	void OutputsChanged();
+	void OutputChanged(const QString& name);
+
+private:
+	bool knownOutput(const QString& name);
+
+	CompositorClient* client_;
+	SettingsStore* store_;
+	SensorMonitor* sensor_;
+};
+
+} // namespace pane::daemon

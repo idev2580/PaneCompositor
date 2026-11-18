@@ -1,0 +1,38 @@
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QVariantMap>
+
+class QDBusInterface;
+
+namespace pane::daemon {
+
+// Blocking client for org.pane.Compositor.Display on the session bus.
+// All calls run on the caller's thread; the compositor answers from its
+// own main loop, so calls return quickly under normal conditions.
+class CompositorClient : public QObject {
+	Q_OBJECT
+
+public:
+	explicit CompositorClient(QObject* parent = nullptr);
+
+	bool waitForCompositor(int timeoutMs);
+	QStringList outputs();
+	QVariantMap outputInfo(const QString& name, bool* ok = nullptr);
+	QList<QVariantMap> modes(const QString& name, bool* ok = nullptr);
+	bool applyOutput(const QString& name, const QVariantMap& config);
+	bool setPrimary(const QString& name);
+	QString primary();
+
+signals:
+	void outputsChanged();
+	void outputChanged(const QString& name);
+
+private:
+	QDBusInterface* iface_{nullptr};
+};
+
+} // namespace pane::daemon

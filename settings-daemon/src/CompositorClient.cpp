@@ -1,0 +1,116 @@
+#include "pane/daemon/CompositorClient.hpp"
+
+#include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QDebug>
+#include <QThread>
+
+namespace pane::daemon {
+namespace {
+
+constexpr const char* serviceName = "org.pane.Compositor";
+constexpr const char* objectPath = "/org/pane/Compositor/Display";
+constexpr const char* interfaceName = "org.pane.Compositor.Display";
+
+} // namespace
+
+CompositorClient::CompositorClient(QObject* parent) : QObject{parent} {
+	iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QDBusConnection::sessionBus(), this};
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("OutputsChanged"), this, SIGNAL(outputsChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("OutputChanged"), this,
+		SIGNAL(outputChanged(QString)));
+}
+
+bool CompositorClient::waitForCompositor(int timeoutMs) {
+	QDBusConnectionInterface* bus = QDBusConnection::sessionBus().interface();
+	int waited = 0;
+	while (waited < timeoutMs) {
+		if (bus && bus->isServiceRegistered(QString::fromLatin1(serviceName))) {
+			return true;
+		}
+		QThread::msleep(50);
+		waited += 50;
+	}
+	return bus && bus->isServiceRegistered(QString::fromLatin1(serviceName));
+}
+
+QStringList CompositorClient::outputs() {
+	const QDBusReply<QStringList> reply = iface_->call(QStringLiteral("GetOutputs"));
+	if (!reply.isValid()) {
+		qWarning() << "GetOutputs failed:" << reply.error().message();
+		return {};
+	}
+	return reply.value();
+}
+
+QVariantMap CompositorClient::outputInfo(const QString& name, bool* ok) {
+	const QDBusReply<QVariantMap> reply =
+		iface_->call(QStringLiteral("GetOutput"), name);
+	if (!reply.isValid()) {
+		qWarning() << "GetOutput failed:" << reply.error().message();
+		if (ok) {
+			*ok = false;
+		}
+		return {};
+	}
+	if (ok) {
+		*ok = true;
+	}
+	return reply.value();
+}
+
+QList<QVariantMap> CompositorClient::modes(const QString& name, bool* ok) {
+	const QDBusReply<QList<QVariantMap>> reply =
+		iface_->call(QStringLiteral("GetModes"), name);
+	if (!reply.isValid()) {
+		qWarning() << "GetModes failed:" << reply.error().message();
+		if (ok) {
+			*ok = false;
+		}
+		return {};
+	}
+	if (ok) {
+		*ok = true;
+	}
+	return reply.value();
+}
+
+bool CompositorClient::applyOutput(const QString& name, const QVariantMap& config) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("ApplyOutput"), name, config);
+	if (!reply.isValid()) {
+		qWarning() << "ApplyOutput failed:" << reply.error().message();
+		return false;
+	}
+	return reply.value();
+}
+
+bool CompositorClient::setPrimary(const QString& name) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetPrimary"), name);
+	if (!reply.isValid()) {
+		qWarning() << "SetPrimary failed:" << reply.error().message();
+		return false;
+	}
+	return reply.value();
+}
+
+QString CompositorClient::primary() {
+	const QDBusReply<QString> reply = iface_->call(QStringLiteral("GetPrimary"));
+	if (!reply.isValid()) {
+		qWarning() << "GetPrimary failed:" << reply.error().message();
+		return {};
+	}
+	return reply.value();
+}
+
+} // namespace pane::daemon

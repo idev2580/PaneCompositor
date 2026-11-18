@@ -8,6 +8,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.20)
 pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
+pkg_check_modules(SYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
 
 # wlroots 0.20 exposes a handful of C99 `array[static N]` declarations in two
 # public headers. They have pointer ABI in C but aren't valid C++ syntax. Create
@@ -70,7 +71,12 @@ add_executable(pane-compositor
     src/Pointer.cpp
     src/Keyboard.cpp
     src/LayerSurface.cpp
+    src/DisplayModes.cpp
+    src/DisplayConfigWire.cpp
+    src/ChildProcess.cpp
     src/ShellProcess.cpp
+    src/SettingsDaemonProcess.cpp
+    src/DisplayDbus.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
@@ -94,6 +100,7 @@ target_link_libraries(pane-compositor PRIVATE
     PkgConfig::WLROOTS
     PkgConfig::WAYLAND_SERVER
     PkgConfig::XKBCOMMON
+    PkgConfig::SYSTEMD
 )
 
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -104,4 +111,25 @@ if(BUILD_TESTING)
     target_compile_features(pane-maximize-gesture-test PRIVATE cxx_std_20)
     target_include_directories(pane-maximize-gesture-test PRIVATE include)
     add_test(NAME pane-maximize-gesture COMMAND pane-maximize-gesture-test)
+
+    add_executable(pane-display-modes-test
+        tests/DisplayModesTest.cpp src/DisplayModes.cpp)
+    target_compile_features(pane-display-modes-test PRIVATE cxx_std_20)
+    target_compile_definitions(pane-display-modes-test PRIVATE WLR_USE_UNSTABLE)
+    target_include_directories(pane-display-modes-test PRIVATE include)
+    target_include_directories(pane-display-modes-test SYSTEM BEFORE PRIVATE
+        "${WLROOTS_CXX_COMPAT_DIR}"
+    )
+    target_link_libraries(pane-display-modes-test PRIVATE PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER)
+    add_test(NAME pane-display-modes COMMAND pane-display-modes-test)
+
+    add_executable(pane-display-config-wire-test
+        tests/DisplayConfigWireTest.cpp src/DisplayConfigWire.cpp)
+    target_compile_features(pane-display-config-wire-test PRIVATE cxx_std_20)
+    target_include_directories(pane-display-config-wire-test PRIVATE include)
+    target_link_libraries(pane-display-config-wire-test PRIVATE
+        PkgConfig::SYSTEMD)
+    add_test(NAME pane-display-config-wire
+        COMMAND pane-display-config-wire-test)
 endif()

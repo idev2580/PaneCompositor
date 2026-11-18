@@ -1,8 +1,10 @@
 #pragma once
 
+#include "pane/DisplayConfig.hpp"
 #include "pane/SignalListener.hpp"
 
 #include <memory>
+#include <string>
 
 struct wlr_output;
 struct wlr_scene_output;
@@ -19,6 +21,14 @@ public:
 
 	Output(const Output&) = delete;
 	Output& operator=(const Output&) = delete;
+
+	[[nodiscard]] const char* name() const noexcept;
+	[[nodiscard]] wlr_output* wlrOutput() const noexcept {
+		return wlrOutput_;
+	}
+	[[nodiscard]] DisplayModeList modes() const;
+	[[nodiscard]] DisplayInfo info(bool primary) const;
+	bool apply(const DisplayConfig& config);
 
 private:
 	Output(Server& server, wlr_output* wlrOutput) noexcept;
@@ -37,4 +47,3 @@ private:
 };
 
 } // namespace pane
-

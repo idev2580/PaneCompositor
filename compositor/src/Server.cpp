@@ -1,11 +1,13 @@
 #include "pane/Server.hpp"
 
 #include "pane/Cursor.hpp"
+#include "pane/DisplayDbus.hpp"
 #include "pane/Keyboard.hpp"
 #include "pane/LayerSurface.hpp"
 #include "pane/Output.hpp"
 #include "pane/Pointer.hpp"
 #include "pane/Popup.hpp"
+#include "pane/SettingsDaemonProcess.hpp"
 #include "pane/ShellProcess.hpp"
 #include "pane/View.hpp"
 #include "pane/Touch.hpp"
@@ -105,6 +107,16 @@ bool Server::initialize() {
 	if (!cursor_ || !shellProcess_) {
 		return false;
 	}
+	displayDbus_ = DisplayDbus::create(*this);
+	if (!displayDbus_) {
+		wlr_log(WLR_INFO, "Continuing without the display D-Bus API");
+	}
+	if (!SettingsDaemonProcess::disabled()) {
+		settingsDaemon_ = SettingsDaemonProcess::create(*this);
+		if (!settingsDaemon_) {
+			return false;
+		}
+	}
 
 	newOutputListener_.connect(backend_->events.new_output);
 	newInputListener_.connect(backend_->events.new_input);
@@ -128,6 +140,8 @@ bool Server::createProtocolGlobals() {
 
 Server::~Server() {
 	terminate();
+	displayDbus_.reset();
+	settingsDaemon_.reset();
 	shellProcess_.reset();
 	if (display_) {
 		wl_display_destroy_clients(display_);
@@ -206,6 +220,10 @@ bool Server::run() {
 		wlr_log(WLR_ERROR, "Failed to select the Wayland GDK backend");
 		return false;
 	}
+	if (settingsDaemon_ && !settingsDaemon_->start()) {
+		wlr_log(WLR_ERROR,
+			"Continuing without the Pane Settings Daemon");
+	}
 	if (!shellProcess_->start()) {
 		return false;
 	}
@@ -237,7 +255,16 @@ void Server::terminate() noexcept {
 
 wlr_box Server::placementArea(wlr_output* output) const noexcept {
     wlr_box area{};
-    if (!output) output = wlr_output_layout_get_center_output(outputLayout_);
+    if (!output) {
+        if (const Output* primary = primaryOutputName_.empty()
+                ? nullptr
+                : findOutput(primaryOutputName_)) {
+            output = primary->wlrOutput();
+        }
+        if (!output) {
+            output = wlr_output_layout_get_center_output(outputLayout_);
+        }
+    }
     if (!output) return area;
     wlr_output_layout_get_box(outputLayout_, output, &area);
     int top = 0, bottom = 0, left = 0, right = 0;
@@ -357,7 +384,66 @@ void Server::focusNext(View* current) {
 	wlr_seat_keyboard_notify_clear_focus(seat_);
 }
 
-void Server::removeOutput(Output& output) { eraseOwned(outputs_, output); }
+std::vector<std::string> Server::outputNames() const {
+	std::vector<std::string> names;
+	for (const auto& output : outputs_) {
+		names.emplace_back(output->name());
+	}
+	return names;
+}
+
+Output* Server::findOutput(std::string_view name) noexcept {
+	for (const auto& output : outputs_) {
+		if (output->name() == name) {
+			return output.get();
+		}
+	}
+	return nullptr;
+}
+
+const Output* Server::findOutput(std::string_view name) const noexcept {
+	for (const auto& output : outputs_) {
+		if (output->name() == name) {
+			return output.get();
+		}
+	}
+	return nullptr;
+}
+
+bool Server::applyOutput(std::string_view name, const DisplayConfig& config) {
+	Output* output = findOutput(name);
+	if (!output || !output->apply(config)) {
+		return false;
+	}
+	emitOutputChanged(std::string{name});
+	return true;
+}
+
+bool Server::setPrimaryOutput(std::string_view name) {
+	if (!name.empty() && !findOutput(name)) {
+		return false;
+	}
+	primaryOutputName_ = std::string{name};
+	emitOutputChanged(primaryOutputName_);
+	return true;
+}
+
+void Server::emitOutputsChanged() {
+	if (displayDbus_) {
+		displayDbus_->emitOutputsChanged();
+	}
+}
+
+void Server::emitOutputChanged(const std::string& name) {
+	if (displayDbus_) {
+		displayDbus_->emitOutputChanged(name);
+	}
+}
+
+void Server::removeOutput(Output& output) {
+	eraseOwned(outputs_, output);
+	emitOutputsChanged();
+}
 void Server::removeView(View& view) { eraseOwned(views_, view); }
 void Server::removePopup(Popup& popup) { eraseOwned(popups_, popup); }
 void Server::removePointer(Pointer& pointer) {
@@ -399,6 +485,7 @@ void Server::handleNewOutput(wl_listener* listener, void* data) {
 		return;
 	}
 	server.outputs_.push_back(std::move(output));
+	server.emitOutputsChanged();
 }
 
 void Server::handleNewInput(wl_listener* listener, void* data) {

@@ -1,0 +1,92 @@
+# org.pane.Compositor.Display (컴포지터)
+
+- 버스: 세션 버스. 세션 버스가 없으면 D-Bus 없이도 컴포지터는 계속 동작한다.
+- 서비스: `org.pane.Compositor`
+- 경로: `/org/pane/Compositor/Display`
+- 구현: `compositor/src/DisplayDbus.cpp` (sd-bus, Wayland 이벤트 루프에서 직접 구동. 스레드 없음)
+
+## 메서드
+
+### GetOutputs
+
+- 시그니처: `GetOutputs() → as`
+- 현재 출력(커넥터) 이름 목록을 반환한다. 예: `["HDMI-A-1", "eDP-1"]`.
+
+### GetOutput
+
+- 시그니처: `GetOutput(s name) → a{sv}`
+- 출력 현재 상태 딕셔너리를 반환한다. 키와 타입은 고정이다.
+
+| 키 | 타입 | 의미 |
+|---|---|---|
+| `name` | `s` | 커넥터 이름 |
+| `description` | `s` | 패널 설명 (없으면 `""`) |
+| `width` | `i` | 현재 너비(px) |
+| `height` | `i` | 현재 높이(px) |
+| `refresh` | `i` | 현재 주사율(mHz, 모르면 0) |
+| `scale` | `d` | 현재 배율 |
+| `transform` | `u` | 방향. `wl_output_transform` 값 0~7 |
+| `x` | `i` | 레이아웃 X 좌표 |
+| `y` | `i` | 레이아웃 Y 좌표 |
+| `enabled` | `b` | 출력 켜짐 여부 |
+| `primary` | `b` | 메인 화면 여부 |
+
+- 모르는 이름 → `UnknownOutput` 에러.
+
+### GetModes
+
+- 시그니처: `GetModes(s name) → aa{sv}`
+- 백엔드가 보고한 모드 목록을 반환한다. 각 원소의 키는 고정이다.
+- 모드 목록을 보고하지 않는 백엔드에서는 현재 모드를 1건(`preferred`+`current`)으로 합성해 보고한다. 임의 해상도를 지어내지 않는다.
+
+| 키 | 타입 | 의미 |
+|---|---|---|
+| `width` | `i` | 너비(px) |
+| `height` | `i` | 높이(px) |
+| `refresh` | `i` | 주사율(mHz) |
+| `preferred` | `b` | 권장 모드 여부 |
+| `current` | `b` | 현재 적용 중 여부 |
+
+- 모르는 이름 → `UnknownOutput` 에러.
+
+### ApplyOutput
+
+- 시그니처: `ApplyOutput(s name, a{sv} config) → b`
+- 부분 변경 딕셔너리를 적용한다. 없는 키는 건드리지 않는다.
+
+| 키 | 타입 | 규칙 |
+|---|---|---|
+| `width` | `i` | `height`와 함께 필수. 양수 |
+| `height` | `i` | `width`와 함께 필수. 양수 |
+| `refresh` | `i` | 생략·0이면 해당 해상도의 기존 모드 중 선택. 0 이상 |
+| `scale` | `d` (`i`도 허용) | 양의 유한수 |
+| `transform` | `u` (0~7 `i`도 허용) | 0~7 |
+| `x` | `i` | `y`와 함께 필수 |
+| `y` | `i` | `x`와 함께 필수 |
+| `enabled` | `b` | 출력 켜기/끄기 |
+
+- 모드 선택: `(width, height, refresh)` 완전 일치가 있으면 사용. `refresh`가 0이면 같은 해상도 중 현재 모드 → 권장 모드 → 첫 번째 순으로 선택. 일치 모드가 없으면 custom mode로 시도한다.
+- 적용 순서: 출력 상태 commit 먼저, 성공 시에만 레이아웃 위치 이동.
+- 반환: 백엔드 적용 성공 시 `true`, 백엔드가 거부하면 `false`.
+- 모르는 이름 → `UnknownOutput` 에러. 모르는 키·타입 불일치·짝 깨짐(width만, x만 등)·범위 위반 → `InvalidArgs` 에러.
+
+### SetPrimary / GetPrimary
+
+- 시그니처: `SetPrimary(s name) → b`, `GetPrimary() → s`
+- 메인 화면을 지정·조회한다. `SetPrimary("")`는 해제로 항상 성공한다.
+- 존재하지 않는 이름 → `UnknownOutput` 에러. 성공 시 `true`.
+- 메인 화면은 컴포지터가 이름으로 추적한다. 기본 배치 영역(`placementArea(nullptr)`)의 기준 출력 선택에 사용되며, 미지정 시 기존처럼 중앙 출력을 쓴다.
+
+## 시그널
+
+| 시그널 | 시그니처 | 발생 시점 |
+|---|---|---|
+| `OutputsChanged` | `()` | 출력 추가·제거 |
+| `OutputChanged` | `(s name)` | `ApplyOutput` 성공, primary 변경 |
+
+## 에러
+
+| 에러 이름 | 의미 |
+|---|---|
+| `org.pane.Compositor.Display.UnknownOutput` | 존재하지 않는 출력 이름 |
+| `org.freedesktop.DBus.Error.InvalidArgs` | 인자·키·타입·값 범위 오류 |

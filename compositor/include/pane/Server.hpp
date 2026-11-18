@@ -2,9 +2,12 @@
 
 #include "pane/SignalListener.hpp"
 
+#include <cstdint>
 #include <list>
 #include <memory>
-#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
 
 struct wlr_box;
 struct wl_display;
@@ -33,11 +36,14 @@ struct wlr_xdg_toplevel;
 namespace pane {
 
 class Cursor;
+struct DisplayConfig;
+class DisplayDbus;
 class Keyboard;
 class LayerSurface;
 class Output;
 class Pointer;
 class Popup;
+class SettingsDaemonProcess;
 class ShellProcess;
 class View;
 class Touch;
@@ -76,6 +82,18 @@ public:
 	void focusSurface(wlr_surface* surface);
 	void focusNext(View* current);
 	[[nodiscard]] View* viewForSurface(wlr_surface* surface) const noexcept;
+
+	[[nodiscard]] std::vector<std::string> outputNames() const;
+	[[nodiscard]] Output* findOutput(std::string_view name) noexcept;
+	[[nodiscard]] const Output* findOutput(
+		std::string_view name) const noexcept;
+	bool applyOutput(std::string_view name, const DisplayConfig& config);
+	[[nodiscard]] const std::string& primaryOutputName() const noexcept {
+		return primaryOutputName_;
+	}
+	bool setPrimaryOutput(std::string_view name);
+	void emitOutputsChanged();
+	void emitOutputChanged(const std::string& name);
 
 	void removeOutput(Output& output);
 	void removeView(View& view);
@@ -125,6 +143,9 @@ private:
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager_{};
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<ShellProcess> shellProcess_;
+	std::unique_ptr<SettingsDaemonProcess> settingsDaemon_;
+	std::unique_ptr<DisplayDbus> displayDbus_;
+	std::string primaryOutputName_;
 
 	std::list<std::unique_ptr<Output>> outputs_;
 	std::list<std::unique_ptr<View>> views_;
