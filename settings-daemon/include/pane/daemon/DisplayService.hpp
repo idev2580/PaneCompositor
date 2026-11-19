@@ -36,10 +36,14 @@ public slots:
 	bool ApplyOutput(const QString& name, const QVariantMap& config);
 	bool SetPrimary(const QString& name);
 	QString GetPrimary();
+	QList<QVariantMap> GetTouchDevices();
+	QStringList GetOutputTouch(const QString& name);
+	bool SetOutputTouch(const QString& name, const QStringList& touches);
 
 signals:
 	void OutputsChanged();
 	void OutputChanged(const QString& name);
+	void TouchDevicesChanged();
 
 private:
 	bool knownOutput(const QString& name);

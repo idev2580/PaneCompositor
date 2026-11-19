@@ -12,6 +12,10 @@ namespace pane {
 
 class Server;
 
+// One touchscreen's seat state. Listens to the cursor-level touch signals
+// (filtered by device) instead of the raw device signals, so coordinates
+// arrive pre-rotated by the mapped output's transform — wlroots applies the
+// rotation when re-emitting touch events for mapped devices.
 class Touch final {
 public:
 	static std::unique_ptr<Touch> create(Server& server, wlr_input_device* device);
@@ -19,14 +23,18 @@ public:
 	Touch(const Touch&) = delete;
 	Touch& operator=(const Touch&) = delete;
 
+	[[nodiscard]] wlr_input_device* device() const noexcept {
+		return device_;
+	}
+
 private:
 	Touch(Server& server, wlr_input_device* device) noexcept;
 	void cancelPoints();
+	[[nodiscard]] bool isOwnEvent(const void* touch) const noexcept;
 	static void handleDown(wl_listener* listener, void* data);
 	static void handleMotion(wl_listener* listener, void* data);
 	static void handleUp(wl_listener* listener, void* data);
 	static void handleCancel(wl_listener* listener, void* data);
-	static void handleFrame(wl_listener* listener, void* data);
 	static void handleDestroy(wl_listener* listener, void* data);
 
 	Server& server_;
@@ -37,7 +45,6 @@ private:
 	SignalListener motionListener_;
 	SignalListener upListener_;
 	SignalListener cancelListener_;
-	SignalListener frameListener_;
 	SignalListener destroyListener_;
 };
 

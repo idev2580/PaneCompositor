@@ -3,7 +3,10 @@
 // wlroots is a C library and its public headers don't provide C++ linkage
 // guards. Keep the complete external-library boundary in this header.
 extern "C" {
+#include <libinput.h>
+#include <libudev.h>
 #include <wlr/backend.h>
+#include <wlr/backend/libinput.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_compositor.h>

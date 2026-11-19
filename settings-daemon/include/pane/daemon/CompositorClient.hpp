@@ -26,10 +26,14 @@ public:
 	bool applyOutput(const QString& name, const QVariantMap& config);
 	bool setPrimary(const QString& name);
 	QString primary();
+	QList<QVariantMap> touchDevices(bool* ok = nullptr);
+	QStringList outputTouch(const QString& name, bool* ok = nullptr);
+	bool setOutputTouch(const QString& name, const QStringList& touches);
 
 signals:
 	void outputsChanged();
 	void outputChanged(const QString& name);
+	void touchDevicesChanged();
 
 private:
 	QDBusInterface* iface_{nullptr};

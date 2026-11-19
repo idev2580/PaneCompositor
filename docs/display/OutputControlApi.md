@@ -19,7 +19,8 @@ D-Bus 어댑터(`DisplayDbus`)는 이 API만 호출한다. wlroots 호출은 `Ou
 
 출력 상태 스냅샷. `x`/`y`는 레이아웃 좌표, `transform`은 0~7.
 
-`name`, `description`, `width`, `height`, `refresh`, `scale(double)`,
+`name`, `description`, `make`, `model`, `serial`(모두 `""` 가능),
+`width`, `height`, `refresh`, `scale(double)`,
 `transform(uint32_t)`, `x`, `y`, `enabled`, `primary`.
 
 ### DisplayConfig

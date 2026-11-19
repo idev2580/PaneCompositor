@@ -34,6 +34,7 @@ public:
 
 	void emitOutputsChanged();
 	void emitOutputChanged(const std::string& name);
+	void emitTouchDevicesChanged();
 
 private:
 	explicit DisplayDbus(Server& server) noexcept;
@@ -55,6 +56,12 @@ private:
 	static int methodSetPrimary(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 	static int methodGetPrimary(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodGetTouchDevices(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodGetOutputTouch(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodSetOutputTouch(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 
 	Server& server_;

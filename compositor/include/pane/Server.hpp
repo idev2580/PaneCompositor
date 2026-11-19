@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pane/SignalListener.hpp"
+#include "pane/TouchMapping.hpp"
 
 #include <cstdint>
 #include <list>
@@ -47,6 +48,7 @@ class SettingsDaemonProcess;
 class ShellProcess;
 class View;
 class Touch;
+class TouchMapper;
 
 class Server final {
 public:
@@ -74,6 +76,9 @@ public:
 	}
 	[[nodiscard]] wlr_seat* seat() const noexcept { return seat_; }
 	[[nodiscard]] Cursor& cursor() const noexcept { return *cursor_; }
+	[[nodiscard]] TouchMapper& touchMapper() const noexcept {
+		return *touchMapper_;
+	}
 
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return foreignToplevelManager_; }
 	[[nodiscard]] wlr_box placementArea(wlr_output* output = nullptr) const noexcept;
@@ -92,8 +97,14 @@ public:
 		return primaryOutputName_;
 	}
 	bool setPrimaryOutput(std::string_view name);
+	[[nodiscard]] std::vector<TouchDeviceInfo> touchDevices() const;
+	[[nodiscard]] std::vector<std::string> outputTouch(
+		std::string_view name) const;
+	void setOutputTouch(
+		std::string_view name, std::vector<std::string> touches);
 	void emitOutputsChanged();
 	void emitOutputChanged(const std::string& name);
+	void emitTouchDevicesChanged();
 
 	void removeOutput(Output& output);
 	void removeView(View& view);
@@ -142,6 +153,7 @@ private:
 	wlr_seat* seat_{};
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager_{};
 	std::unique_ptr<Cursor> cursor_;
+	std::unique_ptr<TouchMapper> touchMapper_;
 	std::unique_ptr<ShellProcess> shellProcess_;
 	std::unique_ptr<SettingsDaemonProcess> settingsDaemon_;
 	std::unique_ptr<DisplayDbus> displayDbus_;

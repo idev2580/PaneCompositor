@@ -1,6 +1,8 @@
 #include "pane/daemon/DisplayService.hpp"
 
 #include "pane/daemon/CompositorClient.hpp"
+#include "pane/daemon/MonitorId.hpp"
+#include "pane/daemon/RotationOffset.hpp"
 #include "pane/daemon/SensorMonitor.hpp"
 #include "pane/daemon/SettingsStore.hpp"
 
@@ -11,6 +13,8 @@ constexpr const char* errorUnknownOutput =
 	"org.pane.Settings.Display.UnknownOutput";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
+constexpr const char* rotationOffsetKey = "rotation_offset";
+constexpr const char* touchKey = "touch";
 
 } // namespace
 
@@ -27,8 +31,16 @@ QVariantMap DisplayService::GetOutput(const QString& name) {
 		return {};
 	}
 	QVariantMap info = client_->outputInfo(name);
+	const QString id = MonitorId::fromInfo(name, info);
+	const QVariantMap stored = store_->monitorConfig(id);
 	info.insert(QString::fromLatin1(autoRotateKey),
-		store_->outputConfig(name).value(QString::fromLatin1(autoRotateKey), false));
+		stored.value(QString::fromLatin1(autoRotateKey), false));
+	info.insert(QString::fromLatin1(rotationOffsetKey),
+		stored.value(QString::fromLatin1(rotationOffsetKey), 0));
+	info.insert(QString::fromLatin1(touchKey),
+		stored.value(QString::fromLatin1(touchKey), QStringList{}));
+	info.insert(QStringLiteral("touch_effective"), client_->outputTouch(name));
+	info.insert(QStringLiteral("monitor_id"), id);
 	return info;
 }
 
@@ -43,17 +55,30 @@ bool DisplayService::ApplyOutput(const QString& name, const QVariantMap& config)
 	if (!knownOutput(name)) {
 		return false;
 	}
+	const QString id =
+		MonitorId::fromInfo(name, client_->outputInfo(name));
+	if (config.contains(QString::fromLatin1(rotationOffsetKey)) &&
+		!RotationOffset::isValid(
+			config.value(QString::fromLatin1(rotationOffsetKey)).toInt())) {
+		return false;
+	}
 	const bool autoOn =
 		config.value(QString::fromLatin1(autoRotateKey), false).toBool();
 	const bool hasAuto = config.contains(QString::fromLatin1(autoRotateKey));
 	QVariantMap hardware = config;
 	hardware.remove(QString::fromLatin1(autoRotateKey));
+	hardware.remove(QString::fromLatin1(rotationOffsetKey));
 	if (hasAuto && autoOn) {
 		// While auto-rotate drives the orientation, a stored manual
 		// transform must not win.
 		hardware.remove(QString::fromLatin1(transformKey));
 	}
-	store_->updateOutputConfig(name, config);
+	QVariantMap storedPatch = config;
+	if (storedPatch.contains(QString::fromLatin1(rotationOffsetKey))) {
+		storedPatch.insert(QString::fromLatin1(rotationOffsetKey),
+			storedPatch.value(QString::fromLatin1(rotationOffsetKey)).toInt());
+	}
+	store_->updateMonitorConfig(id, storedPatch);
 	store_->save();
 	if (!hardware.isEmpty() && !client_->applyOutput(name, hardware)) {
 		return false;
@@ -61,8 +86,12 @@ bool DisplayService::ApplyOutput(const QString& name, const QVariantMap& config)
 	if (hasAuto && autoOn) {
 		if (const std::optional<unsigned> transform =
 				sensor_->currentTransform()) {
+			const int offset = store_->monitorConfig(id)
+								   .value(QString::fromLatin1(rotationOffsetKey), 0)
+								   .toInt();
 			QVariantMap rotation;
-			rotation.insert(QString::fromLatin1(transformKey), *transform);
+			rotation.insert(QString::fromLatin1(transformKey),
+				RotationOffset::apply(*transform, offset));
 			client_->applyOutput(name, rotation);
 		}
 	}
@@ -74,7 +103,15 @@ bool DisplayService::SetPrimary(const QString& name) {
 	if (!name.isEmpty() && !knownOutput(name)) {
 		return false;
 	}
-	store_->setPrimary(name);
+	if (!name.isEmpty()) {
+		const QVariantMap info = client_->outputInfo(name);
+		if (info.isEmpty()) {
+			return false;
+		}
+		store_->setPrimary(MonitorId::fromInfo(name, info));
+	} else {
+		store_->setPrimary(QString{});
+	}
 	store_->save();
 	const bool applied = client_->setPrimary(name);
 	if (applied) {
@@ -85,6 +122,43 @@ bool DisplayService::SetPrimary(const QString& name) {
 
 QString DisplayService::GetPrimary() {
 	return client_->primary();
+}
+
+QList<QVariantMap> DisplayService::GetTouchDevices() {
+	return client_->touchDevices();
+}
+
+QStringList DisplayService::GetOutputTouch(const QString& name) {
+	if (!knownOutput(name)) {
+		return {};
+	}
+	return client_->outputTouch(name);
+}
+
+bool DisplayService::SetOutputTouch(
+	const QString& name, const QStringList& touches) {
+	if (!knownOutput(name)) {
+		return false;
+	}
+	// Forward first: the compositor validates against live devices, so
+	// only a success is worth storing. An empty list clears the manual
+	// assignment (back to automatic).
+	if (!client_->setOutputTouch(name, touches)) {
+		return false;
+	}
+	const QString id =
+		MonitorId::fromInfo(name, client_->outputInfo(name));
+	if (touches.isEmpty()) {
+		store_->clearMonitorKey(id, QString::fromLatin1(touchKey));
+	} else {
+		store_->updateMonitorConfig(id,
+			QVariantMap{
+				{QString::fromLatin1(touchKey), touches},
+			});
+	}
+	store_->save();
+	emit OutputChanged(name);
+	return true;
 }
 
 bool DisplayService::knownOutput(const QString& name) {

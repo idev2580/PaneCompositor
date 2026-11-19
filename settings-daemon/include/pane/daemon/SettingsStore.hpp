@@ -8,10 +8,13 @@
 
 namespace pane::daemon {
 
-// Persistent display settings backed by a JSON file. Each output entry is
-// partial: only stored keys are applied, everything else is left untouched.
-// File layout: {"version": 1, "primary": "<name>",
-//   "outputs": {"<name>": {"width": ..., "auto_rotate": ...}}}.
+// Persistent display settings backed by a JSON file, keyed by monitor ID
+// (see MonitorId). Layout positions (x/y) are live-only and never stored:
+// every other key is restored for any combination of connected monitors.
+// File layout: {"version": 2, "primary": "<monitor id or legacy name>",
+//   "monitors": {"<id>": {...}}, "outputs": {"<legacy name>": {...}}}.
+// "outputs" only holds unmigrated version-1 entries; each entry moves to
+// "monitors" (minus x/y) the next time its connector is connected.
 class SettingsStore : public QObject {
 	Q_OBJECT
 
@@ -27,15 +30,27 @@ public:
 	[[nodiscard]] QString primary() const { return primary_; }
 	void setPrimary(const QString& primary);
 
-	[[nodiscard]] QVariantMap outputConfig(const QString& name) const;
-	void updateOutputConfig(const QString& name, const QVariantMap& patch);
-	[[nodiscard]] QStringList configuredOutputs() const;
-	[[nodiscard]] QStringList autoRotateOutputs() const;
+	[[nodiscard]] QVariantMap monitorConfig(const QString& id) const;
+	// Merges patch into the monitor entry. Layout keys (x/y) are dropped:
+	// positions apply live but are not persisted.
+	void updateMonitorConfig(const QString& id, const QVariantMap& patch);
+	// Drops one key from the monitor entry (absent key = default).
+	void clearMonitorKey(const QString& id, const QString& key);
+	[[nodiscard]] QStringList configuredMonitors() const;
+	[[nodiscard]] QStringList autoRotateMonitors() const;
+
+	// Version-1 entries still waiting for their connector to appear.
+	[[nodiscard]] QVariantMap legacyOutputConfig(const QString& name) const;
+	void dropLegacyOutput(const QString& name);
+	[[nodiscard]] bool hasLegacyOutputs() const {
+		return !legacyOutputs_.isEmpty();
+	}
 
 private:
 	QString filePath_;
 	QString primary_;
-	QMap<QString, QVariantMap> outputs_;
+	QMap<QString, QVariantMap> monitors_;
+	QMap<QString, QVariantMap> legacyOutputs_;
 };
 
 } // namespace pane::daemon

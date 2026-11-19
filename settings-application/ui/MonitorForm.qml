@@ -7,6 +7,8 @@ import QtQuick.Layouts
 GroupBox {
     id: root
 
+    required property var displayClient
+
     title: qsTr("Monitor")
 
     property var info: displayClient.outputInfo
@@ -211,11 +213,67 @@ GroupBox {
                     onClicked: displayClient.applyConfig({ "auto_rotate": checked })
                 }
             }
+
+            Label {
+                text: qsTr("Auto-rotate Offset")
+                font.bold: true
+            }
+            ComboBox {
+                Layout.fillWidth: true
+                enabled: root.hasSelection
+                model: ["+0°", "+90°", "+180°", "+270°"]
+                currentIndex: Math.min(Math.max(Math.round((root.info.rotation_offset || 0) / 90), 0), 3)
+                onActivated: displayClient.applyConfig({ "rotation_offset": index * 90 })
+            }
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.italic: true
                 text: qsTr("Auto-rotate needs an orientation sensor.")
+            }
+
+            Label {
+                text: qsTr("Touchscreen")
+                font.bold: true
+            }
+            ComboBox {
+                id: touchCombo
+
+                Layout.fillWidth: true
+                enabled: root.hasSelection && displayClient.touchDevices.length > 0
+                model: [{ "name": qsTr("Automatic"), "id": "" }].concat(displayClient.touchDevices)
+                textRole: "name"
+                valueRole: "id"
+                currentIndex: {
+                    var manual = root.info.touch || [];
+                    var pick = manual.length === 0 ? "" : manual[0];
+                    return Math.max(indexOfValue(pick), 0);
+                }
+                onActivated: {
+                    var value = valueAt(index);
+                    if (value === "")
+                        displayClient.setOutputTouch(displayClient.selectedOutput, []);
+                    else
+                        displayClient.setOutputTouch(displayClient.selectedOutput, [value]);
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.italic: true
+                text: {
+                    var effective = root.info.touch_effective || [];
+                    if (displayClient.touchDevices.length === 0)
+                        return qsTr("No touchscreens detected.");
+                    if (effective.length === 0)
+                        return qsTr("This screen has no touchscreen assigned.");
+                    var names = [];
+                    for (var i = 0; i < effective.length; i++) {
+                        var at = touchCombo.indexOfValue(effective[i]);
+                        names.push(at >= 0 ? touchCombo.model[at].name : effective[i]);
+                    }
+                    return qsTr("Using: %1").arg(names.join(", "));
+                }
             }
 
             Item {

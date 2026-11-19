@@ -22,6 +22,7 @@ public:
 
 private slots:
 	void applyStoredConfigs();
+	void applyStoredTouch();
 	void applyOrientation(unsigned transform);
 
 private:

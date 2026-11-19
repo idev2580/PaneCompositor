@@ -3,7 +3,6 @@
 #include <QDBusMetaType>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
-#include <QQmlContext>
 #include <cstdlib>
 
 int main(int argc, char** argv) {
@@ -13,8 +12,8 @@ int main(int argc, char** argv) {
 	QGuiApplication::setOrganizationName(QStringLiteral("pane"));
 	pane::settings::DisplaySettingsClient client;
 	QQmlApplicationEngine engine;
-	engine.rootContext()->setContextProperty(
-		QStringLiteral("displayClient"), &client);
+	engine.setInitialProperties(
+		{{QStringLiteral("displayClient"), QVariant::fromValue(&client)}});
 	engine.loadFromModule(
 		QStringLiteral("PaneSettings"), QStringLiteral("Main"));
 	if (engine.rootObjects().isEmpty()) {

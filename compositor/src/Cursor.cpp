@@ -20,6 +20,7 @@ Cursor::Cursor(Server& server) noexcept
 	  buttonListener_{this, &Cursor::handleButton},
 	  axisListener_{this, &Cursor::handleAxis},
 	  frameListener_{this, &Cursor::handleFrame},
+	  touchFrameListener_{this, &Cursor::handleTouchFrame},
 	  requestSetCursorListener_{this, &Cursor::handleRequestSetCursor} {}
 
 std::unique_ptr<Cursor> Cursor::create(Server& server) {
@@ -49,6 +50,7 @@ bool Cursor::initialize() {
 	buttonListener_.connect(cursor_->events.button);
 	axisListener_.connect(cursor_->events.axis);
 	frameListener_.connect(cursor_->events.frame);
+	touchFrameListener_.connect(cursor_->events.touch_frame);
 	requestSetCursorListener_.connect(server_.seat()->events.request_set_cursor);
 	return true;
 }
@@ -61,6 +63,7 @@ Cursor::~Cursor() {
 	buttonListener_.disconnect();
 	axisListener_.disconnect();
 	frameListener_.disconnect();
+	touchFrameListener_.disconnect();
 	requestSetCursorListener_.disconnect();
 	if (cursor_) {
 		wlr_cursor_destroy(cursor_);
@@ -74,6 +77,10 @@ Cursor::~Cursor() {
 
 void Cursor::attach(wlr_input_device* device) {
 	wlr_cursor_attach_input_device(cursor_, device);
+}
+
+void Cursor::mapInputToOutput(wlr_input_device* device, wlr_output* output) {
+	wlr_cursor_map_input_to_output(cursor_, device, output);
 }
 
 void Cursor::absoluteToLayout(wlr_input_device* device, double x, double y,
@@ -296,6 +303,12 @@ void Cursor::handleFrame(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	wlr_seat_pointer_notify_frame(cursor.server_.seat());
+}
+
+void Cursor::handleTouchFrame(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& cursor = SignalListener::owner<Cursor>(listener);
+	wlr_seat_touch_notify_frame(cursor.server_.seat());
 }
 
 void Cursor::handleRequestSetCursor(wl_listener* listener, void* data) {

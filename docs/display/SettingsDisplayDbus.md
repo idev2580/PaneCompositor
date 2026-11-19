@@ -20,22 +20,32 @@
 
 | 추가 키 | 타입 | 의미 |
 |---|---|---|
-| `auto_rotate` | `b` | 자동회전 켜짐 여부 |
+| `auto_rotate` | `b` | 자동회전 켜짐 여부 (모니터 ID별 저장값) |
+| `rotation_offset` | `i` | 자동회전 오프셋. 0/90/180/270 중 하나 (없으면 0 취급) |
+| `touch` | `as` | 수동 터치 지정 (모니터 ID별 저장값, 없으면 자동) |
+| `touch_effective` | `as` | 실제 적용 중인 터치 (수동·자동 합성 결과) |
+| `monitor_id` | `s` | 모니터 고유 ID. `mon:<커넥터>\|<이름>\|<시리얼>` (빈 부분 허용) |
 
 ### ApplyOutput
 
-- `auto_rotate` 키는 daemon이 소비하고 컴포지터에는 전달하지 않는다. 나머지 하드웨어 키는 컴포지터로 전달한다.
-- 순서: JSON 저장 먼저, 저장된 값으로 컴포지터에 적용 요청.
+- `auto_rotate`·`rotation_offset` 키는 daemon이 소비하고 컴포지터에는 전달하지 않는다. 나머지 하드웨어 키는 컴포지터로 전달한다. `rotation_offset`이 0/90/180/270이 아니면 `false`로 거부한다.
+- 순서: 모니터 ID 키로 JSON 저장 먼저(`x`/`y`는 저장하지 않음), 저장된 값으로 컴포지터에 적용 요청.
 - `auto_rotate`를 켜면 현재 센서 방향을 즉시 해당 출력에 적용한다.
 - 반환: 컴포지터 적용 성공 시 `true`. daemon은 저장과 전달만 하고 하드웨어 판정은 컴포지터 결과로 본다.
 
 ### SetPrimary
 
-- primary를 JSON에 저장하고 컴포지터에 전달한다.
+- primary를 모니터 ID로 JSON에 저장하고, 커넥터 이름으로 컴포지터에 전달한다.
+
+### GetTouchDevices / GetOutputTouch / SetOutputTouch
+
+- `GetTouchDevices() → aa{sv}`, `GetOutputTouch(s) → as`는 컴포지터 값을 그대로 전달한다.
+- `SetOutputTouch(s, as) → b`는 컴포지터에 먼저 전달하고, 성공하면 모니터 ID 키로 저장한다
+  (빈 목록이면 `touch` 키 삭제). 저장된 지정은 시작·핫플러그·기기 변경 때 다시 밀어넣는다.
 
 ## 시그널
 
-- `OutputsChanged()`, `OutputChanged(name)`: 컴포지터 시그널을 구독해 그대로 다시 내보낸다. application은 daemon 시그널만 구독하면 된다.
+- `OutputsChanged()`, `OutputChanged(name)`, `TouchDevicesChanged()`: 컴포지터 시그널을 구독해 그대로 다시 내보낸다. application은 daemon 시그널만 구독하면 된다.
 
 ## 시작·핫플러그 동작
 

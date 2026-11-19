@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
@@ -9,7 +10,7 @@
 namespace pane::daemon {
 namespace {
 
-constexpr int settingsVersion = 1;
+constexpr int settingsVersion = 2;
 
 QVariantMap jsonToMap(const QJsonObject& object) {
 	QVariantMap map;
@@ -42,6 +43,14 @@ QVariantMap jsonToMap(const QJsonObject& object) {
 		map.insert(QStringLiteral("auto_rotate"),
 			object.value(QStringLiteral("auto_rotate")).toBool());
 	}
+	if (object.contains(QStringLiteral("rotation_offset"))) {
+		map.insert(QStringLiteral("rotation_offset"),
+			object.value(QStringLiteral("rotation_offset")).toInt());
+	}
+	if (object.contains(QStringLiteral("touch"))) {
+		map.insert(QStringLiteral("touch"),
+			object.value(QStringLiteral("touch")).toArray().toVariantList());
+	}
 	return map;
 }
 
@@ -51,6 +60,16 @@ QJsonObject mapToJson(const QVariantMap& map) {
 		object.insert(it.key(), QJsonValue::fromVariant(it.value()));
 	}
 	return object;
+}
+
+void readSection(const QJsonObject& root, const QString& key,
+	QMap<QString, QVariantMap>& target) {
+	const QJsonObject section = root.value(key).toObject();
+	for (auto it = section.constBegin(); it != section.constEnd(); ++it) {
+		if (it.value().isObject()) {
+			target.insert(it.key(), jsonToMap(it.value().toObject()));
+		}
+	}
 }
 
 } // namespace
@@ -79,14 +98,14 @@ bool SettingsStore::load() {
 	}
 	const QJsonObject root = document.object();
 	primary_.clear();
-	outputs_.clear();
+	monitors_.clear();
+	legacyOutputs_.clear();
 	primary_ = root.value(QStringLiteral("primary")).toString();
-	const QJsonObject outputs = root.value(QStringLiteral("outputs")).toObject();
-	for (auto it = outputs.constBegin(); it != outputs.constEnd(); ++it) {
-		if (it.value().isObject()) {
-			outputs_.insert(it.key(), jsonToMap(it.value().toObject()));
-		}
-	}
+	// Version-1 files only have "outputs"; version-2 files may carry both
+	// ("outputs" holds leftovers not yet migrated). Both land in the
+	// legacy map; migration promotes entries to "monitors" on connect.
+	readSection(root, QStringLiteral("monitors"), monitors_);
+	readSection(root, QStringLiteral("outputs"), legacyOutputs_);
 	return true;
 }
 
@@ -96,15 +115,23 @@ bool SettingsStore::save() const {
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
 		return false;
 	}
-	QJsonObject outputs;
-	for (auto it = outputs_.constBegin(); it != outputs_.constEnd(); ++it) {
-		outputs.insert(it.key(), mapToJson(it.value()));
+	QJsonObject monitors;
+	for (auto it = monitors_.constBegin(); it != monitors_.constEnd(); ++it) {
+		monitors.insert(it.key(), mapToJson(it.value()));
 	}
-	const QJsonObject root{
+	QJsonObject root{
 		{QStringLiteral("version"), settingsVersion},
 		{QStringLiteral("primary"), primary_},
-		{QStringLiteral("outputs"), outputs},
+		{QStringLiteral("monitors"), monitors},
 	};
+	if (!legacyOutputs_.isEmpty()) {
+		QJsonObject outputs;
+		for (auto it = legacyOutputs_.constBegin();
+			it != legacyOutputs_.constEnd(); ++it) {
+			outputs.insert(it.key(), mapToJson(it.value()));
+		}
+		root.insert(QStringLiteral("outputs"), outputs);
+	}
 	file.write(QJsonDocument{root}.toJson(QJsonDocument::Indented));
 	return true;
 }
@@ -113,30 +140,60 @@ void SettingsStore::setPrimary(const QString& primary) {
 	primary_ = primary;
 }
 
-QVariantMap SettingsStore::outputConfig(const QString& name) const {
-	return outputs_.value(name);
+QVariantMap SettingsStore::monitorConfig(const QString& id) const {
+	return monitors_.value(id);
 }
 
-void SettingsStore::updateOutputConfig(const QString& name, const QVariantMap& patch) {
-	QVariantMap merged = outputs_.value(name);
+void SettingsStore::updateMonitorConfig(
+	const QString& id, const QVariantMap& patch) {
+	QVariantMap merged = monitors_.value(id);
 	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
 		merged.insert(it.key(), it.value());
 	}
-	outputs_.insert(name, merged);
+	// Layout positions are live-only: applying x/y moves the output, but
+	// the arrangement is not part of the per-monitor settings.
+	merged.remove(QStringLiteral("x"));
+	merged.remove(QStringLiteral("y"));
+	if (merged.isEmpty()) {
+		monitors_.remove(id);
+	} else {
+		monitors_.insert(id, merged);
+	}
 }
 
-QStringList SettingsStore::configuredOutputs() const {
-	return outputs_.keys();
+void SettingsStore::clearMonitorKey(const QString& id, const QString& key) {
+	QVariantMap merged = monitors_.value(id);
+	if (!merged.contains(key)) {
+		return;
+	}
+	merged.remove(key);
+	if (merged.isEmpty()) {
+		monitors_.remove(id);
+	} else {
+		monitors_.insert(id, merged);
+	}
 }
 
-QStringList SettingsStore::autoRotateOutputs() const {
-	QStringList names;
-	for (auto it = outputs_.constBegin(); it != outputs_.constEnd(); ++it) {
+QStringList SettingsStore::configuredMonitors() const {
+	return monitors_.keys();
+}
+
+QStringList SettingsStore::autoRotateMonitors() const {
+	QStringList ids;
+	for (auto it = monitors_.constBegin(); it != monitors_.constEnd(); ++it) {
 		if (it.value().value(QStringLiteral("auto_rotate"), false).toBool()) {
-			names.append(it.key());
+			ids.append(it.key());
 		}
 	}
-	return names;
+	return ids;
+}
+
+QVariantMap SettingsStore::legacyOutputConfig(const QString& name) const {
+	return legacyOutputs_.value(name);
+}
+
+void SettingsStore::dropLegacyOutput(const QString& name) {
+	legacyOutputs_.remove(name);
 }
 
 } // namespace pane::daemon

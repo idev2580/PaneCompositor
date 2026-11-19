@@ -13,11 +13,15 @@ qt_add_executable(pane-settings-daemon
     src/CompositorClient.cpp
     src/SensorMonitor.cpp
     src/SettingsStore.cpp
+    src/MonitorId.cpp
+    src/RotationOffset.cpp
     include/pane/daemon/Daemon.hpp
     include/pane/daemon/DisplayService.hpp
     include/pane/daemon/CompositorClient.hpp
     include/pane/daemon/SensorMonitor.hpp
     include/pane/daemon/SettingsStore.hpp
+    include/pane/daemon/MonitorId.hpp
+    include/pane/daemon/RotationOffset.hpp
 )
 
 target_compile_features(pane-settings-daemon PRIVATE cxx_std_20)
@@ -59,4 +63,22 @@ if(BUILD_TESTING)
     target_include_directories(pane-sensor-mapping-test PRIVATE include)
     target_link_libraries(pane-sensor-mapping-test PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
     add_test(NAME pane-sensor-mapping COMMAND pane-sensor-mapping-test)
+
+    qt_add_executable(pane-monitor-id-test
+        tests/MonitorIdTest.cpp
+        src/MonitorId.cpp
+        include/pane/daemon/MonitorId.hpp
+    )
+    target_include_directories(pane-monitor-id-test PRIVATE include)
+    target_link_libraries(pane-monitor-id-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-monitor-id COMMAND pane-monitor-id-test)
+
+    qt_add_executable(pane-rotation-offset-test
+        tests/RotationOffsetTest.cpp
+        src/RotationOffset.cpp
+        include/pane/daemon/RotationOffset.hpp
+    )
+    target_include_directories(pane-rotation-offset-test PRIVATE include)
+    target_link_libraries(pane-rotation-offset-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-rotation-offset COMMAND pane-rotation-offset-test)
 endif()

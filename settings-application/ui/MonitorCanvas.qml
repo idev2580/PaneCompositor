@@ -7,6 +7,8 @@ import QtQuick.Layouts
 GroupBox {
     id: root
 
+    required property var displayClient
+
     title: qsTr("Layout")
 
     property var infos: displayClient.allInfos

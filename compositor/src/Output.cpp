@@ -86,6 +86,9 @@ DisplayInfo Output::info(bool primary) const {
 	result.name = wlrOutput_->name ? wlrOutput_->name : "";
 	result.description =
 		wlrOutput_->description ? wlrOutput_->description : "";
+	result.make = wlrOutput_->make ? wlrOutput_->make : "";
+	result.model = wlrOutput_->model ? wlrOutput_->model : "";
+	result.serial = wlrOutput_->serial ? wlrOutput_->serial : "";
 	result.width = wlrOutput_->width;
 	result.height = wlrOutput_->height;
 	result.refresh = wlrOutput_->refresh;

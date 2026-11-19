@@ -21,6 +21,9 @@
 |---|---|---|
 | `name` | `s` | 커넥터 이름 |
 | `description` | `s` | 패널 설명 (없으면 `""`) |
+| `make` | `s` | 제조사 (EDID, 모르면 `""`) |
+| `model` | `s` | 모델명 (EDID, 모르면 `""`) |
+| `serial` | `s` | 시리얼 (EDID, 없으면 `""`) |
 | `width` | `i` | 현재 너비(px) |
 | `height` | `i` | 현재 높이(px) |
 | `refresh` | `i` | 현재 주사율(mHz, 모르면 0) |
@@ -77,12 +80,26 @@
 - 존재하지 않는 이름 → `UnknownOutput` 에러. 성공 시 `true`.
 - 메인 화면은 컴포지터가 이름으로 추적한다. 기본 배치 영역(`placementArea(nullptr)`)의 기준 출력 선택에 사용되며, 미지정 시 기존처럼 중앙 출력을 쓴다.
 
+### GetTouchDevices
+
+- 시그니처: `GetTouchDevices() → aa{sv}`
+- 터치 기기 목록을 반환한다. 각 원소는 `name`(표시 이름, `s`)과
+  `id`(안정 식별자, `s`, 형식은 `TouchMapping.md`)다.
+
+### GetOutputTouch / SetOutputTouch
+
+- 시그니처: `GetOutputTouch(s name) → as`, `SetOutputTouch(s name, as touches) → b`
+- 화면별 터치 지정(수동·자동 합성 결과)을 조회·지정한다.
+- `SetOutputTouch` 빈 목록 = 수동 지정 해제(자동으로 복귀). 성공 시 `true`와 `OutputChanged(name)`.
+- 모르는 출력 → `UnknownOutput` 에러. 모르는 터치 이름 → `InvalidArgs` 에러.
+
 ## 시그널
 
 | 시그널 | 시그니처 | 발생 시점 |
 |---|---|---|
 | `OutputsChanged` | `()` | 출력 추가·제거 |
-| `OutputChanged` | `(s name)` | `ApplyOutput` 성공, primary 변경 |
+| `OutputChanged` | `(s name)` | `ApplyOutput` 성공, primary 변경, 터치 지정 변경 |
+| `TouchDevicesChanged` | `()` | 터치 기기 추가·제거 |
 
 ## 에러
 

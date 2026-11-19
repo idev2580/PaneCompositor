@@ -9,6 +9,7 @@
 
 struct wlr_cursor;
 struct wlr_input_device;
+struct wlr_output;
 struct wlr_surface;
 struct wlr_xcursor_manager;
 
@@ -33,7 +34,12 @@ public:
 	Cursor(const Cursor&) = delete;
 	Cursor& operator=(const Cursor&) = delete;
 
+	[[nodiscard]] wlr_cursor* handle() const noexcept { return cursor_; }
+
 	void attach(wlr_input_device* device);
+	// Maps one input device to an output (a null output clears the
+	// mapping back to spanning the layout).
+	void mapInputToOutput(wlr_input_device* device, wlr_output* output);
 	void beginInteractive(View& view, CursorMode mode, std::uint32_t edges);
 	void cancelInteractive() noexcept;
 	void refreshMaximizePreview();
@@ -55,6 +61,7 @@ private:
 	static void handleButton(wl_listener* listener, void* data);
 	static void handleAxis(wl_listener* listener, void* data);
 	static void handleFrame(wl_listener* listener, void* data);
+	static void handleTouchFrame(wl_listener* listener, void* data);
 	static void handleRequestSetCursor(wl_listener* listener, void* data);
 
 	Server& server_;
@@ -78,6 +85,7 @@ private:
 	SignalListener buttonListener_;
 	SignalListener axisListener_;
 	SignalListener frameListener_;
+	SignalListener touchFrameListener_;
 	SignalListener requestSetCursorListener_;
 };
 

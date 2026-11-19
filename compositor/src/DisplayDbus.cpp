@@ -8,6 +8,7 @@
 
 #include <systemd/sd-bus.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -99,6 +100,9 @@ bool appendInfo(sd_bus_message* reply, const DisplayInfo& info) {
 	return sd_bus_message_open_container(reply, 'a', "{sv}") >= 0 &&
 		appendStringEntry(reply, "name", info.name) &&
 		appendStringEntry(reply, "description", info.description) &&
+		appendStringEntry(reply, "make", info.make) &&
+		appendStringEntry(reply, "model", info.model) &&
+		appendStringEntry(reply, "serial", info.serial) &&
 		appendIntEntry(reply, "width", info.width) &&
 		appendIntEntry(reply, "height", info.height) &&
 		appendIntEntry(reply, "refresh", info.refresh) &&
@@ -108,6 +112,14 @@ bool appendInfo(sd_bus_message* reply, const DisplayInfo& info) {
 		appendIntEntry(reply, "y", info.y) &&
 		appendBoolEntry(reply, "enabled", info.enabled) &&
 		appendBoolEntry(reply, "primary", info.primary) &&
+		sd_bus_message_close_container(reply) >= 0;
+}
+
+bool appendTouchDevice(
+	sd_bus_message* reply, const TouchDeviceInfo& device) {
+	return sd_bus_message_open_container(reply, 'a', "{sv}") >= 0 &&
+		appendStringEntry(reply, "name", device.name) &&
+		appendStringEntry(reply, "id", device.id) &&
 		sd_bus_message_close_container(reply) >= 0;
 }
 
@@ -148,8 +160,15 @@ bool DisplayDbus::initialize() {
 			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("GetPrimary", "", "s", methodGetPrimary,
 			SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("GetTouchDevices", "", "aa{sv}",
+			methodGetTouchDevices, SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("GetOutputTouch", "s", "as", methodGetOutputTouch,
+			SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("SetOutputTouch", "sas", "b", methodSetOutputTouch,
+			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_SIGNAL("OutputsChanged", "", 0),
 		SD_BUS_SIGNAL("OutputChanged", "s", 0),
+		SD_BUS_SIGNAL("TouchDevicesChanged", "", 0),
 		SD_BUS_VTABLE_END,
 	};
 	int busError = sd_bus_open_user(&bus_);
@@ -220,6 +239,14 @@ void DisplayDbus::emitOutputChanged(const std::string& name) {
 		sd_bus_emit_signal(bus_, objectPath, interfaceName, "OutputChanged",
 			"s", name.c_str()) < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit OutputChanged");
+	}
+}
+
+void DisplayDbus::emitTouchDevicesChanged() {
+	if (bus_ &&
+		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+			"TouchDevicesChanged", "") < 0) {
+		wlr_log(WLR_ERROR, "Failed to emit TouchDevicesChanged");
 	}
 }
 
@@ -406,6 +433,101 @@ int DisplayDbus::methodGetPrimary(sd_bus_message* message, void* userdata,
 	auto& self = *static_cast<DisplayDbus*>(userdata);
 	return sd_bus_reply_method_return(message, "s",
 		self.server_.primaryOutputName().c_str());
+}
+
+int DisplayDbus::methodGetTouchDevices(sd_bus_message* message,
+	void* userdata, sd_bus_error* retError) {
+	static_cast<void>(retError);
+	auto& self = *static_cast<DisplayDbus*>(userdata);
+	MessagePtr reply{nullptr, &sd_bus_message_unref};
+	sd_bus_message* raw{};
+	if (sd_bus_message_new_method_return(message, &raw) < 0) {
+		return -ENOMEM;
+	}
+	reply.reset(raw);
+	if (sd_bus_message_open_container(reply.get(), 'a', "a{sv}") < 0) {
+		return -ENOMEM;
+	}
+	for (const auto& device : self.server_.touchDevices()) {
+		if (!appendTouchDevice(reply.get(), device)) {
+			return -ENOMEM;
+		}
+	}
+	if (sd_bus_message_close_container(reply.get()) < 0) {
+		return -ENOMEM;
+	}
+	if (sd_bus_send(nullptr, reply.get(), nullptr) < 0) {
+		return -EIO;
+	}
+	return 0;
+}
+
+int DisplayDbus::methodGetOutputTouch(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	auto& self = *static_cast<DisplayDbus*>(userdata);
+	const char* name{};
+	if (sd_bus_message_read(message, "s", &name) < 0 || !name) {
+		return failInvalidArgs(retError, "Expected an output name");
+	}
+	if (!self.server_.findOutput(name)) {
+		return failUnknownOutput(retError, name);
+	}
+	MessagePtr reply{nullptr, &sd_bus_message_unref};
+	sd_bus_message* raw{};
+	if (sd_bus_message_new_method_return(message, &raw) < 0) {
+		return -ENOMEM;
+	}
+	reply.reset(raw);
+	if (!appendStringArray(reply.get(), self.server_.outputTouch(name))) {
+		return -ENOMEM;
+	}
+	if (sd_bus_send(nullptr, reply.get(), nullptr) < 0) {
+		return -EIO;
+	}
+	return 0;
+}
+
+int DisplayDbus::methodSetOutputTouch(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	auto& self = *static_cast<DisplayDbus*>(userdata);
+	const char* name{};
+	if (sd_bus_message_read(message, "s", &name) < 0 || !name) {
+		return failInvalidArgs(retError, "Expected an output name");
+	}
+	if (sd_bus_message_enter_container(message, 'a', "s") < 0) {
+		return failInvalidArgs(retError, "Expected a touch device list");
+	}
+	std::vector<std::string> touches;
+	for (;;) {
+		const char* touch{};
+		const int result = sd_bus_message_read(message, "s", &touch);
+		if (result < 0) {
+			return failInvalidArgs(retError, "Expected touch device names");
+		}
+		if (result == 0) {
+			break;
+		}
+		touches.emplace_back(touch ? touch : "");
+	}
+	if (sd_bus_message_exit_container(message) < 0) {
+		return failInvalidArgs(retError, "Expected a touch device list");
+	}
+	if (!self.server_.findOutput(name)) {
+		return failUnknownOutput(retError, name);
+	}
+	const std::vector<TouchDeviceInfo> known = self.server_.touchDevices();
+	for (const auto& touch : touches) {
+		const bool found = std::any_of(known.begin(), known.end(),
+			[&touch](const TouchDeviceInfo& device) {
+				return device.id == touch;
+			});
+		if (!found) {
+			return failInvalidArgs(retError, "Unknown touch device");
+		}
+	}
+	self.server_.setOutputTouch(name, std::move(touches));
+	self.emitOutputChanged(name);
+	return sd_bus_reply_method_return(message, "b", 1);
 }
 
 } // namespace pane

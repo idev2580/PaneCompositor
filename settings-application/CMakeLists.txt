@@ -14,8 +14,9 @@ qt_add_executable(pane-settings
 qt_add_qml_module(pane-settings
     URI PaneSettings
     NO_IMPORT_SCAN
-    QML_FILES ui/Main.qml ui/DisplayPanel.qml ui/MonitorCanvas.qml
-              ui/MonitorForm.qml
+    QML_FILES ui/Main.qml ui/SettingsSidebar.qml ui/OverviewPage.qml
+              ui/DisplayDetail.qml ui/NoDaemonPage.qml
+              ui/MonitorCanvas.qml ui/MonitorForm.qml
 )
 
 target_compile_features(pane-settings PRIVATE cxx_std_20)
@@ -48,4 +49,14 @@ if(BUILD_TESTING)
     target_include_directories(pane-settings-client-test PRIVATE include)
     target_link_libraries(pane-settings-client-test PRIVATE Qt6::Test Qt6::DBus)
     add_test(NAME pane-settings-client COMMAND pane-settings-client-test)
+
+    find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
+    qt_add_executable(pane-settings-navigation-test tests/main.cpp)
+    target_link_libraries(pane-settings-navigation-test PRIVATE Qt6::QuickTest)
+    target_compile_definitions(pane-settings-navigation-test PRIVATE
+        QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    add_test(NAME pane-settings-navigation
+        COMMAND pane-settings-navigation-test -platform offscreen)
+    set_tests_properties(pane-settings-navigation PROPERTIES
+        ENVIRONMENT "QT_QUICK_BACKEND=software")
 endif()

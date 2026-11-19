@@ -9,6 +9,8 @@ pkg_check_modules(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.20)
 pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(SYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
+pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
+pkg_check_modules(LIBUDEV REQUIRED IMPORTED_TARGET libudev)
 
 # wlroots 0.20 exposes a handful of C99 `array[static N]` declarations in two
 # public headers. They have pointer ABI in C but aren't valid C++ syntax. Create
@@ -67,6 +69,9 @@ add_executable(pane-compositor
     src/MaximizePreview.cpp
     src/WindowRestoreAnimation.cpp
     src/Touch.cpp
+    src/TouchId.cpp
+    src/TouchMapping.cpp
+    src/TouchMapper.cpp
     src/PointerGestures.cpp
     src/Pointer.cpp
     src/Keyboard.cpp
@@ -101,6 +106,8 @@ target_link_libraries(pane-compositor PRIVATE
     PkgConfig::WAYLAND_SERVER
     PkgConfig::XKBCOMMON
     PkgConfig::SYSTEMD
+    PkgConfig::LIBINPUT
+    PkgConfig::LIBUDEV
 )
 
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -132,4 +139,22 @@ if(BUILD_TESTING)
         PkgConfig::SYSTEMD)
     add_test(NAME pane-display-config-wire
         COMMAND pane-display-config-wire-test)
+
+    add_executable(pane-touch-mapping-test
+        tests/TouchMappingTest.cpp src/TouchMapping.cpp)
+    target_compile_features(pane-touch-mapping-test PRIVATE cxx_std_20)
+    target_include_directories(pane-touch-mapping-test PRIVATE include)
+    add_test(NAME pane-touch-mapping COMMAND pane-touch-mapping-test)
+
+    add_executable(pane-touch-id-test
+        tests/TouchIdTest.cpp src/TouchId.cpp)
+    target_compile_features(pane-touch-id-test PRIVATE cxx_std_20)
+    target_compile_definitions(pane-touch-id-test PRIVATE WLR_USE_UNSTABLE)
+    target_include_directories(pane-touch-id-test PRIVATE include)
+    target_include_directories(pane-touch-id-test SYSTEM BEFORE PRIVATE
+        "${WLROOTS_CXX_COMPAT_DIR}"
+    )
+    target_link_libraries(pane-touch-id-test PRIVATE PkgConfig::WLROOTS
+        PkgConfig::LIBINPUT PkgConfig::LIBUDEV)
+    add_test(NAME pane-touch-id COMMAND pane-touch-id-test)
 endif()

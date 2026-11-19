@@ -1,5 +1,8 @@
 #include "pane/daemon/SettingsStore.hpp"
 
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -12,54 +15,72 @@ private slots:
 	void roundTrip();
 	void partialMerge();
 	void missingFileLoadsEmpty();
-	void autoRotateOutputs();
+	void autoRotateMonitors();
+	void positionsAreNotStored();
+	void positionsOnlyPatchStoresNothing();
+	void touchAssignmentRoundTrip();
+	void clearMonitorKey();
+	void legacyVersionLoadsAsLegacy();
+	void legacyMigrationDropsPosition();
 };
+
+namespace {
+
+const QString testId{QStringLiteral("mon:HDMI-A-1|ACME X24|12345")};
+
+void writeJson(const QString& path, const QJsonObject& root) {
+	QFile file{path};
+	QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+	file.write(QJsonDocument{root}.toJson());
+}
+
+} // namespace
 
 void SettingsStoreTest::roundTrip() {
 	const QTemporaryDir dir;
 	QVERIFY(dir.isValid());
 	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
 	SettingsStore store{path};
-	store.setPrimary(QStringLiteral("HDMI-A-1"));
+	store.setPrimary(testId);
 	QVariantMap config{
 		{QStringLiteral("width"), 2560},
 		{QStringLiteral("height"), 1440},
 		{QStringLiteral("refresh"), 60000},
 		{QStringLiteral("scale"), 1.5},
 		{QStringLiteral("transform"), 1u},
-		{QStringLiteral("x"), 1920},
-		{QStringLiteral("y"), 0},
 		{QStringLiteral("enabled"), true},
 		{QStringLiteral("auto_rotate"), false},
+		{QStringLiteral("rotation_offset"), 270},
 	};
-	store.updateOutputConfig(QStringLiteral("HDMI-A-1"), config);
+	store.updateMonitorConfig(testId, config);
 	QVERIFY(store.save());
 
 	SettingsStore reloaded{path};
 	QVERIFY(reloaded.load());
-	QCOMPARE(reloaded.primary(), QStringLiteral("HDMI-A-1"));
-	const QVariantMap back = reloaded.outputConfig(QStringLiteral("HDMI-A-1"));
+	QCOMPARE(reloaded.primary(), testId);
+	const QVariantMap back = reloaded.monitorConfig(testId);
 	QCOMPARE(back.value(QStringLiteral("width")).toInt(), 2560);
 	QCOMPARE(back.value(QStringLiteral("height")).toInt(), 1440);
 	QCOMPARE(back.value(QStringLiteral("refresh")).toInt(), 60000);
 	QCOMPARE(back.value(QStringLiteral("scale")).toDouble(), 1.5);
 	QCOMPARE(back.value(QStringLiteral("transform")).toUInt(), 1u);
-	QCOMPARE(back.value(QStringLiteral("x")).toInt(), 1920);
-	QCOMPARE(back.value(QStringLiteral("y")).toInt(), 0);
 	QCOMPARE(back.value(QStringLiteral("enabled")).toBool(), true);
 	QCOMPARE(back.value(QStringLiteral("auto_rotate")).toBool(), false);
+	QCOMPARE(back.value(QStringLiteral("rotation_offset")).toInt(), 270);
+	QCOMPARE(reloaded.configuredMonitors(), QStringList{testId});
+	QVERIFY(!reloaded.hasLegacyOutputs());
 }
 
 void SettingsStoreTest::partialMerge() {
 	const QTemporaryDir dir;
 	QVERIFY(dir.isValid());
 	SettingsStore store{dir.filePath(QStringLiteral("display-settings.json"))};
-	store.updateOutputConfig(QStringLiteral("eDP-1"),
+	store.updateMonitorConfig(testId,
 		QVariantMap{{QStringLiteral("width"), 1920},
 			{QStringLiteral("height"), 1080}});
-	store.updateOutputConfig(QStringLiteral("eDP-1"),
+	store.updateMonitorConfig(testId,
 		QVariantMap{{QStringLiteral("scale"), 2.0}});
-	const QVariantMap merged = store.outputConfig(QStringLiteral("eDP-1"));
+	const QVariantMap merged = store.monitorConfig(testId);
 	QCOMPARE(merged.value(QStringLiteral("width")).toInt(), 1920);
 	QCOMPARE(merged.value(QStringLiteral("height")).toInt(), 1080);
 	QCOMPARE(merged.value(QStringLiteral("scale")).toDouble(), 2.0);
@@ -72,18 +93,167 @@ void SettingsStoreTest::missingFileLoadsEmpty() {
 	SettingsStore store{dir.filePath(QStringLiteral("does-not-exist.json"))};
 	QVERIFY(store.load());
 	QVERIFY(store.primary().isEmpty());
-	QVERIFY(store.configuredOutputs().isEmpty());
+	QVERIFY(store.configuredMonitors().isEmpty());
+	QVERIFY(!store.hasLegacyOutputs());
 }
 
-void SettingsStoreTest::autoRotateOutputs() {
+void SettingsStoreTest::autoRotateMonitors() {
 	const QTemporaryDir dir;
 	QVERIFY(dir.isValid());
 	SettingsStore store{dir.filePath(QStringLiteral("display-settings.json"))};
-	store.updateOutputConfig(QStringLiteral("eDP-1"),
+	store.updateMonitorConfig(QStringLiteral("mon:eDP-1|||"),
 		QVariantMap{{QStringLiteral("auto_rotate"), true}});
-	store.updateOutputConfig(QStringLiteral("HDMI-A-1"),
+	store.updateMonitorConfig(testId,
 		QVariantMap{{QStringLiteral("auto_rotate"), false}});
-	QCOMPARE(store.autoRotateOutputs(), QStringList{QStringLiteral("eDP-1")});
+	QCOMPARE(store.autoRotateMonitors(),
+		QStringList{QStringLiteral("mon:eDP-1|||")});
+}
+
+void SettingsStoreTest::positionsAreNotStored() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	store.updateMonitorConfig(testId,
+		QVariantMap{{QStringLiteral("x"), 1920}, {QStringLiteral("y"), 0},
+			{QStringLiteral("scale"), 1.5}});
+	const QVariantMap merged = store.monitorConfig(testId);
+	QVERIFY(!merged.contains(QStringLiteral("x")));
+	QVERIFY(!merged.contains(QStringLiteral("y")));
+	QCOMPARE(merged.value(QStringLiteral("scale")).toDouble(), 1.5);
+	QVERIFY(store.save());
+
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	const QVariantMap back = reloaded.monitorConfig(testId);
+	QVERIFY(!back.contains(QStringLiteral("x")));
+	QVERIFY(!back.contains(QStringLiteral("y")));
+}
+
+void SettingsStoreTest::positionsOnlyPatchStoresNothing() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	SettingsStore store{dir.filePath(QStringLiteral("display-settings.json"))};
+	store.updateMonitorConfig(testId,
+		QVariantMap{{QStringLiteral("x"), 100}, {QStringLiteral("y"), 200}});
+	QVERIFY(store.monitorConfig(testId).isEmpty());
+	QVERIFY(store.configuredMonitors().isEmpty());
+	// A positions-only patch must not wipe existing keys either.
+	store.updateMonitorConfig(testId,
+		QVariantMap{{QStringLiteral("scale"), 1.5}});
+	store.updateMonitorConfig(testId,
+		QVariantMap{{QStringLiteral("x"), 100}, {QStringLiteral("y"), 200}});
+	QCOMPARE(store.monitorConfig(testId).value(QStringLiteral("scale")).toDouble(),
+		1.5);
+}
+
+void SettingsStoreTest::touchAssignmentRoundTrip() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	store.updateMonitorConfig(testId,
+		QVariantMap{{QStringLiteral("touch"),
+			QStringList{QStringLiteral("touch:ELAN|04f3:2a5c|s1|p1")}}});
+	QVERIFY(store.save());
+
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	QCOMPARE(reloaded.monitorConfig(testId)
+				 .value(QStringLiteral("touch"))
+				 .toStringList(),
+		QStringList{QStringLiteral("touch:ELAN|04f3:2a5c|s1|p1")});
+}
+
+void SettingsStoreTest::clearMonitorKey() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	SettingsStore store{dir.filePath(QStringLiteral("display-settings.json"))};
+	store.updateMonitorConfig(testId,
+		QVariantMap{{QStringLiteral("touch"),
+				QStringList{QStringLiteral("touch:ELAN|04f3:2a5c|s1|p1")}},
+			{QStringLiteral("scale"), 1.5}});
+	store.clearMonitorKey(testId, QStringLiteral("touch"));
+	const QVariantMap kept = store.monitorConfig(testId);
+	QVERIFY(!kept.contains(QStringLiteral("touch")));
+	QCOMPARE(kept.value(QStringLiteral("scale")).toDouble(), 1.5);
+	store.clearMonitorKey(testId, QStringLiteral("scale"));
+	QVERIFY(store.monitorConfig(testId).isEmpty());
+	QVERIFY(store.configuredMonitors().isEmpty());
+}
+
+void SettingsStoreTest::legacyVersionLoadsAsLegacy() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	writeJson(path,
+		QJsonObject{
+			{QStringLiteral("version"), 1},
+			{QStringLiteral("primary"), QStringLiteral("HDMI-A-1")},
+			{QStringLiteral("outputs"),
+				QJsonObject{
+					{QStringLiteral("HDMI-A-1"),
+						QJsonObject{
+							{QStringLiteral("scale"), 1.5},
+							{QStringLiteral("x"), 1920},
+							{QStringLiteral("y"), 0},
+						}},
+				}},
+		});
+	SettingsStore store{path};
+	QVERIFY(store.load());
+	// A version-1 primary is a connector name until migration converts it.
+	QCOMPARE(store.primary(), QStringLiteral("HDMI-A-1"));
+	QVERIFY(store.configuredMonitors().isEmpty());
+	QVERIFY(store.hasLegacyOutputs());
+	const QVariantMap legacy = store.legacyOutputConfig(QStringLiteral("HDMI-A-1"));
+	QCOMPARE(legacy.value(QStringLiteral("scale")).toDouble(), 1.5);
+	// Nothing is lost before migration: the leftover is written back.
+	QVERIFY(store.save());
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	QVERIFY(reloaded.hasLegacyOutputs());
+}
+
+void SettingsStoreTest::legacyMigrationDropsPosition() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	writeJson(path,
+		QJsonObject{
+			{QStringLiteral("version"), 1},
+			{QStringLiteral("primary"), QStringLiteral("HDMI-A-1")},
+			{QStringLiteral("outputs"),
+				QJsonObject{
+					{QStringLiteral("HDMI-A-1"),
+						QJsonObject{
+							{QStringLiteral("scale"), 1.5},
+							{QStringLiteral("x"), 1920},
+							{QStringLiteral("y"), 0},
+							{QStringLiteral("auto_rotate"), true},
+						}},
+				}},
+		});
+	SettingsStore store{path};
+	QVERIFY(store.load());
+	// Same steps Daemon::applyStoredConfigs performs on connect.
+	store.updateMonitorConfig(testId,
+		store.legacyOutputConfig(QStringLiteral("HDMI-A-1")));
+	store.dropLegacyOutput(QStringLiteral("HDMI-A-1"));
+	store.setPrimary(testId);
+	QVERIFY(!store.hasLegacyOutputs());
+	const QVariantMap migrated = store.monitorConfig(testId);
+	QCOMPARE(migrated.value(QStringLiteral("scale")).toDouble(), 1.5);
+	QCOMPARE(migrated.value(QStringLiteral("auto_rotate")).toBool(), true);
+	QVERIFY(!migrated.contains(QStringLiteral("x")));
+	QVERIFY(!migrated.contains(QStringLiteral("y")));
+	QVERIFY(store.save());
+
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	QCOMPARE(reloaded.primary(), testId);
+	QVERIFY(!reloaded.hasLegacyOutputs());
+	QCOMPARE(reloaded.autoRotateMonitors(), QStringList{testId});
 }
 
 QTEST_MAIN(SettingsStoreTest)

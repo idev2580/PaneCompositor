@@ -49,20 +49,22 @@ Touch::Touch(Server& server, wlr_input_device* device) noexcept
 	  motionListener_{this, &Touch::handleMotion},
 	  upListener_{this, &Touch::handleUp},
 	  cancelListener_{this, &Touch::handleCancel},
-	  frameListener_{this, &Touch::handleFrame},
 	  destroyListener_{this, &Touch::handleDestroy} {}
 
 std::unique_ptr<Touch> Touch::create(Server& server, wlr_input_device* device) {
 	auto touch = std::unique_ptr<Touch>{new Touch{server, device}};
-	auto* input = wlr_touch_from_input_device(device);
-	touch->downListener_.connect(input->events.down);
-	touch->motionListener_.connect(input->events.motion);
-	touch->upListener_.connect(input->events.up);
-	touch->cancelListener_.connect(input->events.cancel);
-	touch->frameListener_.connect(input->events.frame);
+	auto* cursor = server.cursor().handle();
+	touch->downListener_.connect(cursor->events.touch_down);
+	touch->motionListener_.connect(cursor->events.touch_motion);
+	touch->upListener_.connect(cursor->events.touch_up);
+	touch->cancelListener_.connect(cursor->events.touch_cancel);
 	touch->destroyListener_.connect(device->events.destroy);
 	server.cursor().attach(device);
 	return touch;
+}
+
+bool Touch::isOwnEvent(const void* touch) const noexcept {
+	return touch == wlr_touch_from_input_device(device_);
 }
 
 Touch::~Touch() {
@@ -83,7 +85,8 @@ void Touch::cancelPoints() {
 void Touch::handleDown(wl_listener* listener, void* data) {
 	auto& touch = SignalListener::owner<Touch>(listener);
 	auto& event = *static_cast<wlr_touch_down_event*>(data);
-	if (touch.points_.contains(event.touch_id)) {
+	if (!touch.isOwnEvent(event.touch) ||
+		touch.points_.contains(event.touch_id)) {
 		return;
 	}
 	double lx = 0.0, ly = 0.0, sx = 0.0, sy = 0.0;
@@ -110,6 +113,9 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 void Touch::handleMotion(wl_listener* listener, void* data) {
 	auto& touch = SignalListener::owner<Touch>(listener);
 	auto& event = *static_cast<wlr_touch_motion_event*>(data);
+	if (!touch.isOwnEvent(event.touch)) {
+		return;
+	}
 	const auto iterator = touch.points_.find(event.touch_id);
 	if (iterator == touch.points_.end()) {
 		return;
@@ -132,6 +138,9 @@ void Touch::handleMotion(wl_listener* listener, void* data) {
 void Touch::handleUp(wl_listener* listener, void* data) {
 	auto& touch = SignalListener::owner<Touch>(listener);
 	auto& event = *static_cast<wlr_touch_up_event*>(data);
+	if (!touch.isOwnEvent(event.touch)) {
+		return;
+	}
 	const auto iterator = touch.points_.find(event.touch_id);
 	if (iterator != touch.points_.end()) {
 		if (wlr_seat_touch_get_point(touch.server_.seat(), iterator->second)) {
@@ -145,6 +154,9 @@ void Touch::handleUp(wl_listener* listener, void* data) {
 void Touch::handleCancel(wl_listener* listener, void* data) {
 	auto& touch = SignalListener::owner<Touch>(listener);
 	const auto& event = *static_cast<wlr_touch_cancel_event*>(data);
+	if (!touch.isOwnEvent(event.touch)) {
+		return;
+	}
 	const auto iterator = touch.points_.find(event.touch_id);
 	if (iterator == touch.points_.end()) {
 		return;
@@ -161,12 +173,6 @@ void Touch::handleCancel(wl_listener* listener, void* data) {
 			++it;
 		}
 	}
-}
-
-void Touch::handleFrame(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	auto& touch = SignalListener::owner<Touch>(listener);
-	wlr_seat_touch_notify_frame(touch.server_.seat());
 }
 
 void Touch::handleDestroy(wl_listener* listener, void* data) {

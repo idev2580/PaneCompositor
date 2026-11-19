@@ -28,6 +28,10 @@ CompositorClient::CompositorClient(QObject* parent) : QObject{parent} {
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("OutputChanged"), this,
 		SIGNAL(outputChanged(QString)));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("TouchDevicesChanged"), this,
+		SIGNAL(touchDevicesChanged()));
 }
 
 bool CompositorClient::waitForCompositor(int timeoutMs) {
@@ -109,6 +113,49 @@ QString CompositorClient::primary() {
 	if (!reply.isValid()) {
 		qWarning() << "GetPrimary failed:" << reply.error().message();
 		return {};
+	}
+	return reply.value();
+}
+
+QList<QVariantMap> CompositorClient::touchDevices(bool* ok) {
+	const QDBusReply<QList<QVariantMap>> reply =
+		iface_->call(QStringLiteral("GetTouchDevices"));
+	if (!reply.isValid()) {
+		qWarning() << "GetTouchDevices failed:" << reply.error().message();
+		if (ok) {
+			*ok = false;
+		}
+		return {};
+	}
+	if (ok) {
+		*ok = true;
+	}
+	return reply.value();
+}
+
+QStringList CompositorClient::outputTouch(const QString& name, bool* ok) {
+	const QDBusReply<QStringList> reply =
+		iface_->call(QStringLiteral("GetOutputTouch"), name);
+	if (!reply.isValid()) {
+		qWarning() << "GetOutputTouch failed:" << reply.error().message();
+		if (ok) {
+			*ok = false;
+		}
+		return {};
+	}
+	if (ok) {
+		*ok = true;
+	}
+	return reply.value();
+}
+
+bool CompositorClient::setOutputTouch(
+	const QString& name, const QStringList& touches) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetOutputTouch"), name, touches);
+	if (!reply.isValid()) {
+		qWarning() << "SetOutputTouch failed:" << reply.error().message();
+		return false;
 	}
 	return reply.value();
 }

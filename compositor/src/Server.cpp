@@ -11,6 +11,7 @@
 #include "pane/ShellProcess.hpp"
 #include "pane/View.hpp"
 #include "pane/Touch.hpp"
+#include "pane/TouchMapper.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
@@ -107,6 +108,7 @@ bool Server::initialize() {
 	if (!cursor_ || !shellProcess_) {
 		return false;
 	}
+	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	displayDbus_ = DisplayDbus::create(*this);
 	if (!displayDbus_) {
 		wlr_log(WLR_INFO, "Continuing without the display D-Bus API");
@@ -434,6 +436,26 @@ void Server::emitOutputsChanged() {
 	}
 }
 
+std::vector<TouchDeviceInfo> Server::touchDevices() const {
+	return touchMapper_->touchDevices();
+}
+
+std::vector<std::string> Server::outputTouch(std::string_view name) const {
+	return touchMapper_->outputTouch(name);
+}
+
+void Server::setOutputTouch(
+	std::string_view name, std::vector<std::string> touches) {
+	touchMapper_->setOutputTouch(name, std::move(touches));
+	touchMapper_->refresh();
+}
+
+void Server::emitTouchDevicesChanged() {
+	if (displayDbus_) {
+		displayDbus_->emitTouchDevicesChanged();
+	}
+}
+
 void Server::emitOutputChanged(const std::string& name) {
 	if (displayDbus_) {
 		displayDbus_->emitOutputChanged(name);
@@ -442,6 +464,7 @@ void Server::emitOutputChanged(const std::string& name) {
 
 void Server::removeOutput(Output& output) {
 	eraseOwned(outputs_, output);
+	touchMapper_->refresh();
 	emitOutputsChanged();
 }
 void Server::removeView(View& view) { eraseOwned(views_, view); }
@@ -451,8 +474,11 @@ void Server::removePointer(Pointer& pointer) {
 	updateSeatCapabilities();
 }
 void Server::removeTouch(Touch& touch) {
+	touchMapper_->removeDevice(touch.device());
 	eraseOwned(touches_, touch);
+	touchMapper_->refresh();
 	updateSeatCapabilities();
+	emitTouchDevicesChanged();
 }
 
 std::int32_t Server::allocateTouchId() noexcept {
@@ -485,6 +511,7 @@ void Server::handleNewOutput(wl_listener* listener, void* data) {
 		return;
 	}
 	server.outputs_.push_back(std::move(output));
+	server.touchMapper_->refresh();
 	server.emitOutputsChanged();
 }
 
@@ -511,7 +538,10 @@ void Server::handleNewInput(wl_listener* listener, void* data) {
 		}
 	} else if (device->type == WLR_INPUT_DEVICE_TOUCH) {
 		server.touches_.push_back(Touch::create(server, device));
+		server.touchMapper_->addDevice(device);
+		server.touchMapper_->refresh();
 		server.updateSeatCapabilities();
+		server.emitTouchDevicesChanged();
 	} else {
 		wlr_log(WLR_INFO, "Ignoring unsupported input device %s",
 			device->name ? device->name : "(unnamed)");

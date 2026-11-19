@@ -18,9 +18,14 @@ struct DisplayMode {
 
 // A snapshot of one output's current state. Position (x, y) is in layout
 // coordinates and transform uses wl_output_transform values (0-7).
+// make/model/serial come from the backend (EDID on DRM) and identify the
+// physical monitor; they may be empty when the backend does not know them.
 struct DisplayInfo {
 	std::string name;
 	std::string description;
+	std::string make;
+	std::string model;
+	std::string serial;
 	std::int32_t width{};
 	std::int32_t height{};
 	std::int32_t refresh{};

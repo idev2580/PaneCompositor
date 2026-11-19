@@ -2,11 +2,15 @@
 
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/DisplayService.hpp"
+#include "pane/daemon/MonitorId.hpp"
+#include "pane/daemon/RotationOffset.hpp"
 #include "pane/daemon/SensorMonitor.hpp"
 #include "pane/daemon/SettingsStore.hpp"
 
 #include <QDBusConnection>
 #include <QDebug>
+#include <QMap>
+#include <QSet>
 
 namespace pane::daemon {
 namespace {
@@ -15,6 +19,7 @@ constexpr const char* serviceName = "org.pane.Settings";
 constexpr const char* objectPath = "/org/pane/Settings/Display";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
+constexpr const char* rotationOffsetKey = "rotation_offset";
 
 } // namespace
 
@@ -46,6 +51,10 @@ bool Daemon::start() {
 		&DisplayService::OutputChanged);
 	connect(client_, &CompositorClient::outputsChanged, this,
 		&Daemon::applyStoredConfigs);
+	connect(client_, &CompositorClient::touchDevicesChanged, this,
+		&Daemon::applyStoredTouch);
+	connect(client_, &CompositorClient::touchDevicesChanged, service_,
+		&DisplayService::TouchDevicesChanged);
 	connect(sensor_, &SensorMonitor::orientationChanged, this,
 		&Daemon::applyOrientation);
 	if (!client_->waitForCompositor(10000)) {
@@ -61,8 +70,26 @@ bool Daemon::start() {
 
 void Daemon::applyStoredConfigs() {
 	const QStringList connected = client_->outputs();
+	QMap<QString, QString> ids;
 	for (const QString& name : connected) {
-		const QVariantMap stored = store_->outputConfig(name);
+		ids.insert(name, MonitorId::fromInfo(name, client_->outputInfo(name)));
+	}
+	bool migrated = false;
+	for (const QString& name : connected) {
+		const QString& id = ids[name];
+		QVariantMap stored = store_->monitorConfig(id);
+		if (stored.isEmpty()) {
+			// Lazily promote version-1 entries keyed by connector
+			// name. Positions do not survive: updateMonitorConfig
+			// drops x/y by policy.
+			const QVariantMap legacy = store_->legacyOutputConfig(name);
+			if (!legacy.isEmpty()) {
+				store_->updateMonitorConfig(id, legacy);
+				store_->dropLegacyOutput(name);
+				migrated = true;
+				stored = store_->monitorConfig(id);
+			}
+		}
 		if (stored.isEmpty()) {
 			continue;
 		}
@@ -79,26 +106,79 @@ void Daemon::applyStoredConfigs() {
 		if (autoOn) {
 			if (const std::optional<unsigned> transform =
 					sensor_->currentTransform()) {
+				const int offset =
+					stored.value(QString::fromLatin1(rotationOffsetKey), 0)
+						.toInt();
 				QVariantMap rotation;
-				rotation.insert(QString::fromLatin1(transformKey), *transform);
+				rotation.insert(QString::fromLatin1(transformKey),
+					RotationOffset::apply(*transform, offset));
 				client_->applyOutput(name, rotation);
 			}
 		}
 	}
 	const QString primary = store_->primary();
-	if (!primary.isEmpty() && connected.contains(primary)) {
-		client_->setPrimary(primary);
+	if (!primary.isEmpty()) {
+		if (MonitorId::isMonitorId(primary)) {
+			for (const QString& name : connected) {
+				if (ids[name] == primary) {
+					client_->setPrimary(name);
+					break;
+				}
+			}
+		} else if (connected.contains(primary)) {
+			client_->setPrimary(primary);
+			store_->setPrimary(ids[primary]);
+			migrated = true;
+		}
+	}
+	if (migrated) {
+		store_->save();
+	}
+	applyStoredTouch();
+}
+
+void Daemon::applyStoredTouch() {
+	QSet<QString> present;
+	for (const QVariantMap& device : client_->touchDevices()) {
+		present.insert(device.value(QStringLiteral("name")).toString());
+	}
+	for (const QString& name : client_->outputs()) {
+		const QString id =
+			MonitorId::fromInfo(name, client_->outputInfo(name));
+		const QStringList stored = store_->monitorConfig(id)
+									   .value(QStringLiteral("touch"))
+									   .toStringList();
+		if (stored.isEmpty()) {
+			continue;
+		}
+		QStringList filtered;
+		for (const QString& touch : stored) {
+			if (present.contains(touch)) {
+				filtered.append(touch);
+			}
+		}
+		if (filtered.isEmpty()) {
+			// None of the stored devices are present; pushing an
+			// empty list would wrongly clear the manual assignment.
+			continue;
+		}
+		client_->setOutputTouch(name, filtered);
 	}
 }
 
 void Daemon::applyOrientation(unsigned transform) {
-	const QStringList connected = client_->outputs();
-	for (const QString& name : store_->autoRotateOutputs()) {
-		if (!connected.contains(name)) {
+	for (const QString& name : client_->outputs()) {
+		const QString id =
+			MonitorId::fromInfo(name, client_->outputInfo(name));
+		const QVariantMap stored = store_->monitorConfig(id);
+		if (!stored.value(QString::fromLatin1(autoRotateKey), false).toBool()) {
 			continue;
 		}
+		const int offset =
+			stored.value(QString::fromLatin1(rotationOffsetKey), 0).toInt();
 		QVariantMap rotation;
-		rotation.insert(QString::fromLatin1(transformKey), transform);
+		rotation.insert(QString::fromLatin1(transformKey),
+			RotationOffset::apply(transform, offset));
 		client_->applyOutput(name, rotation);
 	}
 }

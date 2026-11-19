@@ -1,6 +1,7 @@
 #include "pane/settings/DisplaySettingsClient.hpp"
 
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
 
@@ -24,6 +25,12 @@ DisplaySettingsClient::DisplaySettingsClient(QObject* parent)
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("OutputChanged"), this, SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("TouchDevicesChanged"), this, SLOT(onDaemonChanged()));
+	connect(QDBusConnection::sessionBus().interface(),
+		&QDBusConnectionInterface::serviceOwnerChanged, this,
+		&DisplaySettingsClient::onServiceOwnerChanged);
 	refresh();
 }
 
@@ -38,12 +45,14 @@ void DisplaySettingsClient::refresh() {
 			modes_.clear();
 			primary_.clear();
 			allInfos_.clear();
+			touchDevices_.clear();
 			emit outputsChanged();
 			emit selectedOutputChanged();
 			emit outputInfoChanged();
 			emit modesChanged();
 			emit primaryChanged();
 			emit allInfosChanged();
+			emit touchDevicesChanged();
 		}
 		return;
 	}
@@ -92,8 +101,26 @@ bool DisplaySettingsClient::setPrimary(const QString& name) {
 	return ok;
 }
 
+bool DisplaySettingsClient::setOutputTouch(
+	const QString& name, const QStringList& touches) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetOutputTouch"), name, touches);
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
 void DisplaySettingsClient::onDaemonChanged() {
 	refresh();
+}
+
+void DisplaySettingsClient::onServiceOwnerChanged(const QString& name,
+	const QString& oldOwner, const QString& newOwner) {
+	static_cast<void>(oldOwner);
+	static_cast<void>(newOwner);
+	if (name == QString::fromLatin1(serviceName)) {
+		refresh();
+	}
 }
 
 bool DisplaySettingsClient::queryDaemon() {
@@ -135,6 +162,15 @@ bool DisplaySettingsClient::queryDaemon() {
 		iface_->call(QStringLiteral("GetPrimary"));
 	primary_ = primary.isValid() ? primary.value() : QString{};
 	emit primaryChanged();
+	const QDBusReply<QList<QVariantMap>> touchDevices =
+		iface_->call(QStringLiteral("GetTouchDevices"));
+	touchDevices_.clear();
+	if (touchDevices.isValid()) {
+		for (const QVariantMap& device : touchDevices.value()) {
+			touchDevices_.append(device);
+		}
+	}
+	emit touchDevicesChanged();
 	return true;
 }
 
