@@ -9,6 +9,7 @@ Pane {
 
     required property var displayClient
     required property var inputClient
+    required property var shellClient
     required property bool isNarrow
     required property string currentCategory
     required property bool detailOpen
@@ -23,6 +24,8 @@ Pane {
             return qsTr("Display Settings")
         if (id === "inputs")
             return qsTr("Inputs")
+        if (id === "shell")
+            return qsTr("Shell")
         return ""
     }
 
@@ -39,6 +42,14 @@ Pane {
 
         InputsDetail {
             inputClient: root.inputClient
+        }
+    }
+
+    Component {
+        id: shellPage
+
+        ShellDetail {
+            shellClient: root.shellClient
         }
     }
 
@@ -73,7 +84,7 @@ Pane {
         }
         Loader {
             SplitView.fillWidth: true
-            sourceComponent: root.currentCategory === "display" ? displayPage : root.currentCategory === "inputs" ? inputsPage : emptyPage
+            sourceComponent: root.currentCategory === "display" ? displayPage : root.currentCategory === "inputs" ? inputsPage : root.currentCategory === "shell" ? shellPage : emptyPage
         }
     }
 
@@ -119,8 +130,8 @@ Pane {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: 16
-            active: root.currentCategory === "display" || root.currentCategory === "inputs"
-            sourceComponent: root.currentCategory === "inputs" ? inputsPage : displayPage
+            active: root.currentCategory === "display" || root.currentCategory === "inputs" || root.currentCategory === "shell"
+            sourceComponent: root.currentCategory === "inputs" ? inputsPage : root.currentCategory === "shell" ? shellPage : displayPage
         }
     }
 }

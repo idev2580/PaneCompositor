@@ -6,6 +6,7 @@ ApplicationWindow {
 
     required property var displayClient
     required property var inputClient
+    required property var shellClient
 
     width: 960
     height: 640
@@ -50,6 +51,7 @@ ApplicationWindow {
         visible: displayClient.available
         displayClient: root.displayClient
         inputClient: root.inputClient
+        shellClient: root.shellClient
         isNarrow: root.isNarrow
         currentCategory: root.currentCategory
         detailOpen: root.detailOpen

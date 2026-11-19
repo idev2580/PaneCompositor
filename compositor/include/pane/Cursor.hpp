@@ -9,6 +9,7 @@
 #include <optional>
 
 struct wlr_cursor;
+struct wlr_cursor_shape_manager_v1;
 struct wlr_input_device;
 struct wlr_output;
 struct wlr_surface;
@@ -44,12 +45,18 @@ public:
 	// Starts a pointer-driven grab anchored at the cursor. Returns
 	// false when the view state refuses the grab (fullscreen, or a
 	// maximized resize).
-	bool beginInteractive(View& view, CursorMode mode, std::uint32_t edges);
+	bool beginInteractive(View& view, CursorMode mode, std::uint32_t edges,
+		std::uint32_t serial);
 	// Starts a touch-driven grab anchored at the finger layout position
 	// (the cursor is warped there first, so the shared grab math applies
 	// unchanged) and remembers which seat touch point drives it.
-	void beginTouchInteractive(View& view, CursorMode mode,
-		std::uint32_t edges, double lx, double ly, std::int32_t seatTouchId);
+	bool beginTouchInteractive(View& view, CursorMode mode,
+		std::uint32_t edges, double lx, double ly, std::int32_t seatTouchId,
+		std::uint32_t serial);
+	// True when this exact request (same view, mode, edges, serial)
+	// already drives the live grab: literal repeats must not re-anchor.
+	[[nodiscard]] bool isActiveGrabFor(const View* view, CursorMode mode,
+		std::uint32_t edges, std::uint32_t serial) const noexcept;
 	// Advances a touch-driven grab to the finger position.
 	void driveTouchGrab(double lx, double ly, std::uint32_t timeMsec);
 	void finishTouchGrab();
@@ -79,6 +86,7 @@ private:
 	static void handleFrame(wl_listener* listener, void* data);
 	static void handleTouchFrame(wl_listener* listener, void* data);
 	static void handleRequestSetCursor(wl_listener* listener, void* data);
+	static void handleRequestSetShape(wl_listener* listener, void* data);
 
 	Server& server_;
 	wlr_cursor* cursor_{};
@@ -88,9 +96,11 @@ private:
 	std::uint32_t lastPressedButton_{};
 	std::uint32_t moveButton_{};
 	wlr_xcursor_manager* xcursorManager_{};
+	wlr_cursor_shape_manager_v1* shapeManager_{};
 	CursorMode mode_{CursorMode::Passthrough};
 	View* grabbedView_{};
 	std::optional<std::int32_t> touchDriver_;
+	std::uint32_t lastRequestSerial_{};
 	double grabX_{};
 	double grabY_{};
 	double grabStartY_{};
@@ -104,6 +114,7 @@ private:
 	SignalListener frameListener_;
 	SignalListener touchFrameListener_;
 	SignalListener requestSetCursorListener_;
+	SignalListener requestSetShapeListener_;
 };
 
 } // namespace pane

@@ -1,5 +1,6 @@
 #include "pane/Server.hpp"
 
+#include "pane/BusWait.hpp"
 #include "pane/Cursor.hpp"
 #include "pane/DisplayDbus.hpp"
 #include "pane/InputDbus.hpp"
@@ -19,6 +20,7 @@
 #include <algorithm>
 #include <csignal>
 #include <cstdlib>
+#include <sys/wait.h>
 
 namespace pane {
 namespace {
@@ -78,6 +80,12 @@ bool Server::initialize() {
 	outputLayout_ = wlr_output_layout_create(display_);
 	scene_ = wlr_scene_create();
 	if (!outputLayout_ || !scene_) {
+		return false;
+	}
+	// Exposes per-output names and logical geometry (transform-aware) so
+	// clients such as the shell can match outputs by connector name.
+	xdgOutputManager_ = wlr_xdg_output_manager_v1_create(display_, outputLayout_);
+	if (!xdgOutputManager_) {
 		return false;
 	}
 	// Direct scan-out needs a single output-sized scene entry, which cannot
@@ -232,9 +240,68 @@ bool Server::run() {
 		wlr_log(WLR_ERROR, "Failed to select the Wayland GDK backend");
 		return false;
 	}
-	if (settingsDaemon_ && !settingsDaemon_->start()) {
-		wlr_log(WLR_ERROR,
-			"Continuing without the Pane Settings Daemon");
+	// The settings daemon is mandatory infrastructure: every settings
+	// consumer (compositor policy, shell chrome) is driven by it, so a
+	// daemon that cannot start is fatal. Only an explicit
+	// PANE_NO_SETTINGS_DAEMON opt-out runs without one.
+	if (settingsDaemon_) {
+		// Crashed sessions leave their daemon behind holding the bus
+		// name; a fresh compositor must never attach to that zombie.
+		// Reclaim the name (stale daemons only, never foreign owners),
+		// spawn ours, then verify it owns the name with our PID.
+		const pid_t squatter = busNameOwnerPid("org.pane.Settings");
+		if (squatter > 0) {
+			wlr_log(WLR_INFO,
+				"Reclaiming the settings bus name (owned by pid %d)",
+				static_cast<int>(squatter));
+		}
+		if (!reclaimBusName(
+				"org.pane.Settings", "pane-settings-daemon", 5000)) {
+			wlr_log(WLR_ERROR,
+				"Could not free the settings bus name; "
+				"refusing to run without settings");
+			return false;
+		}
+		if (!settingsDaemon_->start()) {
+			wlr_log(WLR_ERROR,
+				"Failed to start the Pane Settings Daemon");
+			return false;
+		}
+		if (!waitForBusName("org.pane.Settings", 5000)) {
+			wlr_log(WLR_ERROR,
+				"Pane Settings Daemon did not own its bus name; "
+				"refusing to run without settings");
+			// The event loop is not running yet, so the SIGCHLD
+			// handler cannot report the daemon's fate: reap it here
+			// to say whether it died and how.
+			const pid_t daemonPid = settingsDaemon_->processId();
+			int status = 0;
+			const pid_t dead = daemonPid > 0
+				? ::waitpid(daemonPid, &status, WNOHANG)
+				: -1;
+			if (dead == daemonPid && WIFEXITED(status)) {
+				wlr_log(WLR_ERROR,
+					"Settings daemon (pid %d) exited with code %d; "
+					"see its error output above",
+					static_cast<int>(daemonPid), WEXITSTATUS(status));
+			} else if (dead == daemonPid && WIFSIGNALED(status)) {
+				wlr_log(WLR_ERROR,
+					"Settings daemon (pid %d) killed by signal %d",
+					static_cast<int>(daemonPid), WTERMSIG(status));
+			} else {
+				wlr_log(WLR_ERROR,
+					"Settings daemon (pid %d) is alive but owns no bus name",
+					static_cast<int>(daemonPid));
+			}
+			return false;
+		}
+		if (busNameOwnerPid("org.pane.Settings") !=
+			settingsDaemon_->processId()) {
+			wlr_log(WLR_ERROR,
+				"Settings bus name owned by another instance; "
+				"refusing to run without settings");
+			return false;
+		}
 	}
 	if (!shellProcess_->start()) {
 		return false;
@@ -396,6 +463,39 @@ void Server::focusNext(View* current) {
 	wlr_seat_keyboard_notify_clear_focus(seat_);
 }
 
+bool Server::centerWindow(std::string_view appId, std::string_view title) {
+	if (appId.empty()) {
+		return false;
+	}
+	View* target = nullptr;
+	View* focused = viewForSurface(seat_->keyboard_state.focused_surface);
+	for (const auto& view : views_) {
+		if (!view->mapped()) {
+			continue;
+		}
+		const char* id = view->toplevel()->app_id;
+		const char* name = view->toplevel()->title;
+		if (!id || appId != id) {
+			continue;
+		}
+		if (!title.empty() && (!name || title != name)) {
+			continue;
+		}
+		if (!target) {
+			target = view.get();
+		}
+		if (view.get() == focused) {
+			target = view.get();
+			break;
+		}
+	}
+	if (!target) {
+		return false;
+	}
+	target->centerOnOutput();
+	return true;
+}
+
 std::vector<std::string> Server::outputNames() const {
 	std::vector<std::string> names;
 	for (const auto& output : outputs_) {
@@ -443,6 +543,12 @@ bool Server::setPrimaryOutput(std::string_view name) {
 void Server::emitOutputsChanged() {
 	if (displayDbus_) {
 		displayDbus_->emitOutputsChanged();
+	}
+}
+
+void Server::toggleLauncher() {
+	if (displayDbus_) {
+		displayDbus_->emitToggleLauncher();
 	}
 }
 

@@ -15,6 +15,9 @@ public:
         QString title;
         QString appId;
         bool active{};
+        bool maximized{};
+        bool minimized{};
+        bool fullscreen{};
         bool ready{};
     };
     explicit WindowConnection(WindowModel& model);

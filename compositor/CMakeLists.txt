@@ -74,6 +74,7 @@ add_executable(pane-compositor
     src/TouchMapper.cpp
     src/PointerGestures.cpp
     src/Pointer.cpp
+    src/CursorShapeFallbacks.cpp
     src/InputManager.cpp
     src/InputDbus.cpp
     src/TouchPressRing.cpp
@@ -86,6 +87,9 @@ add_executable(pane-compositor
     src/ShellProcess.cpp
     src/SettingsDaemonProcess.cpp
     src/DisplayDbus.cpp
+    src/WindowsDbus.cpp
+    src/BusWait.cpp
+    src/ShellDbus.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
@@ -180,9 +184,22 @@ if(BUILD_TESTING)
     target_include_directories(pane-touch-press-ring-test PRIVATE include)
     add_test(NAME pane-touch-press-ring COMMAND pane-touch-press-ring-test)
 
+    add_executable(pane-bus-wait-test
+        tests/BusWaitTest.cpp src/BusWait.cpp)
+    target_compile_features(pane-bus-wait-test PRIVATE cxx_std_20)
+    target_include_directories(pane-bus-wait-test PRIVATE include)
+    target_link_libraries(pane-bus-wait-test PRIVATE PkgConfig::SYSTEMD)
+    add_test(NAME pane-bus-wait COMMAND pane-bus-wait-test)
+
     add_executable(pane-touch-point-tracker-test
         tests/TouchPointTrackerTest.cpp src/TouchPointTracker.cpp)
     target_compile_features(pane-touch-point-tracker-test PRIVATE cxx_std_20)
     target_include_directories(pane-touch-point-tracker-test PRIVATE include)
     add_test(NAME pane-touch-point-tracker COMMAND pane-touch-point-tracker-test)
+
+    add_executable(pane-cursor-shape-fallbacks-test
+        tests/CursorShapeFallbacksTest.cpp src/CursorShapeFallbacks.cpp)
+    target_compile_features(pane-cursor-shape-fallbacks-test PRIVATE cxx_std_20)
+    target_include_directories(pane-cursor-shape-fallbacks-test PRIVATE include)
+    add_test(NAME pane-cursor-shape-fallbacks COMMAND pane-cursor-shape-fallbacks-test)
 endif()

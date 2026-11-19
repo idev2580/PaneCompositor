@@ -35,16 +35,10 @@ PanelWindow {
             clip: true
             spacing: 4
             ScrollBar.vertical: ScrollBar { }
-            delegate: ItemDelegate {
-                required property var modelData
-                readonly property var app: panel.applications.application(modelData.appId)
-                width: ListView.view.width
-                text: modelData.title || app.name
-                icon.name: app.iconName
-                icon.source: app.iconSource
-                icon.color: "transparent"
-                highlighted: modelData.active
-                onClicked: { panel.windows.activate(modelData.id); panel.hide() }
+            delegate: WindowListEntry {
+                applications: panel.applications
+                windows: panel.windows
+                onChosen: { panel.windows.activate(modelData.id); panel.hide() }
             }
         }
     }

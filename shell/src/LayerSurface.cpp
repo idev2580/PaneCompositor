@@ -1,18 +1,41 @@
 #include "pane/shell/LayerSurface.hpp"
 #include <LayerShellQt/Window>
+#include <QScreen>
 #include <QWindow>
 
 namespace pane::shell {
-void LayerSurface::configure(QWindow& window, Role role, int barHeight) {
+namespace {
+LayerShellQt::Window::Anchors barAnchors(LayerSurface::Position position) {
+    using Layer = LayerShellQt::Window;
+    const Layer::Anchor edge = position == LayerSurface::Position::Top
+        ? Layer::AnchorTop
+        : Layer::AnchorBottom;
+    return Layer::Anchors{edge} | Layer::AnchorLeft | Layer::AnchorRight;
+}
+QMargins edgeMargins(LayerSurface::Position position, int barHeight) {
+    return position == LayerSurface::Position::Top ? QMargins{0, barHeight, 0, 0} : QMargins{0, 0, 0, barHeight};
+}
+}
+
+LayerSurface::Position LayerSurface::positionFromString(const QString& position) {
+    return position == QStringLiteral("bottom") ? Position::Bottom : Position::Top;
+}
+
+void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position position, QScreen* screen) {
     using Layer = LayerShellQt::Window;
     auto* layer = Layer::get(&window);
     if (role == Role::TopBar) {
         layer->setScope(QStringLiteral("pane-top-bar"));
         layer->setLayer(Layer::LayerTop);
-        layer->setAnchors(Layer::Anchors{Layer::AnchorTop} | Layer::AnchorLeft | Layer::AnchorRight);
+        layer->setAnchors(barAnchors(position));
         layer->setDesiredSize(QSize{0, barHeight});
         layer->setExclusiveZone(barHeight);
         layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
+        if (screen) {
+            window.setScreen(screen);
+            layer->setScreen(screen);
+        }
+        layer->setCloseOnDismissed(true);
         return;
     }
     layer->setLayer(Layer::LayerOverlay);
@@ -26,14 +49,53 @@ void LayerSurface::configure(QWindow& window, Role role, int barHeight) {
         layer->setMargins(QMargins{});
     } else if (role == Role::Tasks) {
         layer->setScope(QStringLiteral("pane-window-list"));
-        layer->setAnchors(Layer::Anchors{Layer::AnchorTop});
+        const auto edge = position == Position::Top
+            ? Layer::AnchorTop
+            : Layer::AnchorBottom;
+        layer->setAnchors(Layer::Anchors{edge});
         layer->setDesiredSize(window.size());
-        layer->setMargins(QMargins{0, barHeight, 0, 0});
+        layer->setMargins(edgeMargins(position, barHeight));
     } else {
         layer->setScope(QStringLiteral("pane-control-panel"));
         layer->setAnchors(Layer::Anchors{Layer::AnchorTop} | Layer::AnchorBottom | Layer::AnchorRight);
         layer->setDesiredSize(QSize{360, 0});
-        layer->setMargins(QMargins{0, barHeight, 0, 0});
+        layer->setMargins(edgeMargins(position, barHeight));
     }
+}
+
+void LayerSurface::reposition(QWindow& window, Role role, int barHeight, Position position) {
+    using Layer = LayerShellQt::Window;
+    auto* layer = Layer::get(&window);
+    if (role == Role::Launcher) return;
+    if (role == Role::TopBar) {
+        layer->setAnchors(barAnchors(position));
+        layer->setExclusiveZone(barHeight);
+    } else if (role == Role::Tasks) {
+        const auto edge = position == Position::Top
+            ? Layer::AnchorTop
+            : Layer::AnchorBottom;
+        layer->setAnchors(Layer::Anchors{edge});
+        layer->setMargins(edgeMargins(position, barHeight));
+    } else {
+        layer->setMargins(edgeMargins(position, barHeight));
+    }
+    // Layer state applies on the next surface commit; force a frame so a
+    // hidden-then-shown panel and an idle bar both pick it up promptly.
+    window.requestUpdate();
+}
+
+void LayerSurface::configureIconMenu(QWindow& window, int x, int barHeight, Position position) {
+    using Layer = LayerShellQt::Window;
+    auto* layer = Layer::get(&window);
+    layer->setScope(QStringLiteral("pane-icon-menu"));
+    layer->setLayer(Layer::LayerOverlay);
+    layer->setExclusiveZone(0);
+    layer->setKeyboardInteractivity(Layer::KeyboardInteractivityOnDemand);
+    const auto edge = position == Position::Top
+        ? Layer::AnchorTop
+        : Layer::AnchorBottom;
+    layer->setAnchors(Layer::Anchors{edge} | Layer::AnchorLeft);
+    layer->setDesiredSize(window.size());
+    layer->setMargins(position == Position::Top ? QMargins{x, barHeight, 0, 0} : QMargins{x, 0, 0, barHeight});
 }
 } // namespace pane::shell

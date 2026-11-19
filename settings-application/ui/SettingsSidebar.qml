@@ -11,7 +11,8 @@ ColumnLayout {
     property string currentCategory: ""
     readonly property var sections: [
         { "id": "display", "title": qsTr("Display Settings") },
-        { "id": "inputs", "title": qsTr("Inputs") }
+        { "id": "inputs", "title": qsTr("Inputs") },
+        { "id": "shell", "title": qsTr("Shell") }
     ]
 
     signal selected(string id)

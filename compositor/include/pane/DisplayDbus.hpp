@@ -13,6 +13,8 @@ struct wl_event_source;
 namespace pane {
 
 class Server;
+class ShellDbus;
+class WindowsDbus;
 
 // Session-bus adapter exposing org.pane.Compositor.Display. The sd-bus file
 // descriptor and timeout are driven by the Wayland event loop, so every
@@ -35,6 +37,7 @@ public:
 	void emitOutputsChanged();
 	void emitOutputChanged(const std::string& name);
 	void emitTouchDevicesChanged();
+	void emitToggleLauncher();
 
 private:
 	explicit DisplayDbus(Server& server) noexcept;
@@ -69,6 +72,8 @@ private:
 	sd_bus_slot* slot_{};
 	wl_event_source* ioSource_{};
 	wl_event_source* timerSource_{};
+	std::unique_ptr<ShellDbus> shellDbus_;
+	std::unique_ptr<WindowsDbus> windowsDbus_;
 };
 
 } // namespace pane

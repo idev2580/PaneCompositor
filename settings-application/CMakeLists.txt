@@ -10,8 +10,10 @@ qt_add_executable(pane-settings
     src/main.cpp
     src/DisplaySettingsClient.cpp
     src/InputSettingsClient.cpp
+    src/ShellSettingsClient.cpp
     include/pane/settings/DisplaySettingsClient.hpp
     include/pane/settings/InputSettingsClient.hpp
+    include/pane/settings/ShellSettingsClient.hpp
 )
 qt_add_qml_module(pane-settings
     URI PaneSettings
@@ -19,7 +21,7 @@ qt_add_qml_module(pane-settings
     QML_FILES ui/Main.qml ui/SettingsSidebar.qml ui/OverviewPage.qml
               ui/DisplayDetail.qml ui/NoDaemonPage.qml
               ui/MonitorCanvas.qml ui/MonitorForm.qml
-              ui/InputsDetail.qml
+              ui/InputsDetail.qml ui/ShellDetail.qml
 )
 
 target_compile_features(pane-settings PRIVATE cxx_std_20)
@@ -52,6 +54,15 @@ if(BUILD_TESTING)
     target_include_directories(pane-settings-client-test PRIVATE include)
     target_link_libraries(pane-settings-client-test PRIVATE Qt6::Test Qt6::DBus)
     add_test(NAME pane-settings-client COMMAND pane-settings-client-test)
+
+    qt_add_executable(pane-settings-shell-client-test
+        tests/ShellSettingsClientTest.cpp
+        src/ShellSettingsClient.cpp
+        include/pane/settings/ShellSettingsClient.hpp
+    )
+    target_include_directories(pane-settings-shell-client-test PRIVATE include)
+    target_link_libraries(pane-settings-shell-client-test PRIVATE Qt6::Test Qt6::DBus)
+    add_test(NAME pane-settings-shell-client COMMAND pane-settings-shell-client-test)
 
     find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
     qt_add_executable(pane-settings-navigation-test tests/main.cpp)

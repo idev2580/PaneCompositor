@@ -18,6 +18,12 @@ namespace {
 // check decides, exactly as before.
 void beginRequestGrab(Server& server, View& view, wlr_seat_client* seat,
 	std::uint32_t serial, CursorMode mode, std::uint32_t edges) {
+	const char* what = mode == CursorMode::Move ? "move" : "resize";
+	if (server.cursor().isActiveGrabFor(&view, mode, edges, serial)) {
+		wlr_log(WLR_DEBUG, "xdg %s serial=%u edges=%u: duplicate ignored",
+			what, serial, edges);
+		return;
+	}
 	double lx = 0.0, ly = 0.0;
 	std::int32_t seatId = -1;
 	if (server.touchPressOrigin(serial, seat, lx, ly, seatId) &&
@@ -29,21 +35,30 @@ void beginRequestGrab(Server& server, View& view, wlr_seat_client* seat,
 			lx = liveX;
 			ly = liveY;
 		}
+		wlr_log(WLR_DEBUG, "xdg %s serial=%u edges=%u: touch grab",
+			what, serial, edges);
 		server.cursor().beginTouchInteractive(
-			view, mode, edges, lx, ly, seatId);
+			view, mode, edges, lx, ly, seatId, serial);
 		return;
 	}
 	wlr_seat_client* owner = nullptr;
 	if (server.seat()->pointer_state.button_count == 0 &&
 		server.soleTouchPoint(seatId, owner, lx, ly) && owner == seat &&
 		wlr_seat_touch_get_point(server.seat(), seatId)) {
+		wlr_log(WLR_DEBUG, "xdg %s serial=%u edges=%u: sole-finger grab",
+			what, serial, edges);
 		server.cursor().beginTouchInteractive(
-			view, mode, edges, lx, ly, seatId);
+			view, mode, edges, lx, ly, seatId, serial);
 		return;
 	}
 	if (seat == server.seat()->pointer_state.focused_client) {
-		server.cursor().beginInteractive(view, mode, edges);
+		wlr_log(WLR_DEBUG, "xdg %s serial=%u edges=%u: pointer grab",
+			what, serial, edges);
+		server.cursor().beginInteractive(view, mode, edges, serial);
+		return;
 	}
+	wlr_log(WLR_DEBUG, "xdg %s serial=%u edges=%u: denied", what, serial,
+		edges);
 }
 
 } // namespace
@@ -191,6 +206,63 @@ void View::maximize(wlr_output* output) {
 	configureLayout(true, output);
 }
 
+void View::setMaximized(bool maximized) {
+	if (!mapped_ || fullscreen_) return;
+	if (toplevel_->requested.maximized == maximized) return;
+	toplevel_->requested.maximized = maximized;
+	configureLayout();
+}
+
+void View::setMinimized(bool minimized) {
+	if (!mapped_ || minimized_ == minimized) return;
+	minimized_ = minimized;
+	if (minimized) {
+		if (server_.cursor().grabbedView() == this) {
+			server_.cursor().cancelInteractive();
+		}
+		wlr_scene_node_set_enabled(&sceneTree_->node, false);
+		if (foreign_) foreign_->update();
+		if (server_.viewForSurface(server_.seat()->keyboard_state.focused_surface) == this) {
+			server_.focusNext(this);
+		}
+	} else {
+		wlr_scene_node_set_enabled(&sceneTree_->node, true);
+		if (foreign_) foreign_->update();
+		focus(toplevel_->base->surface);
+	}
+}
+
+void View::centerOnOutput() {
+	if (!mapped_) return;
+	if (fullscreen_) {
+		focus(toplevel_->base->surface);
+		return;
+	}
+	setMinimized(false);
+	const auto geometry = toplevel_->base->geometry;
+	auto* layoutOutput = wlr_output_layout_output_at(server_.outputLayout(),
+		sceneTree_->node.x + geometry.width / 2.0,
+		sceneTree_->node.y + geometry.height / 2.0);
+	if (!layoutOutput) {
+		layoutOutput = wlr_output_layout_get_center_output(server_.outputLayout());
+	}
+	const auto area = server_.placementArea(layoutOutput);
+	if (maximized_) {
+		toplevel_->requested.maximized = false;
+		configureLayout();
+		if (pendingGeometry_) {
+			pendingGeometry_->x =
+				area.x + std::max(0, (area.width - pendingGeometry_->width) / 2);
+			pendingGeometry_->y =
+				area.y + std::max(0, (area.height - pendingGeometry_->height) / 2);
+		}
+	} else {
+		setPosition(area.x + std::max(0, (area.width - geometry.width) / 2),
+			area.y + std::max(0, (area.height - geometry.height) / 2));
+	}
+	focus(toplevel_->base->surface);
+}
+
 wlr_box View::normalGeometry() const {
 	if (restoreGeometry_) return *restoreGeometry_;
 	// A client may have started maximized, without a previous normal size.
@@ -324,6 +396,7 @@ void View::handleUnmap(wl_listener* listener, void* data) {
 	view.restoreFromDrag_ = false;
 	view.maximized_ = false;
 	view.fullscreen_ = false;
+	view.minimized_ = false;
 	view.restoreGeometry_.reset();
 	view.configuredArea_.reset();
 	view.pendingGeometry_.reset();
@@ -399,8 +472,7 @@ void View::handleRequestFullscreen(wl_listener* listener, void* data) {
 void View::handleRequestMinimize(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<View>(listener);
-	// Minimize isn't advertised yet; acknowledge policy with an unchanged state.
-	wlr_xdg_toplevel_set_suspended(view.toplevel_, false);
+	if (view.mapped_) view.setMinimized(true);
 }
 
 } // namespace pane

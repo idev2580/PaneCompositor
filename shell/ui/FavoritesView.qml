@@ -9,14 +9,18 @@ Item {
     required property var applications
     required property var windows
     required property bool portrait
+    // Grid geometry source: the stack height as if the clock were fully
+    // expanded. The live height animates during tab switches; using the
+    // reference keeps tiles from reflowing mid-animation.
+    required property real referenceHeight
     signal launched()
     signal browseRequested()
     signal backgroundClicked()
     readonly property int tileSize: Math.max(76, Math.min(136, width / 2 - 16))
     readonly property int gap: 12
-    readonly property real pageExtent: Math.max(1, (portrait ? height : width) * 2 / 3)
+    readonly property real pageExtent: Math.max(1, (portrait ? referenceHeight : width) * 2 / 3)
     readonly property int columns: Math.max(1, Math.floor((portrait ? width : pageExtent - gap) / (tileSize + gap)))
-    readonly property int rows: Math.max(1, Math.floor((portrait ? pageExtent - gap : height) / (tileSize + gap)))
+    readonly property int rows: Math.max(1, Math.floor((portrait ? pageExtent - gap : referenceHeight) / (tileSize + gap)))
     readonly property int pageSize: columns * rows
     readonly property int pageCount: Math.ceil(applications.favorites.length / pageSize)
     property var dragApp: null
@@ -50,6 +54,7 @@ Item {
     }
     onVisibleChanged: { if (!visible) cancelDrag() }
     onPortraitChanged: cancelDrag()
+    onReferenceHeightChanged: cancelDrag()()
     Flickable {
         id: pages
         objectName: "favoritePages"

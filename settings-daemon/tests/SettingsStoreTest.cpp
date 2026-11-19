@@ -21,6 +21,8 @@ private slots:
 	void touchAssignmentRoundTrip();
 	void inputConfigRoundTrip();
 	void inputConfigAbsentByDefault();
+	void shellConfigRoundTrip();
+	void shellConfigAbsentByDefault();
 	void clearMonitorKey();
 	void legacyVersionLoadsAsLegacy();
 	void legacyMigrationDropsPosition();
@@ -189,6 +191,38 @@ void SettingsStoreTest::inputConfigAbsentByDefault() {
 	SettingsStore store{dir.filePath(QStringLiteral("does-not-exist.json"))};
 	QVERIFY(store.load());
 	QVERIFY(store.inputConfig().isEmpty());
+}
+
+void SettingsStoreTest::shellConfigRoundTrip() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	store.updateShellConfig(QVariantMap{
+		{QStringLiteral("bar_position"), QStringLiteral("bottom")},
+		{QStringLiteral("bar_monitors"), QStringLiteral("all")},
+	});
+	QVERIFY(store.save());
+
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	QCOMPARE(reloaded.shellConfig()
+				 .value(QStringLiteral("bar_position"), QStringLiteral("top"))
+				 .toString(),
+		QStringLiteral("bottom"));
+	QCOMPARE(reloaded.shellConfig()
+				 .value(QStringLiteral("bar_monitors"),
+					 QStringLiteral("primary"))
+				 .toString(),
+		QStringLiteral("all"));
+}
+
+void SettingsStoreTest::shellConfigAbsentByDefault() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	SettingsStore store{dir.filePath(QStringLiteral("does-not-exist.json"))};
+	QVERIFY(store.load());
+	QVERIFY(store.shellConfig().isEmpty());
 }
 
 void SettingsStoreTest::clearMonitorKey() {

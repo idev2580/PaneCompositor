@@ -81,6 +81,19 @@ QVariantMap inputsToMap(const QJsonObject& object) {
 	return map;
 }
 
+QVariantMap shellToMap(const QJsonObject& object) {
+	QVariantMap map;
+	if (object.contains(QStringLiteral("bar_position"))) {
+		map.insert(QStringLiteral("bar_position"),
+			object.value(QStringLiteral("bar_position")).toString());
+	}
+	if (object.contains(QStringLiteral("bar_monitors"))) {
+		map.insert(QStringLiteral("bar_monitors"),
+			object.value(QStringLiteral("bar_monitors")).toString());
+	}
+	return map;
+}
+
 } // namespace
 
 QString SettingsStore::defaultFilePath() {
@@ -110,6 +123,7 @@ bool SettingsStore::load() {
 	monitors_.clear();
 	legacyOutputs_.clear();
 	inputs_.clear();
+	shell_.clear();
 	primary_ = root.value(QStringLiteral("primary")).toString();
 	// Version-1 files only have "outputs"; version-2 files may carry both
 	// ("outputs" holds leftovers not yet migrated). Both land in the
@@ -118,6 +132,9 @@ bool SettingsStore::load() {
 	readSection(root, QStringLiteral("outputs"), legacyOutputs_);
 	if (root.value(QStringLiteral("inputs")).isObject()) {
 		inputs_ = inputsToMap(root.value(QStringLiteral("inputs")).toObject());
+	}
+	if (root.value(QStringLiteral("shell")).isObject()) {
+		shell_ = shellToMap(root.value(QStringLiteral("shell")).toObject());
 	}
 	return true;
 }
@@ -147,6 +164,9 @@ bool SettingsStore::save() const {
 	}
 	if (!inputs_.isEmpty()) {
 		root.insert(QStringLiteral("inputs"), mapToJson(inputs_));
+	}
+	if (!shell_.isEmpty()) {
+		root.insert(QStringLiteral("shell"), mapToJson(shell_));
 	}
 	file.write(QJsonDocument{root}.toJson(QJsonDocument::Indented));
 	return true;
@@ -215,6 +235,12 @@ void SettingsStore::dropLegacyOutput(const QString& name) {
 void SettingsStore::updateInputConfig(const QVariantMap& patch) {
 	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
 		inputs_.insert(it.key(), it.value());
+	}
+}
+
+void SettingsStore::updateShellConfig(const QVariantMap& patch) {
+	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
+		shell_.insert(it.key(), it.value());
 	}
 }
 

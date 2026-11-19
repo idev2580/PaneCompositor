@@ -24,6 +24,7 @@ public:
 	bool start();
 	void stop() noexcept;
 	[[nodiscard]] bool running() const noexcept { return processId_ > 0; }
+	[[nodiscard]] pid_t processId() const noexcept { return processId_; }
 
 protected:
 	ChildProcess(Server& server, std::string label,
@@ -40,6 +41,7 @@ private:
 	std::string siblingName_;
 	wl_event_source* childSignalSource_{};
 	pid_t processId_{-1};
+	bool stopping_{false};
 };
 
 } // namespace pane

@@ -12,11 +12,15 @@ ColumnLayout {
     spacing: 16
     signal tabSelected(int tab)
     property string pendingAction: ""
+    // Height the header has with a fully expanded clock. Captured from
+    // live layout (not computed) so fonts and DPI are always exact.
+    property real expandedHeight: 0
+    onHeightChanged: if (headerClock.collapseProgress === 0) expandedHeight = height
     RowLayout {
         objectName: "launcherTools"
         Layout.fillWidth: true
         spacing: 12
-        LauncherClock { compact: launcherHeader.compact; browsing: launcherHeader.currentTab === 1 }
+        LauncherClock { id: headerClock; compact: launcherHeader.compact; browsing: launcherHeader.currentTab === 1 }
         Item { Layout.fillWidth: true }
         ColumnLayout {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter

@@ -8,11 +8,16 @@ PanelWindow {
     color: shellBackground
     required property var applications
     required property var windows
-    width: Screen.width
-    readonly property bool portrait: Screen.height > Screen.width
+    // Driven by BarScreens per target screen: orientation and width follow
+    // the compositor output data, so rotation updates live.
+    required property bool portrait
+    required property bool positionTop
+    required property int targetWidth
+    width: targetWidth
     signal launcherRequested()
     signal controlsRequested()
     signal windowsRequested(string appId)
+    signal menuRequested(string appId, real clickX, real barWidth)
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 8
@@ -30,6 +35,7 @@ PanelWindow {
             windows: bar.windows
             portrait: bar.portrait
             onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
+            onIconMenuRequested: function(appId, clickX, barWidth) { bar.menuRequested(appId, clickX, barWidth) }
         }
         ClockWidget { visible: !bar.portrait }
         Button {
@@ -38,5 +44,11 @@ PanelWindow {
             onClicked: bar.controlsRequested()
         }
     }
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#30ffffff" }
+    Rectangle {
+        anchors.top: bar.positionTop ? undefined : parent.top
+        anchors.bottom: bar.positionTop ? parent.bottom : undefined
+        width: parent.width
+        height: 1
+        color: "#30ffffff"
+    }
 }

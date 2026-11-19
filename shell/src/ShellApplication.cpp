@@ -1,9 +1,13 @@
 #include "pane/shell/ShellApplication.hpp"
 #include "pane/shell/ApplicationModel.hpp"
+#include "pane/shell/BarScreens.hpp"
+#include "pane/shell/CompositorEvents.hpp"
 #include "pane/shell/WindowModel.hpp"
 #include "pane/shell/SessionController.hpp"
+#include "pane/shell/ShellSettings.hpp"
 #include "pane/shell/LayerSurface.hpp"
 #include <QGuiApplication>
+#include <QMetaObject>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 #include <QWindow>
@@ -11,6 +15,8 @@
 
 namespace pane::shell {
 int ShellApplication::run(int argc, char** argv) {
+    // Loud failures are useless if Qt routes them away from stderr.
+    qputenv("QT_FORCE_STDERR_LOGGING", "1");
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "wayland");
     QGuiApplication application{argc, argv};
     QGuiApplication::setApplicationName(QStringLiteral("pane-shell"));
@@ -24,10 +30,15 @@ int ShellApplication::run(int argc, char** argv) {
     ApplicationModel applications;
     WindowModel windows;
     SessionController session;
+    ShellSettings shellSettings;
+    BarScreens barScreens{&shellSettings};
+    CompositorEvents compositorEvents;
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("applications"), QVariant::fromValue(&applications)},
         {QStringLiteral("windows"), QVariant::fromValue(&windows)},
-        {QStringLiteral("session"), QVariant::fromValue(&session)}});
+        {QStringLiteral("session"), QVariant::fromValue(&session)},
+        {QStringLiteral("shellSettings"), QVariant::fromValue(&shellSettings)},
+        {QStringLiteral("barScreens"), QVariant::fromValue(&barScreens)}});
     engine.loadFromModule(QStringLiteral("PaneShell"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
     QObject* root = engine.rootObjects().first();
@@ -35,19 +46,29 @@ int ShellApplication::run(int argc, char** argv) {
     const auto windowFor = [root](const char* name) {
         return qobject_cast<QWindow*>(root->property(name).value<QObject*>());
     };
-    auto* bar = windowFor("topBar");
+    // Top bars are QML-instantiated per target screen (see Main.qml) and
+    // configure themselves through BarScreens; only the panels are owned
+    // and configured here.
     auto* launcher = windowFor("launcher");
     auto* controls = windowFor("controls");
     auto* tasks = windowFor("tasks");
-    if (!bar || !launcher || !controls || !tasks) {
+    if (!launcher || !controls || !tasks) {
         qCritical("Shell UI is missing a required window.");
         return EXIT_FAILURE;
     }
-    LayerSurface::configure(*bar, LayerSurface::Role::TopBar, barHeight);
-    LayerSurface::configure(*launcher, LayerSurface::Role::Launcher, barHeight);
-    LayerSurface::configure(*controls, LayerSurface::Role::Controls, barHeight);
-    LayerSurface::configure(*tasks, LayerSurface::Role::Tasks, barHeight);
-    bar->show();
+    const auto position = [&shellSettings] {
+        return LayerSurface::positionFromString(shellSettings.barPosition());
+    };
+    LayerSurface::configure(*launcher, LayerSurface::Role::Launcher, barHeight, position());
+    LayerSurface::configure(*controls, LayerSurface::Role::Controls, barHeight, position());
+    LayerSurface::configure(*tasks, LayerSurface::Role::Tasks, barHeight, position());
+    QObject::connect(&shellSettings, &ShellSettings::barPositionChanged, [&] {
+        const auto next = position();
+        LayerSurface::reposition(*controls, LayerSurface::Role::Controls, barHeight, next);
+        LayerSurface::reposition(*tasks, LayerSurface::Role::Tasks, barHeight, next);
+    });
+    QObject::connect(&compositorEvents, &CompositorEvents::toggleLauncherRequested,
+        root, [root] { QMetaObject::invokeMethod(root, "toggleLauncher"); });
     return application.exec();
 }
 } // namespace pane::shell

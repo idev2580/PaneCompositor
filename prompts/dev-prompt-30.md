@@ -60,6 +60,13 @@
   위치 추적(`TouchPointTracker`, 테스트 포함) + 버튼 안 눌림 +
   단독 손가락이면 그 손가락에 그랩. 이제 단독 손가락 드래그는 항상
   손가락 기준 1:1.
+- Qt 리사이즈 커서: SSD 아님(CSD, xdg-decoration 미제공). 최신 Qt가
+  커서 모양에 쓰는 cursor-shape-v1을 구현 안 해서 모양 변경이 안 옴.
+  `wlr_cursor_shape_manager_v1` + set_cursor 동일 규칙 적용으로 추가.
+  요청 판정 로그 1줄만 유지(중복 무시 포함), 잡음 로그는 제거.
+- 얇은 테마 대응: shape 이름이 테마에 없으면 적용이 묵살되므로
+  문서화 이름 체인(`CursorShapeFallbacks`, 테스트 포함)으로 대체 탐색.
+  테두리 너비 자체는 Qt(CSD 핸들) 소유라 컴포지터에서 못 넓힘.
 - 상한 수동 매핑(모든 ID가 사망해서 자동 규칙까지 가리는 상태)을
   TouchMapper::refresh()에서 WLR_ERROR로 알림. 동명이기 터치스크린은
   콤보박스에 ID 꼬리표를 붙여 구분(잘못 고르기 방지) + 내비게이션 테스트.

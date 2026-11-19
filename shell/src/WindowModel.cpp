@@ -1,4 +1,5 @@
 #include "pane/shell/WindowModel.hpp"
+#include "pane/shell/CompositorWindows.hpp"
 #include "pane/shell/WindowConnection.hpp"
 #include <QGuiApplication>
 #include <QtGui/qguiapplication_platform.h>
@@ -9,7 +10,10 @@ QString appKey(QString value) {
     return value.toCaseFolded();
 }
 }
-WindowModel::WindowModel(QObject* parent) : QObject{parent}, connection_{std::make_unique<WindowConnection>(*this)} {}
+WindowModel::WindowModel(QObject* parent)
+    : QObject{parent}
+    , connection_{std::make_unique<WindowConnection>(*this)}
+    , compositor_{std::make_unique<CompositorWindows>(this)} {}
 WindowModel::~WindowModel() = default;
 bool WindowModel::available() const { return connection_->isActive(); }
 QVariantList WindowModel::windows() const {
@@ -17,7 +21,9 @@ QVariantList WindowModel::windows() const {
     for (const auto& window : connection_->windows()) {
         if (!window->ready) continue;
         result.push_back(QVariantMap{{"id", window->id}, {"title", window->title},
-            {"appId", window->appId}, {"active", window->active}});
+            {"appId", window->appId}, {"active", window->active},
+            {"maximized", window->maximized}, {"minimized", window->minimized},
+            {"fullscreen", window->fullscreen}});
     }
     return result;
 }
@@ -50,6 +56,23 @@ void WindowModel::activate(int id) {
 }
 void WindowModel::close(int id) {
     if (auto* window = connection_->find(id)) zwlr_foreign_toplevel_handle_v1_close(window->handle);
+}
+void WindowModel::setMaximized(int id, bool maximized) {
+    auto* window = connection_->find(id);
+    if (!window) return;
+    if (maximized) zwlr_foreign_toplevel_handle_v1_set_maximized(window->handle);
+    else zwlr_foreign_toplevel_handle_v1_unset_maximized(window->handle);
+}
+void WindowModel::setMinimized(int id, bool minimized) {
+    auto* window = connection_->find(id);
+    if (!window) return;
+    if (minimized) zwlr_foreign_toplevel_handle_v1_set_minimized(window->handle);
+    else zwlr_foreign_toplevel_handle_v1_unset_minimized(window->handle);
+}
+bool WindowModel::centerWindow(int id) {
+    auto* window = connection_->find(id);
+    if (!window) return false;
+    return compositor_->centerWindow(window->appId, window->title);
 }
 bool WindowModel::isRunning(const QString& appId) const {
     for (const auto& window : connection_->windows())

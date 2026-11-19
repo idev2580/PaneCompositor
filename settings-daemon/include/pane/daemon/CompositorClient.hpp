@@ -19,6 +19,8 @@ class CompositorClient : public QObject {
 public:
 	explicit CompositorClient(QObject* parent = nullptr);
 
+	void subscribe();
+
 	bool waitForCompositor(int timeoutMs);
 	QStringList outputs();
 	QVariantMap outputInfo(const QString& name, bool* ok = nullptr);

@@ -1,0 +1,92 @@
+#include "pane/shell/BarScreens.hpp"
+#include "pane/shell/CompositorWindows.hpp"
+#include "pane/shell/ShellSettings.hpp"
+
+#include <QGuiApplication>
+#include <QtTest>
+
+using pane::shell::BarScreens;
+using pane::shell::CompositorWindows;
+using pane::shell::ShellSettings;
+
+class BarScreensTest : public QObject {
+    Q_OBJECT
+private Q_SLOTS:
+    void effectivePortrait_data();
+    void effectivePortrait();
+    void primaryIndex();
+    void shellEmptyWithoutDaemon();
+    void noTargetsWithoutDaemon();
+    void centerWindowWithoutCompositor();
+};
+
+void BarScreensTest::effectivePortrait_data() {
+    QTest::addColumn<int>("width");
+    QTest::addColumn<int>("height");
+    QTest::addColumn<unsigned>("transform");
+    QTest::addColumn<bool>("portrait");
+    QTest::addRow("landscape") << 1920 << 1080 << 0u << false;
+    QTest::addRow("portrait") << 1080 << 1920 << 0u << true;
+    QTest::addRow("rotated90") << 1920 << 1080 << 1u << true;
+    QTest::addRow("rotated180") << 1920 << 1080 << 2u << false;
+    QTest::addRow("rotated270") << 1920 << 1080 << 3u << true;
+    QTest::addRow("flipped") << 1920 << 1080 << 4u << false;
+    QTest::addRow("flipped90") << 1920 << 1080 << 5u << true;
+    QTest::addRow("flipped180") << 1920 << 1080 << 6u << false;
+    QTest::addRow("flipped270") << 1920 << 1080 << 7u << true;
+    QTest::addRow("square") << 100 << 100 << 0u << false;
+    QTest::addRow("squareRotated") << 100 << 100 << 1u << false;
+}
+
+void BarScreensTest::effectivePortrait() {
+    QFETCH(int, width);
+    QFETCH(int, height);
+    QFETCH(unsigned, transform);
+    QFETCH(bool, portrait);
+    QCOMPARE(BarScreens::effectivePortrait(width, height, transform), portrait);
+}
+
+void BarScreensTest::primaryIndex() {
+    QCOMPARE(BarScreens::primaryIndex({}, "HDMI-A-1", 0), -1);
+    const QStringList names{QStringLiteral("HDMI-A-1"), QStringLiteral("eDP-1")};
+    // Compositor primary by connector name wins over Qt primary.
+    QCOMPARE(BarScreens::primaryIndex(names, QStringLiteral("eDP-1"), 0), 1);
+    // Unknown compositor name falls back to Qt primary.
+    QCOMPARE(BarScreens::primaryIndex(names, QStringLiteral("DP-9"), 1), 1);
+    QCOMPARE(BarScreens::primaryIndex(names, QString(), 1), 1);
+    // Invalid Qt primary falls back to the first screen.
+    QCOMPARE(BarScreens::primaryIndex(names, QString(), -1), 0);
+    QCOMPARE(BarScreens::primaryIndex(names, QString(), 7), 0);
+}
+
+void BarScreensTest::shellEmptyWithoutDaemon() {
+    ShellSettings settings;
+    QVERIFY(!settings.available());
+    QVERIFY(settings.barPosition().isEmpty());
+    QVERIFY(settings.barMonitors().isEmpty());
+    settings.refresh();
+    QVERIFY(!settings.available());
+    QVERIFY(settings.barPosition().isEmpty());
+    QVERIFY(settings.barMonitors().isEmpty());
+}
+
+void BarScreensTest::noTargetsWithoutDaemon() {
+    ShellSettings settings;
+    BarScreens screens{&settings};
+    QVERIFY(screens.targets().isEmpty());
+    screens.refresh();
+    QVERIFY(screens.targets().isEmpty());
+}
+
+void BarScreensTest::centerWindowWithoutCompositor() {
+    CompositorWindows windows;
+    QVERIFY(!windows.centerWindow(QStringLiteral("app"), QStringLiteral("title")));
+}
+
+int main(int argc, char** argv) {
+    QGuiApplication app{argc, argv};
+    BarScreensTest test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "BarScreensTest.moc"

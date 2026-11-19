@@ -10,9 +10,16 @@ const zwlr_foreign_toplevel_handle_v1_listener WindowConnection::windowListener_
     [](void* data, auto*, wl_array* states) {
         auto& window = *static_cast<Window*>(data);
         window.active = false;
+        window.maximized = false;
+        window.minimized = false;
+        window.fullscreen = false;
         const auto* values = static_cast<const uint32_t*>(states->data);
-        for (std::size_t i = 0; i < states->size / sizeof(uint32_t); ++i)
+        for (std::size_t i = 0; i < states->size / sizeof(uint32_t); ++i) {
             if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_ACTIVATED) window.active = true;
+            if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_MAXIMIZED) window.maximized = true;
+            if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_MINIMIZED) window.minimized = true;
+            if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_FULLSCREEN) window.fullscreen = true;
+        }
     },
     [](void* data, auto*) {
         auto& window = *static_cast<Window*>(data);

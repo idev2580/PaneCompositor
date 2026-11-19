@@ -17,21 +17,31 @@ constexpr const char* interfaceName = "org.pane.Compositor.Display";
 
 } // namespace
 
-CompositorClient::CompositorClient(QObject* parent) : QObject{parent} {
-	iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
-		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
-		QDBusConnection::sessionBus(), this};
+CompositorClient::CompositorClient(QObject* parent) : QObject{parent} {}
+
+void CompositorClient::subscribe() {
+	if (!iface_) {
+		iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
+			QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+			QDBusConnection::sessionBus(), this};
+	}
+	qInfo() << "Startup: subscribing OutputsChanged";
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("OutputsChanged"), this, SIGNAL(outputsChanged()));
+	qInfo() << "Startup: subscribed OutputsChanged";
+	qInfo() << "Startup: subscribing OutputChanged";
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("OutputChanged"), this,
 		SIGNAL(outputChanged(QString)));
+	qInfo() << "Startup: subscribed OutputChanged";
+	qInfo() << "Startup: subscribing TouchDevicesChanged";
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("TouchDevicesChanged"), this,
 		SIGNAL(touchDevicesChanged()));
+	qInfo() << "Startup: subscribed TouchDevicesChanged";
 }
 
 bool CompositorClient::waitForCompositor(int timeoutMs) {

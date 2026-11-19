@@ -8,6 +8,7 @@
 #include "pane/daemon/RotationOffset.hpp"
 #include "pane/daemon/SensorMonitor.hpp"
 #include "pane/daemon/SettingsStore.hpp"
+#include "pane/daemon/ShellService.hpp"
 #include "pane/daemon/TouchRestore.hpp"
 
 #include <QDBusConnection>
@@ -20,6 +21,7 @@ namespace {
 constexpr const char* serviceName = "org.pane.Settings";
 constexpr const char* objectPath = "/org/pane/Settings/Display";
 constexpr const char* inputsPath = "/org/pane/Settings/Inputs";
+constexpr const char* shellPath = "/org/pane/Settings/Shell";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
@@ -27,23 +29,45 @@ constexpr const char* rotationOffsetKey = "rotation_offset";
 } // namespace
 
 Daemon::Daemon(QObject* parent) : QObject{parent} {
+	qInfo() << "Startup: constructing daemon components";
+	qInfo() << "Startup: new SettingsStore begin";
 	store_ = new SettingsStore{SettingsStore::defaultFilePath(), this};
+	qInfo() << "Startup: new SettingsStore done";
+	qInfo() << "Startup: new CompositorClient begin";
 	client_ = new CompositorClient{this};
+	qInfo() << "Startup: new CompositorClient done";
+	qInfo() << "Startup: new InputClient begin";
 	inputClient_ = new InputClient{this};
+	qInfo() << "Startup: new InputClient done";
+	qInfo() << "Startup: new SensorMonitor begin";
 	sensor_ = new SensorMonitor{this};
+	qInfo() << "Startup: new SensorMonitor done";
+	qInfo() << "Startup: new DisplayService begin";
 	service_ = new DisplayService{client_, store_, sensor_, this};
+	qInfo() << "Startup: new DisplayService done";
+	qInfo() << "Startup: new InputService begin";
 	inputService_ = new InputService{inputClient_, store_, this};
+	qInfo() << "Startup: new InputService done";
+	qInfo() << "Startup: new ShellService begin";
+	shellService_ = new ShellService{store_, this};
+	qInfo() << "Startup: new ShellService done";
 }
 
 bool Daemon::start() {
+	qInfo() << "Startup: Daemon::start entered";
+	qInfo() << "Startup: loading stored settings";
 	if (!store_->load()) {
 		qWarning() << "Stored settings unreadable, starting fresh";
 	}
+	qInfo() << "Startup: stored settings loaded";
 	QDBusConnection bus = QDBusConnection::sessionBus();
+	qInfo() << "Startup: owning org.pane.Settings";
 	if (!bus.registerService(QString::fromLatin1(serviceName))) {
 		qCritical() << "Failed to own" << serviceName;
 		return false;
 	}
+	qInfo() << "Startup: owned org.pane.Settings";
+	qInfo() << "Startup: exporting objects";
 	if (!bus.registerObject(QString::fromLatin1(objectPath), service_,
 			QDBusConnection::ExportAllSlots |
 				QDBusConnection::ExportAllSignals)) {
@@ -56,6 +80,18 @@ bool Daemon::start() {
 		qCritical() << "Failed to export" << inputsPath;
 		return false;
 	}
+	if (!bus.registerObject(QString::fromLatin1(shellPath), shellService_,
+			QDBusConnection::ExportAllSlots |
+				QDBusConnection::ExportAllSignals)) {
+		qCritical() << "Failed to export" << shellPath;
+		return false;
+	}
+	qInfo() << "Startup: objects exported";
+	qInfo() << "Startup: wiring signals";
+	qInfo() << "Startup: subscribing compositor signals";
+	client_->subscribe();
+	inputClient_->subscribe();
+	qInfo() << "Startup: subscribed compositor signals";
 	connect(client_, &CompositorClient::outputsChanged, service_,
 		&DisplayService::OutputsChanged);
 	connect(client_, &CompositorClient::outputChanged, service_,
@@ -70,15 +106,20 @@ bool Daemon::start() {
 		&InputService::TapToClickChanged);
 	connect(sensor_, &SensorMonitor::orientationChanged, this,
 		&Daemon::applyOrientation);
+	qInfo() << "Startup: waiting for compositor";
 	if (!client_->waitForCompositor(10000)) {
 		qWarning() << "Compositor display API not found, running idle";
 	} else {
+		qInfo() << "Startup: compositor found, applying stored configs";
 		applyStoredConfigs();
 		applyStoredInputs();
 	}
 	if (!sensor_->start()) {
 		qInfo() << "Continuing without the orientation sensor";
+	} else {
+		qInfo() << "Startup: orientation sensor ready";
 	}
+	qInfo() << "Settings daemon ready";
 	return true;
 }
 

@@ -36,6 +36,7 @@ struct wlr_subcompositor;
 struct wlr_surface;
 struct wlr_xdg_shell;
 struct wlr_xdg_toplevel;
+struct wlr_xdg_output_manager_v1;
 
 namespace pane {
 
@@ -97,6 +98,13 @@ public:
 	void focusSurface(wlr_surface* surface);
 	void focusNext(View* current);
 	[[nodiscard]] View* viewForSurface(wlr_surface* surface) const noexcept;
+	// Moves one mapped view matching app_id (and title when non-empty) to
+	// the center of its output. With several matches the focused one wins,
+	// otherwise the first. Returns false when nothing matched.
+	bool centerWindow(std::string_view appId, std::string_view title);
+	// Asks the shell to toggle its launcher panel (Super key). The shell
+	// subscribes to the compositor's ToggleLauncher signal.
+	void toggleLauncher();
 
 	[[nodiscard]] std::vector<std::string> outputNames() const;
 	[[nodiscard]] Output* findOutput(std::string_view name) noexcept;
@@ -171,6 +179,7 @@ private:
 	wlr_data_device_manager* dataDeviceManager_{};
 	wlr_xdg_shell* xdgShell_{};
 	wlr_layer_shell_v1* layerShell_{};
+	wlr_xdg_output_manager_v1* xdgOutputManager_{};
 	wlr_output_layout* outputLayout_{};
 	wlr_scene* scene_{};
 	wlr_scene_tree* backgroundLayer_{};

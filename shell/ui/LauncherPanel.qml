@@ -38,6 +38,7 @@ PanelWindow {
             anchors.margins: Math.min(32, panel.width * 0.04)
             spacing: 20
             LauncherHeader {
+                id: header
                 Layout.fillWidth: true
                 session: panel.session
                 currentTab: panel.currentTab
@@ -52,6 +53,7 @@ PanelWindow {
                 wrapMode: Text.Wrap
             }
             StackLayout {
+                id: stack
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 currentIndex: panel.currentTab
@@ -59,6 +61,7 @@ PanelWindow {
                     applications: panel.applications
                     windows: panel.windows
                     portrait: panel.portrait
+                    referenceHeight: header.expandedHeight > 0 ? stack.height - (header.expandedHeight - header.height) : stack.height
                     onLaunched: panel.dismiss()
                     onBackgroundClicked: panel.dismiss()
                     onBrowseRequested: { panel.currentTab = 1; allApps.focusSearch() }

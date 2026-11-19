@@ -10,6 +10,7 @@ class InputClient;
 class InputService;
 class SensorMonitor;
 class SettingsStore;
+class ShellService;
 
 // Owns the daemon's objects: loads stored settings, exports the D-Bus
 // policy endpoint, applies stored configs to the compositor (at startup
@@ -35,6 +36,7 @@ private:
 	SensorMonitor* sensor_;
 	DisplayService* service_;
 	InputService* inputService_;
+	ShellService* shellService_;
 };
 
 } // namespace pane::daemon

@@ -1,0 +1,60 @@
+#include "pane/daemon/ShellService.hpp"
+
+#include "pane/daemon/SettingsStore.hpp"
+
+namespace pane::daemon {
+namespace {
+
+constexpr const char* barPositionKey = "bar_position";
+constexpr const char* barMonitorsKey = "bar_monitors";
+
+bool isValidPosition(const QString& position) {
+	return position == QStringLiteral("top") ||
+		position == QStringLiteral("bottom");
+}
+
+bool isValidMonitors(const QString& monitors) {
+	return monitors == QStringLiteral("all") ||
+		monitors == QStringLiteral("primary");
+}
+
+} // namespace
+
+ShellService::ShellService(SettingsStore* store, QObject* parent)
+	: QObject{parent}, store_{store} {}
+
+QString ShellService::GetBarPosition() {
+	return store_->shellConfig()
+		.value(QString::fromLatin1(barPositionKey), QStringLiteral("top"))
+		.toString();
+}
+
+bool ShellService::SetBarPosition(const QString& position) {
+	if (!isValidPosition(position)) {
+		return false;
+	}
+	store_->updateShellConfig(
+		QVariantMap{{QString::fromLatin1(barPositionKey), position}});
+	store_->save();
+	emit BarPositionChanged();
+	return true;
+}
+
+QString ShellService::GetBarMonitors() {
+	return store_->shellConfig()
+		.value(QString::fromLatin1(barMonitorsKey), QStringLiteral("primary"))
+		.toString();
+}
+
+bool ShellService::SetBarMonitors(const QString& monitors) {
+	if (!isValidMonitors(monitors)) {
+		return false;
+	}
+	store_->updateShellConfig(
+		QVariantMap{{QString::fromLatin1(barMonitorsKey), monitors}});
+	store_->save();
+	emit BarMonitorsChanged();
+	return true;
+}
+
+} // namespace pane::daemon

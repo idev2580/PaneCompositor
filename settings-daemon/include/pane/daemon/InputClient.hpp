@@ -15,6 +15,8 @@ class InputClient : public QObject {
 public:
 	explicit InputClient(QObject* parent = nullptr);
 
+	void subscribe();
+
 	bool tapToClick(bool* ok = nullptr);
 	bool setTapToClick(bool enabled);
 

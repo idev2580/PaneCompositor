@@ -95,6 +95,7 @@ bool ChildProcess::start() {
 	}
 	wlr_log(WLR_INFO, "Started %s (pid %ld)", label_.c_str(),
 		static_cast<long>(processId_));
+	stopping_ = false;
 	return true;
 }
 
@@ -102,6 +103,7 @@ void ChildProcess::stop() noexcept {
 	if (processId_ <= 0) {
 		return;
 	}
+	stopping_ = true;
 	::kill(processId_, SIGTERM);
 	constexpr int attempts = 100;
 	constexpr timespec interval{0, 20'000'000};
@@ -130,7 +132,18 @@ int ChildProcess::handleChildSignal(int signalNumber, void* data) {
 	int status = 0;
 	const pid_t result = ::waitpid(process.processId_, &status, WNOHANG);
 	if (result == process.processId_) {
-		wlr_log(WLR_INFO, "%s exited", process.label_.c_str());
+		if (process.stopping_) {
+			wlr_log(WLR_INFO, "%s exited", process.label_.c_str());
+		} else if (WIFEXITED(status)) {
+			wlr_log(WLR_ERROR, "%s died unexpectedly (exit %d)",
+				process.label_.c_str(), WEXITSTATUS(status));
+		} else if (WIFSIGNALED(status)) {
+			wlr_log(WLR_ERROR, "%s died unexpectedly (signal %d)",
+				process.label_.c_str(), WTERMSIG(status));
+		} else {
+			wlr_log(WLR_ERROR, "%s died unexpectedly",
+				process.label_.c_str());
+		}
 		process.processId_ = -1;
 	}
 	return 0;

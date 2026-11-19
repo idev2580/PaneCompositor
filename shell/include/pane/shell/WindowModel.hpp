@@ -3,6 +3,7 @@
 #include <QVariantList>
 #include <memory>
 namespace pane::shell {
+class CompositorWindows;
 class WindowConnection;
 class WindowModel final : public QObject {
     Q_OBJECT
@@ -17,10 +18,14 @@ public:
     bool available() const;
     Q_INVOKABLE void activate(int id);
     Q_INVOKABLE void close(int id);
+    Q_INVOKABLE void setMaximized(int id, bool maximized);
+    Q_INVOKABLE void setMinimized(int id, bool minimized);
+    Q_INVOKABLE bool centerWindow(int id);
     Q_INVOKABLE bool isRunning(const QString& appId) const;
 Q_SIGNALS:
     void changed();
 private:
     std::unique_ptr<WindowConnection> connection_;
+    std::unique_ptr<CompositorWindows> compositor_;
 };
 }

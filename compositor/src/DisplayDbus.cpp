@@ -4,6 +4,8 @@
 #include "pane/DisplayConfigWire.hpp"
 #include "pane/Output.hpp"
 #include "pane/Server.hpp"
+#include "pane/ShellDbus.hpp"
+#include "pane/WindowsDbus.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <systemd/sd-bus.h>
@@ -184,6 +186,14 @@ bool DisplayDbus::initialize() {
 			strerror(-busError));
 		return false;
 	}
+	shellDbus_ = ShellDbus::attach(bus_, server_);
+	if (!shellDbus_) {
+		return false;
+	}
+	windowsDbus_ = WindowsDbus::attach(bus_, server_);
+	if (!windowsDbus_) {
+		return false;
+	}
 	busError = sd_bus_request_name(bus_, serviceName, 0);
 	if (busError < 0) {
 		wlr_log(WLR_ERROR, "Failed to own %s (%s), D-Bus disabled",
@@ -247,6 +257,12 @@ void DisplayDbus::emitTouchDevicesChanged() {
 		sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"TouchDevicesChanged", "") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit TouchDevicesChanged");
+	}
+}
+
+void DisplayDbus::emitToggleLauncher() {
+	if (shellDbus_) {
+		shellDbus_->emitToggleLauncher();
 	}
 }
 

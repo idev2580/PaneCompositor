@@ -9,6 +9,7 @@ Item {
     required property var windows
     required property bool portrait
     signal windowsRequested(string appId)
+    signal iconMenuRequested(string appId, real clickX, real barWidth)
     Button {
         objectName: "activeAppsButton"
         visible: taskbar.portrait
@@ -43,6 +44,16 @@ Item {
             onClicked: {
                 if (modelData.windows.length === 1) taskbar.windows.activate(modelData.windows[0].id)
                 else taskbar.windowsRequested(modelData.appId)
+            }
+            TapHandler {
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onTapped: function(eventPoint, button) {
+                    if (button === Qt.RightButton) {
+                        const window = appButton.Window.window
+                        const barWidth = window ? window.width : 1000
+                        taskbar.iconMenuRequested(appButton.modelData.appId, eventPoint.scenePosition.x, barWidth)
+                    }
+                }
             }
             Label {
                 anchors.right: parent.right

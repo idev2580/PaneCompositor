@@ -37,7 +37,15 @@ TestCase {
         property var groups: []
         property bool available: true
         property int activated: -1
+        property var maximizedCalls: []
+        property var minimizedCalls: []
+        property var closedIds: []
+        property var centeredIds: []
         function activate(id) { activated = id }
+        function close(id) { closedIds.push(id) }
+        function setMaximized(id, maximized) { maximizedCalls.push({id: id, value: maximized}) }
+        function setMinimized(id, minimized) { minimizedCalls.push({id: id, value: minimized}) }
+        function centerWindow(id) { centeredIds.push(id); return true }
         function isRunning(id) { return this.windows.some(function(w) { return w.appId === id }) }
     }
     QtObject {
@@ -48,7 +56,24 @@ TestCase {
         property bool busy: false
         function request(action) { fail("Session action must not execute in UI tests") }
     }
-    Main { id: shell; applications: applications; windows: windows; session: session }
+    QtObject {
+        id: shellSettings
+        property string barPosition: "top"
+        property string barMonitors: "primary"
+        property bool available: true
+    }
+    QtObject {
+        id: barScreens
+        property var targets: [{screen: null, name: "test", portrait: false, width: 1000}]
+        property var configuredBars: []
+        property var repositionedBars: []
+        property var configuredMenus: []
+        function configureBar(bar, screen) { configuredBars.push(bar) }
+        function repositionBar(bar) { repositionedBars.push(bar) }
+        function configureMenu(menu, x, barHeight) { configuredMenus.push({menu: menu, x: x, barHeight: barHeight}); menu.visible = true }
+        function refresh() { }
+    }
+    Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens }
     function toggleLauncher() {
         shell.toggleLauncher()
         if (shell.launcher.visible) {
@@ -65,8 +90,20 @@ TestCase {
         applications.category = ""
         windows.windows = []
         windows.groups = []
+        windows.maximizedCalls = []
+        windows.minimizedCalls = []
+        windows.closedIds = []
+        windows.centeredIds = []
+        shellSettings.barPosition = "top"
+        shellSettings.barMonitors = "primary"
+        barScreens.targets = [{screen: null, name: "test", portrait: false, width: 1000}]
+        barScreens.configuredBars = []
+        barScreens.configuredMenus = []
+        barScreens.repositionedBars = []
+        shell.closeIconMenu()
         applications.launchResult = false
         applications.lastLaunchedRow = -1
+        tryVerify(function() { return shell.topBar !== null })
     }
     function test_panelsAreMutuallyExclusive() {
         toggleLauncher()
@@ -166,6 +203,168 @@ TestCase {
             verify(shell.tasks.visible)
         } finally { taskbar.portrait = oldPortrait }
     }
+    function test_portraitFollowsScreenModel() {
+        verify(!shell.topBar.portrait)
+        verify(!findChild(shell.topBar, "activeAppsButton").visible)
+        barScreens.targets = [{screen: null, name: "test", portrait: true, width: 420}]
+        tryVerify(function() { return shell.topBar !== null && shell.topBar.portrait })
+        const button = findChild(shell.topBar, "activeAppsButton")
+        verify(button.visible)
+        barScreens.targets = [{screen: null, name: "test", portrait: false, width: 1000}]
+        tryVerify(function() { return shell.topBar !== null && !shell.topBar.portrait })
+        verify(!findChild(shell.topBar, "activeAppsButton").visible)
+    }
+    function test_barPositionRepositionsBars() {
+        verify(shell.barOnTop)
+        verify(shell.topBar.positionTop)
+        barScreens.repositionedBars = []
+        shellSettings.barPosition = "bottom"
+        tryCompare(shell, "barOnTop", false)
+        tryVerify(function() { return shell.topBar !== null && !shell.topBar.positionTop })
+        compare(barScreens.repositionedBars.length, 1)
+        verify(barScreens.repositionedBars[0] === shell.topBar)
+    }
+    function test_multipleBars() {
+        barScreens.configuredBars = []
+        barScreens.targets = [
+            {screen: null, name: "left", portrait: false, width: 1000},
+            {screen: null, name: "right", portrait: true, width: 420}
+        ]
+        tryCompare(shell.bars, "count", 2)
+        compare(barScreens.configuredBars.length, 2)
+        verify(shell.topBar === shell.bars.objectAt(0))
+        verify(shell.bars.objectAt(1).portrait)
+    }
+    function test_windowActions() {
+        windows.windows = [{id: 7, title: "Terminal window", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}]
+        shell.topBar.windowsRequested("")
+        verify(shell.tasks.visible)
+        const list = findChild(shell.tasks, "windowList")
+        compare(list.count, 1)
+        tryVerify(function() { return list.itemAtIndex(0) !== null })
+        const entry = list.itemAtIndex(0)
+        compare(findChild(entry, "windowState").text, "None")
+        findChild(entry, "windowMinimize").clicked()
+        compare(windows.minimizedCalls.length, 1)
+        compare(windows.minimizedCalls[0].id, 7)
+        verify(windows.minimizedCalls[0].value)
+        findChild(entry, "windowMaximize").clicked()
+        compare(windows.maximizedCalls.length, 1)
+        compare(windows.maximizedCalls[0].id, 7)
+        verify(windows.maximizedCalls[0].value)
+        findChild(entry, "windowClose").clicked()
+        compare(windows.closedIds, [7])
+        findChild(entry, "windowCenter").clicked()
+        compare(windows.centeredIds, [7])
+        verify(shell.tasks.visible)
+    }
+    function test_windowStateLabel_data() {
+        return [
+            {tag: "minimized", window: {minimized: true, maximized: false, fullscreen: false}, state: "Minimized"},
+            {tag: "maximized", window: {minimized: false, maximized: true, fullscreen: false}, state: "Maximized"},
+            {tag: "fullscreen", window: {minimized: false, maximized: false, fullscreen: true}, state: "Fullscreen"},
+            {tag: "normal", window: {minimized: false, maximized: false, fullscreen: false}, state: "None"}
+        ]
+    }
+    function test_windowStateLabel(data) {
+        windows.windows = [{id: 7, title: "Terminal window", appId: "terminal.desktop", active: false,
+            minimized: data.window.minimized, maximized: data.window.maximized, fullscreen: data.window.fullscreen}]
+        shell.topBar.windowsRequested("")
+        const list = findChild(shell.tasks, "windowList")
+        tryVerify(function() { return list.itemAtIndex(0) !== null })
+        compare(findChild(list.itemAtIndex(0), "windowState").text, data.state)
+    }
+    function test_iconMenuSingle() {
+        const win = {id: 7, title: "Terminal window", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}
+        windows.windows = [win]
+        windows.groups = [{key: "terminal", appId: "terminal.desktop", active: true, windows: [win]}]
+        const taskbar = findChild(shell.topBar, "taskbar")
+        const button = findChild(taskbar, "taskbarApp-terminal.desktop")
+        verify(button !== null)
+        shell.topBar.show()
+        tryVerify(function() { return shell.topBar.visible })
+        waitForRendering(button)
+        mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
+        tryCompare(shell.iconMenu, "visible", true)
+        compare(findChild(shell.iconMenu, "iconMenuState").text, "None")
+        verify(barScreens.configuredMenus.length > 0)
+        const placedX = barScreens.configuredMenus[barScreens.configuredMenus.length - 1].x
+        verify(isFinite(placedX) && placedX >= 0 && placedX <= 1000 - 240)
+        findChild(shell.iconMenu, "menuMinimize").clicked()
+        compare(windows.minimizedCalls.length, 1)
+        compare(windows.minimizedCalls[0].id, 7)
+        verify(windows.minimizedCalls[0].value)
+        tryCompare(shell.iconMenu, "visible", false)
+        mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
+        tryCompare(shell.iconMenu, "visible", true)
+        findChild(shell.iconMenu, "menuCenter").clicked()
+        compare(windows.centeredIds, [7])
+        verify(!shell.iconMenu.visible)
+        barScreens.configuredMenus = []
+        mouseClick(button, 10, button.height / 2, Qt.RightButton)
+        const xAt10 = barScreens.configuredMenus[barScreens.configuredMenus.length - 1].x
+        mouseClick(button, 40, button.height / 2, Qt.RightButton)
+        const xAt40 = barScreens.configuredMenus[barScreens.configuredMenus.length - 1].x
+        verify(Math.abs((xAt40 - xAt10) - 30) < 2)
+    }
+    function test_iconMenuGroup() {
+        const first = {id: 7, title: "First", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}
+        const second = {id: 9, title: "Second", appId: "terminal.desktop", active: false, maximized: false, minimized: false, fullscreen: false}
+        windows.windows = [first, second]
+        windows.groups = [{key: "terminal", appId: "terminal.desktop", active: true, windows: [first, second]}]
+        const taskbar = findChild(shell.topBar, "taskbar")
+        const button = findChild(taskbar, "taskbarApp-terminal.desktop")
+        verify(button !== null)
+        shell.topBar.show()
+        tryVerify(function() { return shell.topBar.visible })
+        waitForRendering(button)
+        mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
+        tryCompare(shell.iconMenu, "visible", true)
+        const repeater = findChild(shell.iconMenu, "iconMenuRepeater")
+        verify(repeater !== null)
+        tryVerify(function() { return repeater.count === 2 })
+        const firstRow = repeater.itemAt(0)
+        const secondRow = repeater.itemAt(1)
+        verify(firstRow.text.indexOf("First") >= 0)
+        verify(secondRow.text.indexOf("Second") >= 0)
+        verify(!findChild(shell.iconMenu, "iconMenuActions").visible)
+        firstRow.clicked()
+        tryVerify(function() { return findChild(shell.iconMenu, "iconMenuActions").visible })
+        compare(findChild(shell.iconMenu, "iconMenuState").text, "None")
+        findChild(shell.iconMenu, "menuBack").clicked()
+        tryVerify(function() { return repeater.count === 2 })
+        repeater.itemAt(1).clicked()
+        tryVerify(function() { return findChild(shell.iconMenu, "iconMenuActions").visible })
+        findChild(shell.iconMenu, "menuMaximize").clicked()
+        compare(windows.maximizedCalls.length, 1)
+        compare(windows.maximizedCalls[0].id, 9)
+        verify(windows.maximizedCalls[0].value)
+        verify(!shell.iconMenu.visible)
+    }
+    function test_orientationSwitchDismissesTaskUi() {
+        barScreens.targets = [{screen: null, name: "test", portrait: true, width: 420}]
+        tryVerify(function() { return shell.topBar !== null && shell.topBar.portrait })
+        windows.windows = [{id: 7, title: "Terminal window", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}]
+        shell.topBar.windowsRequested("")
+        verify(shell.tasks.visible)
+        barScreens.targets = [{screen: null, name: "test", portrait: false, width: 1000}]
+        tryVerify(function() { return shell.topBar !== null && !shell.topBar.portrait })
+        verify(!shell.tasks.visible)
+        const win = windows.windows[0]
+        windows.groups = [{key: "terminal", appId: "terminal.desktop", active: true, windows: [win]}]
+        const taskbar = findChild(shell.topBar, "taskbar")
+        const button = findChild(taskbar, "taskbarApp-terminal.desktop")
+        verify(button !== null)
+        shell.topBar.show()
+        tryVerify(function() { return shell.topBar.visible })
+        waitForRendering(button)
+        mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
+        tryCompare(shell.iconMenu, "visible", true)
+        barScreens.targets = [{screen: null, name: "test", portrait: true, width: 420}]
+        tryVerify(function() { return shell.topBar !== null && shell.topBar.portrait })
+        verify(shell.iconMenu === null)
+        verify(!shell.tasks.visible)
+    }
     function test_categorySelection() {
         shell.launcher.currentTab = 1
         toggleLauncher()
@@ -216,14 +415,18 @@ TestCase {
             const time = findChild(shell.launcher, "launcherTime")
             const header = findChild(shell.launcher, "launcherHeader")
             const list = findChild(shell.launcher, "applicationsList")
+            const favorites = findChild(shell.launcher, "favoritesView")
             tryCompare(clock, "collapseProgress", 0)
             const expandedHeight = header.height
+            const expandedFavoritesHeight = favorites.height
+            const expandedPageSize = favorites.pageSize
             shell.launcher.currentTab = 1
             wait(80)
             verify(clock.collapseProgress > 0 && clock.collapseProgress < 1)
             const intermediateListHeight = list.height
             tryCompare(clock, "collapseProgress", 1)
             compare(time.font.pixelSize, 32)
+            compare(favorites.pageSize, expandedPageSize)
             verify(header.height < expandedHeight)
             verify(list.height > intermediateListHeight)
             shell.launcher.currentTab = 0
@@ -231,6 +434,7 @@ TestCase {
             verify(clock.collapseProgress > 0 && clock.collapseProgress < 1)
             tryCompare(clock, "collapseProgress", 0)
             tryCompare(header, "height", expandedHeight)
+            compare(favorites.height, expandedFavoritesHeight)
         } finally {
             shell.launcher.width = oldWidth
             shell.launcher.height = oldHeight

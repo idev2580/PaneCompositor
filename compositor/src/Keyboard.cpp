@@ -48,6 +48,10 @@ bool Keyboard::initialize() {
 }
 
 bool Keyboard::handleShortcut(std::uint32_t keysym) {
+	if (keysym == XKB_KEY_Super_L || keysym == XKB_KEY_Super_R) {
+		server_.toggleLauncher();
+		return true;
+	}
 	const std::uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard_);
 	if ((modifiers & WLR_MODIFIER_ALT) == 0U) {
 		return false;

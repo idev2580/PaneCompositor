@@ -1,0 +1,73 @@
+#include "pane/shell/ShellSettings.hpp"
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QTimer>
+namespace pane::shell {
+namespace {
+constexpr const char* serviceName = "org.pane.Settings";
+constexpr const char* objectPath = "/org/pane/Settings/Shell";
+constexpr const char* interfaceName = "org.pane.Settings.Shell";
+bool isValidPosition(const QString& position) {
+    return position == QStringLiteral("top") || position == QStringLiteral("bottom");
+}
+bool isValidMonitors(const QString& monitors) {
+    return monitors == QStringLiteral("all") || monitors == QStringLiteral("primary");
+}
+}
+ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
+    iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
+        QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+        QDBusConnection::sessionBus(), this};
+    QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+        QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+        QStringLiteral("BarPositionChanged"), this, SLOT(onDaemonChanged()));
+    QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+        QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+        QStringLiteral("BarMonitorsChanged"), this, SLOT(onDaemonChanged()));
+    connect(QDBusConnection::sessionBus().interface(),
+        &QDBusConnectionInterface::serviceOwnerChanged, this,
+        &ShellSettings::onServiceOwnerChanged);
+    refresh();
+    // The daemon normally answers within milliseconds; still missing after
+    // this grace period means the settings plane is down, which must be
+    // loud because the shell cannot show bars without it.
+    QTimer::singleShot(10000, this, [this] {
+        if (!available_)
+            qCritical("Settings daemon (org.pane.Settings.Shell) unreachable; shell bars disabled until it answers");
+    });
+}
+void ShellSettings::refresh() {
+    setAvailable(queryDaemon());
+}
+void ShellSettings::onDaemonChanged() {
+    refresh();
+}
+void ShellSettings::onServiceOwnerChanged(const QString& name, const QString&, const QString&) {
+    if (name == QString::fromLatin1(serviceName)) refresh();
+}
+bool ShellSettings::queryDaemon() {
+    const QDBusReply<QString> position = iface_->call(QStringLiteral("GetBarPosition"));
+    const QDBusReply<QString> monitors = iface_->call(QStringLiteral("GetBarMonitors"));
+    if (!position.isValid() || !monitors.isValid()) return false;
+    if (!isValidPosition(position.value()) || !isValidMonitors(monitors.value())) {
+        qWarning("Settings daemon returned invalid shell values; keeping previous");
+        return true;
+    }
+    if (barPosition_ != position.value()) {
+        barPosition_ = position.value();
+        Q_EMIT barPositionChanged();
+    }
+    if (barMonitors_ != monitors.value()) {
+        barMonitors_ = monitors.value();
+        Q_EMIT barMonitorsChanged();
+    }
+    return true;
+}
+void ShellSettings::setAvailable(bool available) {
+    if (available_ == available) return;
+    available_ = available;
+    Q_EMIT availableChanged();
+}
+}

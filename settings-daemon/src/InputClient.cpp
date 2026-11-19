@@ -14,14 +14,20 @@ constexpr const char* interfaceName = "org.pane.Compositor.Inputs";
 
 } // namespace
 
-InputClient::InputClient(QObject* parent) : QObject{parent} {
-	iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
-		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
-		QDBusConnection::sessionBus(), this};
+InputClient::InputClient(QObject* parent) : QObject{parent} {}
+
+void InputClient::subscribe() {
+	if (!iface_) {
+		iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
+			QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+			QDBusConnection::sessionBus(), this};
+	}
+	qInfo() << "Startup: subscribing TapToClickChanged";
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("TapToClickChanged"), this,
 		SIGNAL(tapToClickChanged()));
+	qInfo() << "Startup: subscribed TapToClickChanged";
 }
 
 bool InputClient::tapToClick(bool* ok) {

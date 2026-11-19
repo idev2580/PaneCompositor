@@ -36,11 +36,22 @@ public:
 	void refreshLayout();
 	void setPosition(int x, int y);
 	void maximize(wlr_output* output);
+	// Applies a foreign-toplevel (un)maximize request. Fullscreen wins:
+	// requests are ignored while fullscreen.
+	void setMaximized(bool maximized);
+	// Hides (true) or re-shows (false) a mapped view without unmapping it,
+	// so taskbars keep listing minimized windows.
+	void setMinimized(bool minimized);
 	void restoreForDrag(int x, int y);
 	void moveForDrag(int x, int y);
+	// Moves the view to the center of its output work area, restoring it
+	// first when it is maximized or minimized. Fullscreen views are only
+	// focused: repositioning them is meaningless.
+	void centerOnOutput();
 	void finishRestoreAnimation();
 	[[nodiscard]] wlr_box normalGeometry() const;
 	[[nodiscard]] bool restoring() const noexcept;
+	[[nodiscard]] bool minimized() const noexcept { return minimized_; }
 
 	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
 	[[nodiscard]] wlr_xdg_toplevel* toplevel() const noexcept {
@@ -72,6 +83,7 @@ private:
 	bool mapped_{};
 	bool maximized_{};
 	bool fullscreen_{};
+	bool minimized_{};
 	std::optional<wlr_box> restoreGeometry_;
 	std::optional<wlr_box> configuredArea_;
 	std::optional<wlr_box> pendingGeometry_;

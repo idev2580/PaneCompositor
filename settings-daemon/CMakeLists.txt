@@ -18,6 +18,7 @@ qt_add_executable(pane-settings-daemon
     src/TouchRestore.cpp
     src/InputClient.cpp
     src/InputService.cpp
+    src/ShellService.cpp
     include/pane/daemon/Daemon.hpp
     include/pane/daemon/DisplayService.hpp
     include/pane/daemon/CompositorClient.hpp
@@ -28,6 +29,7 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/TouchRestore.hpp
     include/pane/daemon/InputClient.hpp
     include/pane/daemon/InputService.hpp
+    include/pane/daemon/ShellService.hpp
 )
 
 target_compile_features(pane-settings-daemon PRIVATE cxx_std_20)
@@ -96,4 +98,15 @@ if(BUILD_TESTING)
     target_include_directories(pane-touch-restore-test PRIVATE include)
     target_link_libraries(pane-touch-restore-test PRIVATE Qt6::Test Qt6::Core)
     add_test(NAME pane-touch-restore COMMAND pane-touch-restore-test)
+
+    qt_add_executable(pane-shell-service-test
+        tests/ShellServiceTest.cpp
+        src/ShellService.cpp
+        src/SettingsStore.cpp
+        include/pane/daemon/ShellService.hpp
+        include/pane/daemon/SettingsStore.hpp
+    )
+    target_include_directories(pane-shell-service-test PRIVATE include)
+    target_link_libraries(pane-shell-service-test PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
+    add_test(NAME pane-shell-service COMMAND pane-shell-service-test)
 endif()

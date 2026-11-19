@@ -130,11 +130,32 @@ TestCase {
         }
     }
 
+    // Fake shell client. Mirrors the C++ ShellSettingsClient API.
+    QtObject {
+        id: fakeShellClient
+
+        property string barPosition: "top"
+        property string barMonitors: "primary"
+        property bool available: true
+
+        function refresh() {
+        }
+        function setBarPosition(position) {
+            barPosition = position
+            return true
+        }
+        function setBarMonitors(monitors) {
+            barMonitors = monitors
+            return true
+        }
+    }
+
     Main {
         id: appWin
 
         displayClient: fakeClient
         inputClient: fakeInputClient
+        shellClient: fakeShellClient
         width: 960
         height: 640
         visible: true
@@ -175,6 +196,9 @@ TestCase {
         fakeClient.touchDevices = []
         fakeInputClient.tapToClick = true
         fakeInputClient.available = true
+        fakeShellClient.barPosition = "top"
+        fakeShellClient.barMonitors = "primary"
+        fakeShellClient.available = true
         tryCompare(appWin, "width", 960)
     }
 
@@ -240,6 +264,56 @@ TestCase {
         })
         mouseClick(toggle, toggle.width / 2, toggle.height / 2)
         tryCompare(fakeInputClient, "tapToClick", true)
+    }
+
+    function test_selectShellWide() {
+        const wide = findChild(appWin, "wideRow")
+        const row = findChild(wide, "categoryRow-shell")
+        verify(row !== null)
+        mouseClick(row, row.width / 2, row.height / 2)
+        compare(appWin.currentCategory, "shell")
+        let position = null
+        let monitors = null
+        tryVerify(function () {
+            position = findChild(wide, "barPositionCombo")
+            monitors = findChild(wide, "barMonitorsCombo")
+            return position !== null && monitors !== null
+        })
+        verify(position.visible)
+        compare(position.currentValue, "top")
+        compare(monitors.currentValue, "primary")
+        position.currentIndex = 1
+        position.activated(position.currentIndex)
+        tryCompare(fakeShellClient, "barPosition", "bottom")
+        monitors.currentIndex = 1
+        monitors.activated(monitors.currentIndex)
+        tryCompare(fakeShellClient, "barMonitors", "all")
+    }
+
+    function test_narrowShellDetail() {
+        appWin.width = 640
+        appWin.height = 480
+        tryCompare(appWin, "isNarrow", true)
+        const list = findChild(appWin, "narrowList")
+        tryVerify(function () {
+            return list.visible
+        })
+        const row = findChild(list, "categoryRow-shell")
+        verify(row !== null)
+        mouseClick(row, row.width / 2, row.height / 2)
+        compare(appWin.currentCategory, "shell")
+        verify(appWin.detailOpen)
+        const detail = findChild(appWin, "narrowDetail")
+        tryVerify(function () {
+            const combo = findChild(detail, "barPositionCombo")
+            return detail.visible && combo !== null && combo.visible
+        })
+        verify(findChild(detail, "barMonitorsCombo") !== null)
+        const back = findChild(detail, "backButton")
+        mouseClick(back, back.width / 2, back.height / 2)
+        tryVerify(function () {
+            return !appWin.detailOpen && list.visible
+        })
     }
 
     function test_narrowInputsDetail() {

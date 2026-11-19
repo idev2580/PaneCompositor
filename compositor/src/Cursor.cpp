@@ -1,6 +1,7 @@
 #include "pane/Cursor.hpp"
 
 #include "pane/Server.hpp"
+#include "pane/CursorShapeFallbacks.hpp"
 #include "pane/PointerGestures.hpp"
 #include "pane/MaximizePreview.hpp"
 #include "pane/View.hpp"
@@ -21,7 +22,8 @@ Cursor::Cursor(Server& server) noexcept
 	  axisListener_{this, &Cursor::handleAxis},
 	  frameListener_{this, &Cursor::handleFrame},
 	  touchFrameListener_{this, &Cursor::handleTouchFrame},
-	  requestSetCursorListener_{this, &Cursor::handleRequestSetCursor} {}
+	  requestSetCursorListener_{this, &Cursor::handleRequestSetCursor},
+	  requestSetShapeListener_{this, &Cursor::handleRequestSetShape} {}
 
 std::unique_ptr<Cursor> Cursor::create(Server& server) {
 	auto cursor = std::unique_ptr<Cursor>{new Cursor{server}};
@@ -31,7 +33,8 @@ std::unique_ptr<Cursor> Cursor::create(Server& server) {
 bool Cursor::initialize() {
 	cursor_ = wlr_cursor_create();
 	xcursorManager_ = wlr_xcursor_manager_create(nullptr, 24);
-	if (!cursor_ || !xcursorManager_) {
+	shapeManager_ = wlr_cursor_shape_manager_v1_create(server_.display(), 2);
+	if (!cursor_ || !xcursorManager_ || !shapeManager_) {
 		return false;
 	}
 	maximizePreview_ = MaximizePreview::create(server_);
@@ -52,6 +55,7 @@ bool Cursor::initialize() {
 	frameListener_.connect(cursor_->events.frame);
 	touchFrameListener_.connect(cursor_->events.touch_frame);
 	requestSetCursorListener_.connect(server_.seat()->events.request_set_cursor);
+	requestSetShapeListener_.connect(shapeManager_->events.request_set_shape);
 	return true;
 }
 
@@ -65,6 +69,7 @@ Cursor::~Cursor() {
 	frameListener_.disconnect();
 	touchFrameListener_.disconnect();
 	requestSetCursorListener_.disconnect();
+	requestSetShapeListener_.disconnect();
 	if (cursor_) {
 		wlr_cursor_destroy(cursor_);
 		cursor_ = nullptr;
@@ -168,7 +173,7 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 }
 
 bool Cursor::beginInteractive(View& view, CursorMode mode,
-		std::uint32_t edges) {
+		std::uint32_t edges, std::uint32_t serial) {
 	if (view.toplevel()->scheduled.fullscreen) return false;
 	if (view.toplevel()->scheduled.maximized && mode != CursorMode::Move) {
 		return false;
@@ -176,6 +181,7 @@ bool Cursor::beginInteractive(View& view, CursorMode mode,
 	cancelInteractive();
 	grabbedView_ = &view;
 	mode_ = mode;
+	lastRequestSerial_ = serial;
 	const wlr_box geometry = view.toplevel()->base->geometry;
 	if (mode == CursorMode::Move) {
 		moveButton_ = lastPressedButton_;
@@ -198,13 +204,22 @@ bool Cursor::beginInteractive(View& view, CursorMode mode,
 	return true;
 }
 
-void Cursor::beginTouchInteractive(View& view, CursorMode mode,
-		std::uint32_t edges, double lx, double ly,
-		std::int32_t seatTouchId) {
+bool Cursor::beginTouchInteractive(View& view, CursorMode mode,
+		std::uint32_t edges, double lx, double ly, std::int32_t seatTouchId,
+		std::uint32_t serial) {
 	wlr_cursor_warp(cursor_, nullptr, lx, ly);
-	if (beginInteractive(view, mode, edges)) {
+	if (beginInteractive(view, mode, edges, serial)) {
 		touchDriver_ = seatTouchId;
+		return true;
 	}
+	return false;
+}
+
+bool Cursor::isActiveGrabFor(const View* view, CursorMode mode,
+		std::uint32_t edges, std::uint32_t serial) const noexcept {
+	return serial != 0 && grabbedView_ == view && mode_ == mode &&
+		serial == lastRequestSerial_ &&
+		(mode != CursorMode::Resize || resizeEdges_ == edges);
 }
 
 void Cursor::driveTouchGrab(double lx, double ly, std::uint32_t timeMsec) {
@@ -352,6 +367,31 @@ void Cursor::handleRequestSetCursor(wl_listener* listener, void* data) {
 	if (event->seat_client == cursor.server_.seat()->pointer_state.focused_client) {
 		wlr_cursor_set_surface(cursor.cursor_, event->surface,
 			event->hotspot_x, event->hotspot_y);
+	}
+}
+
+void Cursor::handleRequestSetShape(wl_listener* listener, void* data) {
+	auto& cursor = SignalListener::owner<Cursor>(listener);
+	auto* event = static_cast<
+		wlr_cursor_shape_manager_v1_request_set_shape_event*>(data);
+	if (event->device_type !=
+		WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_POINTER) {
+		return;
+	}
+	if (event->seat_client !=
+		cursor.server_.seat()->pointer_state.focused_client) {
+		return;
+	}
+	// Thin themes may miss the modern name; walk documented aliases and
+	// leave the cursor alone when nothing matches.
+	for (const std::string& name :
+		cursorShapeCandidates(wlr_cursor_shape_v1_name(event->shape))) {
+		if (wlr_xcursor_manager_get_xcursor(
+				cursor.xcursorManager_, name.c_str(), 1.0F)) {
+			wlr_cursor_set_xcursor(
+				cursor.cursor_, cursor.xcursorManager_, name.c_str());
+			return;
+		}
 	}
 }
 

@@ -18,6 +18,8 @@ private:
     static void handleMetadata(wl_listener*, void*);
     static void handleActivate(wl_listener*, void*);
     static void handleClose(wl_listener*, void*);
+    static void handleMaximize(wl_listener*, void*);
+    static void handleMinimize(wl_listener*, void*);
     Server& server_;
     View& view_;
     wlr_foreign_toplevel_handle_v1* handle_{};
@@ -25,5 +27,7 @@ private:
     SignalListener appIdListener_;
     SignalListener activateListener_;
     SignalListener closeListener_;
+    SignalListener maximizeListener_;
+    SignalListener minimizeListener_;
 };
 }

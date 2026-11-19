@@ -18,20 +18,25 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
 qt_add_executable(pane-shell
     src/main.cpp src/ShellApplication.cpp src/ApplicationModel.cpp src/ApplicationSection.cpp src/LayerSurface.cpp
     src/WindowModel.cpp src/WindowConnection.cpp src/SessionController.cpp
+    src/ShellSettings.cpp src/BarScreens.cpp src/CompositorWindows.cpp
+    src/CompositorEvents.cpp
     include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
     include/pane/shell/ApplicationModel.hpp
+    include/pane/shell/ShellSettings.hpp include/pane/shell/BarScreens.hpp
+    include/pane/shell/CompositorWindows.hpp include/pane/shell/CompositorEvents.hpp
 )
 qt_add_qml_module(pane-shell
     URI PaneShell
     NO_IMPORT_SCAN
     QML_FILES ui/Main.qml ui/TopBar.qml ui/ClockWidget.qml
               ui/LauncherPanel.qml ui/ControlPanel.qml ui/PanelWindow.qml
-              ui/Taskbar.qml ui/WindowList.qml ui/LauncherHeader.qml
+              ui/Taskbar.qml ui/WindowList.qml ui/WindowListEntry.qml ui/LauncherHeader.qml
               ui/AppTile.qml ui/FavoritesView.qml ui/AllAppsView.qml
               ui/CategoryChips.qml ui/LauncherClock.qml ui/PowerMenu.qml ui/AppListEntry.qml
               ui/FavoriteTile.qml ui/LauncherReveal.qml ui/DismissArea.qml ui/LauncherTabs.qml
+              ui/IconMenuPanel.qml
 )
 target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS)
 target_compile_features(pane-shell PRIVATE cxx_std_20)
@@ -59,4 +64,13 @@ if(BUILD_TESTING)
     add_test(NAME pane-shell-model COMMAND pane-shell-model-test)
     add_test(NAME pane-shell-ui COMMAND pane-shell-ui-test -platform offscreen)
     set_tests_properties(pane-shell-ui PROPERTIES ENVIRONMENT "QT_QUICK_BACKEND=software")
+    qt_add_executable(pane-shell-bar-screens-test tests/BarScreensTest.cpp
+        src/BarScreens.cpp src/ShellSettings.cpp src/CompositorWindows.cpp src/LayerSurface.cpp
+        include/pane/shell/BarScreens.hpp include/pane/shell/ShellSettings.hpp
+        include/pane/shell/CompositorWindows.hpp include/pane/shell/LayerSurface.hpp)
+    target_include_directories(pane-shell-bar-screens-test PRIVATE include)
+    target_compile_definitions(pane-shell-bar-screens-test PRIVATE QT_NO_KEYWORDS)
+    target_compile_options(pane-shell-bar-screens-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    target_link_libraries(pane-shell-bar-screens-test PRIVATE Qt6::Test Qt6::Gui Qt6::DBus LayerShellQt::Interface)
+    add_test(NAME pane-shell-bar-screens COMMAND pane-shell-bar-screens-test -platform offscreen)
 endif()
