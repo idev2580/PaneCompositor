@@ -2,6 +2,8 @@
 
 #include "pane/SignalListener.hpp"
 #include "pane/TouchMapping.hpp"
+#include "pane/TouchPointTracker.hpp"
+#include "pane/TouchPressRing.hpp"
 
 #include <cstdint>
 #include <list>
@@ -29,6 +31,7 @@ struct wlr_scene;
 struct wlr_scene_output_layout;
 struct wlr_scene_tree;
 struct wlr_seat;
+struct wlr_seat_client;
 struct wlr_subcompositor;
 struct wlr_surface;
 struct wlr_xdg_shell;
@@ -39,6 +42,8 @@ namespace pane {
 class Cursor;
 struct DisplayConfig;
 class DisplayDbus;
+class InputDbus;
+class InputManager;
 class Keyboard;
 class LayerSurface;
 class Output;
@@ -79,6 +84,11 @@ public:
 	[[nodiscard]] TouchMapper& touchMapper() const noexcept {
 		return *touchMapper_;
 	}
+	[[nodiscard]] InputManager& inputManager() const noexcept {
+		return *inputManager_;
+	}
+	[[nodiscard]] bool tapToClick() const;
+	void setTapToClick(bool enabled);
 
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return foreignToplevelManager_; }
 	[[nodiscard]] wlr_box placementArea(wlr_output* output = nullptr) const noexcept;
@@ -105,6 +115,7 @@ public:
 	void emitOutputsChanged();
 	void emitOutputChanged(const std::string& name);
 	void emitTouchDevicesChanged();
+	void emitTapToClickChanged();
 
 	void removeOutput(Output& output);
 	void removeView(View& view);
@@ -112,6 +123,24 @@ public:
 	void removePointer(Pointer& pointer);
 	void removeTouch(Touch& touch);
 	std::int32_t allocateTouchId() noexcept;
+	// Remembers a touch-down so a later xdg move/resize request quoting
+	// its serial can be recognized as touch-initiated and anchored at
+	// the finger instead of the stale cursor position.
+	void rememberTouchPress(std::uint32_t serial, wlr_seat_client* client,
+		std::int32_t seatId, double lx, double ly) noexcept;
+	[[nodiscard]] bool touchPressOrigin(std::uint32_t serial,
+		wlr_seat_client* client, double& lx, double& ly,
+		std::int32_t& seatId) const noexcept;
+	// Live finger positions backing touch grabs whose request quotes
+	// no known serial (stale or synthesized): with exactly one finger
+	// down and no pointer button held, the request must be finger-driven.
+	void noteTouchPoint(std::int32_t seatId, wlr_seat_client* client,
+		double lx, double ly) noexcept;
+	void forgetTouchPoint(std::int32_t seatId) noexcept;
+	[[nodiscard]] bool touchPointPosition(
+		std::int32_t seatId, double& lx, double& ly) const noexcept;
+	[[nodiscard]] bool soleTouchPoint(std::int32_t& seatId,
+		wlr_seat_client*& client, double& lx, double& ly) const noexcept;
 	void removeKeyboard(Keyboard& keyboard);
 	void removeLayerSurface(LayerSurface& surface);
 
@@ -154,9 +183,11 @@ private:
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager_{};
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<TouchMapper> touchMapper_;
+	std::unique_ptr<InputManager> inputManager_;
 	std::unique_ptr<ShellProcess> shellProcess_;
 	std::unique_ptr<SettingsDaemonProcess> settingsDaemon_;
 	std::unique_ptr<DisplayDbus> displayDbus_;
+	std::unique_ptr<InputDbus> inputDbus_;
 	std::string primaryOutputName_;
 
 	std::list<std::unique_ptr<Output>> outputs_;
@@ -165,6 +196,8 @@ private:
 	std::list<std::unique_ptr<Pointer>> pointers_;
 	std::list<std::unique_ptr<Touch>> touches_;
 	std::uint32_t nextTouchId_{};
+	TouchPressRing touchPresses_;
+	TouchPointTracker touchPoints_;
 	std::list<std::unique_ptr<Keyboard>> keyboards_;
 	std::list<std::unique_ptr<LayerSurface>> layerSurfaces_;
 

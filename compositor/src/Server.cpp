@@ -2,6 +2,8 @@
 
 #include "pane/Cursor.hpp"
 #include "pane/DisplayDbus.hpp"
+#include "pane/InputDbus.hpp"
+#include "pane/InputManager.hpp"
 #include "pane/Keyboard.hpp"
 #include "pane/LayerSurface.hpp"
 #include "pane/Output.hpp"
@@ -109,6 +111,13 @@ bool Server::initialize() {
 		return false;
 	}
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
+	inputManager_ = std::make_unique<InputManager>();
+	// The inputs name is owned before the display one: the settings
+	// daemon waits on the display service, which then implies inputs.
+	inputDbus_ = InputDbus::create(*this);
+	if (!inputDbus_) {
+		wlr_log(WLR_INFO, "Continuing without the input D-Bus API");
+	}
 	displayDbus_ = DisplayDbus::create(*this);
 	if (!displayDbus_) {
 		wlr_log(WLR_INFO, "Continuing without the display D-Bus API");
@@ -143,6 +152,7 @@ bool Server::createProtocolGlobals() {
 Server::~Server() {
 	terminate();
 	displayDbus_.reset();
+	inputDbus_.reset();
 	settingsDaemon_.reset();
 	shellProcess_.reset();
 	if (display_) {
@@ -456,6 +466,21 @@ void Server::emitTouchDevicesChanged() {
 	}
 }
 
+bool Server::tapToClick() const {
+	return inputManager_->tapToClick();
+}
+
+void Server::setTapToClick(bool enabled) {
+	inputManager_->setTapToClick(enabled);
+	emitTapToClickChanged();
+}
+
+void Server::emitTapToClickChanged() {
+	if (inputDbus_) {
+		inputDbus_->emitTapToClickChanged();
+	}
+}
+
 void Server::emitOutputChanged(const std::string& name) {
 	if (displayDbus_) {
 		displayDbus_->emitOutputChanged(name);
@@ -470,6 +495,7 @@ void Server::removeOutput(Output& output) {
 void Server::removeView(View& view) { eraseOwned(views_, view); }
 void Server::removePopup(Popup& popup) { eraseOwned(popups_, popup); }
 void Server::removePointer(Pointer& pointer) {
+	inputManager_->removeDevice(pointer.device());
 	eraseOwned(pointers_, pointer);
 	updateSeatCapabilities();
 }
@@ -487,6 +513,35 @@ std::int32_t Server::allocateTouchId() noexcept {
 		id = static_cast<std::int32_t>(nextTouchId_++ & 0x7fffffffU);
 	} while (wlr_seat_touch_get_point(seat_, id));
 	return id;
+}
+
+void Server::rememberTouchPress(std::uint32_t serial, wlr_seat_client* client,
+	std::int32_t seatId, double lx, double ly) noexcept {
+	touchPresses_.remember(serial, client, seatId, lx, ly);
+}
+
+bool Server::touchPressOrigin(std::uint32_t serial, wlr_seat_client* client,
+	double& lx, double& ly, std::int32_t& seatId) const noexcept {
+	return touchPresses_.lookup(serial, client, lx, ly, seatId);
+}
+
+void Server::noteTouchPoint(std::int32_t seatId, wlr_seat_client* client,
+	double lx, double ly) noexcept {
+	touchPoints_.note(seatId, client, lx, ly);
+}
+
+void Server::forgetTouchPoint(std::int32_t seatId) noexcept {
+	touchPoints_.forget(seatId);
+}
+
+bool Server::touchPointPosition(
+	std::int32_t seatId, double& lx, double& ly) const noexcept {
+	return touchPoints_.lookup(seatId, lx, ly);
+}
+
+bool Server::soleTouchPoint(std::int32_t& seatId, wlr_seat_client*& client,
+	double& lx, double& ly) const noexcept {
+	return touchPoints_.sole(seatId, client, lx, ly);
 }
 
 void Server::removeKeyboard(Keyboard& keyboard) {
@@ -531,6 +586,7 @@ void Server::handleNewInput(wl_listener* listener, void* data) {
 		auto pointer = Pointer::create(server, device);
 		if (pointer) {
 			server.pointers_.push_back(std::move(pointer));
+			server.inputManager_->addDevice(device);
 			server.updateSeatCapabilities();
 		} else {
 			wlr_log(WLR_ERROR, "Failed to configure pointer %s",

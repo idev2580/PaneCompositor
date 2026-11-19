@@ -3,14 +3,15 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // Left-hand section list for the Settings app. Each entry selects the
-// settings section shown on the right. Only Display Settings exists yet;
-// a new section adds an entry to `sections` and a matching right-hand page.
+// settings section shown on the right. A new section adds an entry to
+// `sections` and a matching right-hand page.
 ColumnLayout {
     id: root
 
     property string currentCategory: ""
     readonly property var sections: [
-        { "id": "display", "title": qsTr("Display Settings") }
+        { "id": "display", "title": qsTr("Display Settings") },
+        { "id": "inputs", "title": qsTr("Inputs") }
     ]
 
     signal selected(string id)

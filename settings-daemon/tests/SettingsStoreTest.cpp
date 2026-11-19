@@ -19,6 +19,8 @@ private slots:
 	void positionsAreNotStored();
 	void positionsOnlyPatchStoresNothing();
 	void touchAssignmentRoundTrip();
+	void inputConfigRoundTrip();
+	void inputConfigAbsentByDefault();
 	void clearMonitorKey();
 	void legacyVersionLoadsAsLegacy();
 	void legacyMigrationDropsPosition();
@@ -163,6 +165,30 @@ void SettingsStoreTest::touchAssignmentRoundTrip() {
 				 .value(QStringLiteral("touch"))
 				 .toStringList(),
 		QStringList{QStringLiteral("touch:ELAN|04f3:2a5c|s1|p1")});
+}
+
+void SettingsStoreTest::inputConfigRoundTrip() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	store.updateInputConfig(QVariantMap{{QStringLiteral("tap_to_click"), false}});
+	QVERIFY(store.save());
+
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	QCOMPARE(reloaded.inputConfig()
+				 .value(QStringLiteral("tap_to_click"), true)
+				 .toBool(),
+		false);
+}
+
+void SettingsStoreTest::inputConfigAbsentByDefault() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	SettingsStore store{dir.filePath(QStringLiteral("does-not-exist.json"))};
+	QVERIFY(store.load());
+	QVERIFY(store.inputConfig().isEmpty());
 }
 
 void SettingsStoreTest::clearMonitorKey() {

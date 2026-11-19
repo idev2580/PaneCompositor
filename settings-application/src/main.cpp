@@ -1,4 +1,5 @@
 #include "pane/settings/DisplaySettingsClient.hpp"
+#include "pane/settings/InputSettingsClient.hpp"
 
 #include <QDBusMetaType>
 #include <QGuiApplication>
@@ -10,10 +11,12 @@ int main(int argc, char** argv) {
 	QGuiApplication app{argc, argv};
 	QGuiApplication::setApplicationName(QStringLiteral("pane-settings"));
 	QGuiApplication::setOrganizationName(QStringLiteral("pane"));
-	pane::settings::DisplaySettingsClient client;
+	pane::settings::DisplaySettingsClient displayClient;
+	pane::settings::InputSettingsClient inputClient;
 	QQmlApplicationEngine engine;
 	engine.setInitialProperties(
-		{{QStringLiteral("displayClient"), QVariant::fromValue(&client)}});
+		{{QStringLiteral("displayClient"), QVariant::fromValue(&displayClient)},
+			{QStringLiteral("inputClient"), QVariant::fromValue(&inputClient)}});
 	engine.loadFromModule(
 		QStringLiteral("PaneSettings"), QStringLiteral("Main"));
 	if (engine.rootObjects().isEmpty()) {

@@ -9,7 +9,9 @@ qt_standard_project_setup(REQUIRES 6.8)
 qt_add_executable(pane-settings
     src/main.cpp
     src/DisplaySettingsClient.cpp
+    src/InputSettingsClient.cpp
     include/pane/settings/DisplaySettingsClient.hpp
+    include/pane/settings/InputSettingsClient.hpp
 )
 qt_add_qml_module(pane-settings
     URI PaneSettings
@@ -17,6 +19,7 @@ qt_add_qml_module(pane-settings
     QML_FILES ui/Main.qml ui/SettingsSidebar.qml ui/OverviewPage.qml
               ui/DisplayDetail.qml ui/NoDaemonPage.qml
               ui/MonitorCanvas.qml ui/MonitorForm.qml
+              ui/InputsDetail.qml
 )
 
 target_compile_features(pane-settings PRIVATE cxx_std_20)

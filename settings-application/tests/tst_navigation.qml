@@ -115,10 +115,26 @@ TestCase {
         }
     }
 
+    // Fake inputs client. Mirrors the C++ InputSettingsClient API.
+    QtObject {
+        id: fakeInputClient
+
+        property bool tapToClick: true
+        property bool available: true
+
+        function refresh() {
+        }
+        function setTapToClick(enabled) {
+            tapToClick = enabled
+            return true
+        }
+    }
+
     Main {
         id: appWin
 
         displayClient: fakeClient
+        inputClient: fakeInputClient
         width: 960
         height: 640
         visible: true
@@ -156,6 +172,9 @@ TestCase {
         appWin.currentCategory = ""
         appWin.detailOpen = false
         fakeClient.available = true
+        fakeClient.touchDevices = []
+        fakeInputClient.tapToClick = true
+        fakeInputClient.available = true
         tryCompare(appWin, "width", 960)
     }
 
@@ -181,6 +200,71 @@ TestCase {
             return findChild(wide, "detailPlaceholder") === null
         })
         shoot("wide-display.png")
+    }
+
+    function test_duplicateTouchNamesStayDistinct() {
+        fakeClient.touchDevices = [
+            { "name": "ELAN Touchscreen", "id": "touch:ELAN|04f3:AAAA|s1|p1" },
+            { "name": "ELAN Touchscreen", "id": "touch:ELAN|04f3:BBBB|s2|p2" }
+        ]
+        const wide = findChild(appWin, "wideRow")
+        const row = findChild(wide, "categoryRow-display")
+        mouseClick(row, row.width / 2, row.height / 2)
+        let combo = null
+        tryVerify(function () {
+            combo = findChild(wide, "touchCombo")
+            return combo !== null
+        })
+        compare(combo.count, 3)
+        verify(combo.textAt(1) !== combo.textAt(2))
+        verify(combo.textAt(1).indexOf("ELAN Touchscreen") === 0)
+    }
+
+    function test_selectInputsWide() {
+        const wide = findChild(appWin, "wideRow")
+        const row = findChild(wide, "categoryRow-inputs")
+        verify(row !== null)
+        mouseClick(row, row.width / 2, row.height / 2)
+        compare(appWin.currentCategory, "inputs")
+        let toggle = null
+        tryVerify(function () {
+            toggle = findChild(wide, "tapToClickSwitch")
+            return toggle !== null
+        })
+        verify(toggle.visible)
+        verify(toggle.checked)
+        mouseClick(toggle, toggle.width / 2, toggle.height / 2)
+        tryCompare(fakeInputClient, "tapToClick", false)
+        tryVerify(function () {
+            return !toggle.checked
+        })
+        mouseClick(toggle, toggle.width / 2, toggle.height / 2)
+        tryCompare(fakeInputClient, "tapToClick", true)
+    }
+
+    function test_narrowInputsDetail() {
+        appWin.width = 640
+        appWin.height = 480
+        tryCompare(appWin, "isNarrow", true)
+        const list = findChild(appWin, "narrowList")
+        tryVerify(function () {
+            return list.visible
+        })
+        const row = findChild(list, "categoryRow-inputs")
+        verify(row !== null)
+        mouseClick(row, row.width / 2, row.height / 2)
+        compare(appWin.currentCategory, "inputs")
+        verify(appWin.detailOpen)
+        const detail = findChild(appWin, "narrowDetail")
+        tryVerify(function () {
+            const toggle = findChild(detail, "tapToClickSwitch")
+            return detail.visible && toggle !== null && toggle.visible
+        })
+        const back = findChild(detail, "backButton")
+        mouseClick(back, back.width / 2, back.height / 2)
+        tryVerify(function () {
+            return !appWin.detailOpen && list.visible
+        })
     }
 
     function test_narrowListAndDetail() {

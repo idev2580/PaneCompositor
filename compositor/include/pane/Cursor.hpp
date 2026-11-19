@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 struct wlr_cursor;
 struct wlr_input_device;
@@ -40,7 +41,22 @@ public:
 	// Maps one input device to an output (a null output clears the
 	// mapping back to spanning the layout).
 	void mapInputToOutput(wlr_input_device* device, wlr_output* output);
-	void beginInteractive(View& view, CursorMode mode, std::uint32_t edges);
+	// Starts a pointer-driven grab anchored at the cursor. Returns
+	// false when the view state refuses the grab (fullscreen, or a
+	// maximized resize).
+	bool beginInteractive(View& view, CursorMode mode, std::uint32_t edges);
+	// Starts a touch-driven grab anchored at the finger layout position
+	// (the cursor is warped there first, so the shared grab math applies
+	// unchanged) and remembers which seat touch point drives it.
+	void beginTouchInteractive(View& view, CursorMode mode,
+		std::uint32_t edges, double lx, double ly, std::int32_t seatTouchId);
+	// Advances a touch-driven grab to the finger position.
+	void driveTouchGrab(double lx, double ly, std::uint32_t timeMsec);
+	void finishTouchGrab();
+	void cancelTouchGrab();
+	[[nodiscard]] std::optional<std::int32_t> touchDriver() const noexcept {
+		return touchDriver_;
+	}
 	void cancelInteractive() noexcept;
 	void refreshMaximizePreview();
 	[[nodiscard]] View* grabbedView() const noexcept { return grabbedView_; }
@@ -74,6 +90,7 @@ private:
 	wlr_xcursor_manager* xcursorManager_{};
 	CursorMode mode_{CursorMode::Passthrough};
 	View* grabbedView_{};
+	std::optional<std::int32_t> touchDriver_;
 	double grabX_{};
 	double grabY_{};
 	double grabStartY_{};

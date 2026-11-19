@@ -15,6 +15,9 @@ qt_add_executable(pane-settings-daemon
     src/SettingsStore.cpp
     src/MonitorId.cpp
     src/RotationOffset.cpp
+    src/TouchRestore.cpp
+    src/InputClient.cpp
+    src/InputService.cpp
     include/pane/daemon/Daemon.hpp
     include/pane/daemon/DisplayService.hpp
     include/pane/daemon/CompositorClient.hpp
@@ -22,6 +25,9 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/SettingsStore.hpp
     include/pane/daemon/MonitorId.hpp
     include/pane/daemon/RotationOffset.hpp
+    include/pane/daemon/TouchRestore.hpp
+    include/pane/daemon/InputClient.hpp
+    include/pane/daemon/InputService.hpp
 )
 
 target_compile_features(pane-settings-daemon PRIVATE cxx_std_20)
@@ -81,4 +87,13 @@ if(BUILD_TESTING)
     target_include_directories(pane-rotation-offset-test PRIVATE include)
     target_link_libraries(pane-rotation-offset-test PRIVATE Qt6::Test Qt6::Core)
     add_test(NAME pane-rotation-offset COMMAND pane-rotation-offset-test)
+
+    qt_add_executable(pane-touch-restore-test
+        tests/TouchRestoreTest.cpp
+        src/TouchRestore.cpp
+        include/pane/daemon/TouchRestore.hpp
+    )
+    target_include_directories(pane-touch-restore-test PRIVATE include)
+    target_link_libraries(pane-touch-restore-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-touch-restore COMMAND pane-touch-restore-test)
 endif()

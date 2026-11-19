@@ -167,10 +167,12 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 	wlr_seat_pointer_notify_motion(server_.seat(), timeMsec, sx, sy);
 }
 
-void Cursor::beginInteractive(View& view, CursorMode mode,
+bool Cursor::beginInteractive(View& view, CursorMode mode,
 		std::uint32_t edges) {
-	if (view.toplevel()->scheduled.fullscreen) return;
-	if (view.toplevel()->scheduled.maximized && mode != CursorMode::Move) return;
+	if (view.toplevel()->scheduled.fullscreen) return false;
+	if (view.toplevel()->scheduled.maximized && mode != CursorMode::Move) {
+		return false;
+	}
 	cancelInteractive();
 	grabbedView_ = &view;
 	mode_ = mode;
@@ -181,7 +183,7 @@ void Cursor::beginInteractive(View& view, CursorMode mode,
 		grabStartY_ = cursor_->y;
 		grabX_ = cursor_->x - view.sceneTree()->node.x;
 		grabY_ = cursor_->y - view.sceneTree()->node.y;
-		return;
+		return true;
 	}
 	const double borderX = view.sceneTree()->node.x +
 		((edges & WLR_EDGE_RIGHT) != 0U ? geometry.width : 0);
@@ -193,6 +195,38 @@ void Cursor::beginInteractive(View& view, CursorMode mode,
 	grabGeometry_.x = view.sceneTree()->node.x;
 	grabGeometry_.y = view.sceneTree()->node.y;
 	resizeEdges_ = edges;
+	return true;
+}
+
+void Cursor::beginTouchInteractive(View& view, CursorMode mode,
+		std::uint32_t edges, double lx, double ly,
+		std::int32_t seatTouchId) {
+	wlr_cursor_warp(cursor_, nullptr, lx, ly);
+	if (beginInteractive(view, mode, edges)) {
+		touchDriver_ = seatTouchId;
+	}
+}
+
+void Cursor::driveTouchGrab(double lx, double ly, std::uint32_t timeMsec) {
+	if (!touchDriver_) {
+		return;
+	}
+	wlr_cursor_warp(cursor_, nullptr, lx, ly);
+	processMotion(timeMsec);
+}
+
+void Cursor::finishTouchGrab() {
+	if (!touchDriver_) {
+		return;
+	}
+	finishInteractive();
+}
+
+void Cursor::cancelTouchGrab() {
+	if (!touchDriver_) {
+		return;
+	}
+	cancelInteractive();
 }
 
 void Cursor::cancelInteractive() noexcept {
@@ -202,6 +236,7 @@ void Cursor::cancelInteractive() noexcept {
 	restorePending_ = false;
 	mode_ = CursorMode::Passthrough;
 	grabbedView_ = nullptr;
+	touchDriver_.reset();
 	resizeEdges_ = 0;
 }
 

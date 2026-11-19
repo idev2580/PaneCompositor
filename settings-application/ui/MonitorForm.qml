@@ -45,6 +45,24 @@ GroupBox {
 
     readonly property var orientations: ["Normal", "90°", "180°", "270°", "Flipped", "Flipped + 90°", "Flipped + 180°", "Flipped + 270°"]
 
+    // Same-named touchscreens are indistinguishable by name alone; the
+    // trailing ID keeps each row pickable so the wrong screen cannot be
+    // chosen by accident.
+    readonly property var touchRows: {
+        var devices = displayClient.touchDevices
+        var counts = ({})
+        for (var i = 0; i < devices.length; i++)
+            counts[devices[i].name] = (counts[devices[i].name] || 0) + 1
+        var rows = [{ "name": qsTr("Automatic"), "id": "" }]
+        for (var j = 0; j < devices.length; j++) {
+            var label = devices[j].name
+            if (counts[devices[j].name] > 1)
+                label += " [" + devices[j].id.slice(-8) + "]"
+            rows.push({ "name": label, "id": devices[j].id })
+        }
+        return rows
+    }
+
     function refreshLabel(mhz) {
         if (mhz <= 0)
             return qsTr("Default");
@@ -239,9 +257,10 @@ GroupBox {
             ComboBox {
                 id: touchCombo
 
+                objectName: "touchCombo"
                 Layout.fillWidth: true
                 enabled: root.hasSelection && displayClient.touchDevices.length > 0
-                model: [{ "name": qsTr("Automatic"), "id": "" }].concat(displayClient.touchDevices)
+                model: root.touchRows
                 textRole: "name"
                 valueRole: "id"
                 currentIndex: {

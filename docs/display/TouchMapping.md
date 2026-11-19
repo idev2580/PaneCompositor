@@ -39,6 +39,7 @@
 
 ## 검증 한계
 
-- headless 환경에는 터치 기기가 없어 실제 회전 추종은 하드웨어에서만
-  확인 가능하다. 단위 테스트는 정책(`TouchMappingTest`), 스모크는
-  D-Bus 표면(빈 목록·에러 경로·프록시)까지만 검증한다.
+- headless 환경에는 터치 기기가 없어 실제 패널 추종은 하드웨어에서만
+  확인 가능하다. 단, 커서 신호 의미(장치 식별 유지·회전 보정·박스
+  스케일)는 합성 장치로 headless 검증한다(`TouchCursorSemanticsTest`).
+  정책은 `TouchMappingTest`, 복원 필터는 `TouchRestoreTest`가 맡는다.

@@ -6,6 +6,7 @@ extern "C" {
 #include <libinput.h>
 #include <libudev.h>
 #include <wlr/backend.h>
+#include <wlr/backend/headless.h>
 #include <wlr/backend/libinput.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/wlr_renderer.h>

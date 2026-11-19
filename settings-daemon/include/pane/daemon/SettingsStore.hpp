@@ -12,9 +12,11 @@ namespace pane::daemon {
 // (see MonitorId). Layout positions (x/y) are live-only and never stored:
 // every other key is restored for any combination of connected monitors.
 // File layout: {"version": 2, "primary": "<monitor id or legacy name>",
-//   "monitors": {"<id>": {...}}, "outputs": {"<legacy name>": {...}}}.
+//   "monitors": {"<id>": {...}}, "outputs": {"<legacy name>": {...}},
+//   "inputs": {"tap_to_click": true}}.
 // "outputs" only holds unmigrated version-1 entries; each entry moves to
 // "monitors" (minus x/y) the next time its connector is connected.
+// "inputs" holds global (not per-device) input policy.
 class SettingsStore : public QObject {
 	Q_OBJECT
 
@@ -46,11 +48,15 @@ public:
 		return !legacyOutputs_.isEmpty();
 	}
 
+	[[nodiscard]] QVariantMap inputConfig() const { return inputs_; }
+	void updateInputConfig(const QVariantMap& patch);
+
 private:
 	QString filePath_;
 	QString primary_;
 	QMap<QString, QVariantMap> monitors_;
 	QMap<QString, QVariantMap> legacyOutputs_;
+	QVariantMap inputs_;
 };
 
 } // namespace pane::daemon

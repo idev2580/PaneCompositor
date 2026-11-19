@@ -8,6 +8,7 @@ Pane {
     id: root
 
     required property var displayClient
+    required property var inputClient
     required property bool isNarrow
     required property string currentCategory
     required property bool detailOpen
@@ -20,6 +21,8 @@ Pane {
     function detailTitle(id) {
         if (id === "display")
             return qsTr("Display Settings")
+        if (id === "inputs")
+            return qsTr("Inputs")
         return ""
     }
 
@@ -28,6 +31,14 @@ Pane {
 
         DisplayDetail {
             displayClient: root.displayClient
+        }
+    }
+
+    Component {
+        id: inputsPage
+
+        InputsDetail {
+            inputClient: root.inputClient
         }
     }
 
@@ -62,7 +73,7 @@ Pane {
         }
         Loader {
             SplitView.fillWidth: true
-            sourceComponent: root.currentCategory === "display" ? displayPage : emptyPage
+            sourceComponent: root.currentCategory === "display" ? displayPage : root.currentCategory === "inputs" ? inputsPage : emptyPage
         }
     }
 
@@ -108,8 +119,8 @@ Pane {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: 16
-            active: root.currentCategory === "display"
-            sourceComponent: displayPage
+            active: root.currentCategory === "display" || root.currentCategory === "inputs"
+            sourceComponent: root.currentCategory === "inputs" ? inputsPage : displayPage
         }
     }
 }

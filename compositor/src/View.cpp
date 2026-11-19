@@ -9,6 +9,44 @@
 #include <algorithm>
 
 namespace pane {
+namespace {
+
+// Resolves an xdg move/resize request to its driving input. Touch wins
+// when the request quotes a live touch serial, or when no pointer
+// button is held and exactly one finger owned by the requesting client
+// is down (stale or synthesized serials). Otherwise the pointer focus
+// check decides, exactly as before.
+void beginRequestGrab(Server& server, View& view, wlr_seat_client* seat,
+	std::uint32_t serial, CursorMode mode, std::uint32_t edges) {
+	double lx = 0.0, ly = 0.0;
+	std::int32_t seatId = -1;
+	if (server.touchPressOrigin(serial, seat, lx, ly, seatId) &&
+		wlr_seat_touch_get_point(server.seat(), seatId)) {
+		// Prefer the live finger position over the down position: the
+		// request may arrive after the finger already moved.
+		double liveX = lx, liveY = ly;
+		if (server.touchPointPosition(seatId, liveX, liveY)) {
+			lx = liveX;
+			ly = liveY;
+		}
+		server.cursor().beginTouchInteractive(
+			view, mode, edges, lx, ly, seatId);
+		return;
+	}
+	wlr_seat_client* owner = nullptr;
+	if (server.seat()->pointer_state.button_count == 0 &&
+		server.soleTouchPoint(seatId, owner, lx, ly) && owner == seat &&
+		wlr_seat_touch_get_point(server.seat(), seatId)) {
+		server.cursor().beginTouchInteractive(
+			view, mode, edges, lx, ly, seatId);
+		return;
+	}
+	if (seat == server.seat()->pointer_state.focused_client) {
+		server.cursor().beginInteractive(view, mode, edges);
+	}
+}
+
+} // namespace
 
 View::View(Server& server, wlr_xdg_toplevel* toplevel) noexcept
 	: server_{server}, toplevel_{toplevel},
@@ -335,18 +373,15 @@ void View::handleDestroy(wl_listener* listener, void* data) {
 void View::handleRequestMove(wl_listener* listener, void* data) {
 	auto& view = SignalListener::owner<View>(listener);
 	auto* event = static_cast<wlr_xdg_toplevel_move_event*>(data);
-	if (event->seat == view.server_.seat()->pointer_state.focused_client) {
-		view.server_.cursor().beginInteractive(view, CursorMode::Move, 0);
-	}
+	beginRequestGrab(view.server_, view, event->seat, event->serial,
+		CursorMode::Move, 0);
 }
 
 void View::handleRequestResize(wl_listener* listener, void* data) {
 	auto& view = SignalListener::owner<View>(listener);
 	auto* event = static_cast<wlr_xdg_toplevel_resize_event*>(data);
-	if (event->seat == view.server_.seat()->pointer_state.focused_client) {
-		view.server_.cursor().beginInteractive(view, CursorMode::Resize,
-			event->edges);
-	}
+	beginRequestGrab(view.server_, view, event->seat, event->serial,
+		CursorMode::Resize, event->edges);
 }
 
 void View::handleRequestMaximize(wl_listener* listener, void* data) {

@@ -2,21 +2,24 @@
 
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/DisplayService.hpp"
+#include "pane/daemon/InputClient.hpp"
+#include "pane/daemon/InputService.hpp"
 #include "pane/daemon/MonitorId.hpp"
 #include "pane/daemon/RotationOffset.hpp"
 #include "pane/daemon/SensorMonitor.hpp"
 #include "pane/daemon/SettingsStore.hpp"
+#include "pane/daemon/TouchRestore.hpp"
 
 #include <QDBusConnection>
 #include <QDebug>
 #include <QMap>
-#include <QSet>
 
 namespace pane::daemon {
 namespace {
 
 constexpr const char* serviceName = "org.pane.Settings";
 constexpr const char* objectPath = "/org/pane/Settings/Display";
+constexpr const char* inputsPath = "/org/pane/Settings/Inputs";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
@@ -26,8 +29,10 @@ constexpr const char* rotationOffsetKey = "rotation_offset";
 Daemon::Daemon(QObject* parent) : QObject{parent} {
 	store_ = new SettingsStore{SettingsStore::defaultFilePath(), this};
 	client_ = new CompositorClient{this};
+	inputClient_ = new InputClient{this};
 	sensor_ = new SensorMonitor{this};
 	service_ = new DisplayService{client_, store_, sensor_, this};
+	inputService_ = new InputService{inputClient_, store_, this};
 }
 
 bool Daemon::start() {
@@ -45,6 +50,12 @@ bool Daemon::start() {
 		qCritical() << "Failed to export" << objectPath;
 		return false;
 	}
+	if (!bus.registerObject(QString::fromLatin1(inputsPath), inputService_,
+			QDBusConnection::ExportAllSlots |
+				QDBusConnection::ExportAllSignals)) {
+		qCritical() << "Failed to export" << inputsPath;
+		return false;
+	}
 	connect(client_, &CompositorClient::outputsChanged, service_,
 		&DisplayService::OutputsChanged);
 	connect(client_, &CompositorClient::outputChanged, service_,
@@ -55,12 +66,15 @@ bool Daemon::start() {
 		&Daemon::applyStoredTouch);
 	connect(client_, &CompositorClient::touchDevicesChanged, service_,
 		&DisplayService::TouchDevicesChanged);
+	connect(inputClient_, &InputClient::tapToClickChanged, inputService_,
+		&InputService::TapToClickChanged);
 	connect(sensor_, &SensorMonitor::orientationChanged, this,
 		&Daemon::applyOrientation);
 	if (!client_->waitForCompositor(10000)) {
 		qWarning() << "Compositor display API not found, running idle";
 	} else {
 		applyStoredConfigs();
+		applyStoredInputs();
 	}
 	if (!sensor_->start()) {
 		qInfo() << "Continuing without the orientation sensor";
@@ -138,9 +152,11 @@ void Daemon::applyStoredConfigs() {
 }
 
 void Daemon::applyStoredTouch() {
-	QSet<QString> present;
+	// Stored assignments and the compositor API both speak opaque
+	// touch IDs; comparing against device names would drop every entry.
+	QStringList liveIds;
 	for (const QVariantMap& device : client_->touchDevices()) {
-		present.insert(device.value(QStringLiteral("name")).toString());
+		liveIds.append(device.value(QStringLiteral("id")).toString());
 	}
 	for (const QString& name : client_->outputs()) {
 		const QString id =
@@ -151,12 +167,7 @@ void Daemon::applyStoredTouch() {
 		if (stored.isEmpty()) {
 			continue;
 		}
-		QStringList filtered;
-		for (const QString& touch : stored) {
-			if (present.contains(touch)) {
-				filtered.append(touch);
-			}
-		}
+		const QStringList filtered = filterPresentTouch(stored, liveIds);
 		if (filtered.isEmpty()) {
 			// None of the stored devices are present; pushing an
 			// empty list would wrongly clear the manual assignment.
@@ -164,6 +175,13 @@ void Daemon::applyStoredTouch() {
 		}
 		client_->setOutputTouch(name, filtered);
 	}
+}
+
+void Daemon::applyStoredInputs() {
+	const bool enabled = store_->inputConfig()
+							 .value(QStringLiteral("tap_to_click"), true)
+							 .toBool();
+	inputClient_->setTapToClick(enabled);
 }
 
 void Daemon::applyOrientation(unsigned transform) {

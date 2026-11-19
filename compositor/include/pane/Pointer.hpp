@@ -19,6 +19,10 @@ public:
 	Pointer(const Pointer&) = delete;
 	Pointer& operator=(const Pointer&) = delete;
 
+	[[nodiscard]] wlr_input_device* device() const noexcept {
+		return device_;
+	}
+
 private:
 	Pointer(Server& server, wlr_input_device* device) noexcept;
 	static void handleDestroy(wl_listener* listener, void* data);

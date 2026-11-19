@@ -5,6 +5,7 @@ ApplicationWindow {
     id: root
 
     required property var displayClient
+    required property var inputClient
 
     width: 960
     height: 640
@@ -48,6 +49,7 @@ ApplicationWindow {
         anchors.fill: parent
         visible: displayClient.available
         displayClient: root.displayClient
+        inputClient: root.inputClient
         isNarrow: root.isNarrow
         currentCategory: root.currentCategory
         detailOpen: root.detailOpen

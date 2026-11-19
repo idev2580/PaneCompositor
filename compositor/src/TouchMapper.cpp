@@ -99,7 +99,21 @@ void TouchMapper::refresh() {
 				}
 			}
 		}
+		wlr_log(WLR_DEBUG, "Mapped touch %s to %s",
+			device && device->name ? device->name : "(unnamed)",
+			target && target->name ? target->name : "(spanning layout)");
 		server_.cursor().mapInputToOutput(device, target);
+	}
+	// A manual assignment whose IDs are all gone shadows the automatic
+	// rule with nothing, so touches span the layout instead of the
+	// screen. That misplaces every tap; say so loudly.
+	for (const auto& [output, ids] : manual_) {
+		if (!ids.empty() && server_.findOutput(output) &&
+			outputTouch(output).empty()) {
+			wlr_log(WLR_ERROR,
+				"Manual touch mapping for output %s names no live device; touches span the layout",
+				output.c_str());
+		}
 	}
 }
 

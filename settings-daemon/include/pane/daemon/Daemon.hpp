@@ -6,6 +6,8 @@ namespace pane::daemon {
 
 class CompositorClient;
 class DisplayService;
+class InputClient;
+class InputService;
 class SensorMonitor;
 class SettingsStore;
 
@@ -23,13 +25,16 @@ public:
 private slots:
 	void applyStoredConfigs();
 	void applyStoredTouch();
+	void applyStoredInputs();
 	void applyOrientation(unsigned transform);
 
 private:
 	SettingsStore* store_;
 	CompositorClient* client_;
+	InputClient* inputClient_;
 	SensorMonitor* sensor_;
 	DisplayService* service_;
+	InputService* inputService_;
 };
 
 } // namespace pane::daemon

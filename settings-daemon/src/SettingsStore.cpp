@@ -72,6 +72,15 @@ void readSection(const QJsonObject& root, const QString& key,
 	}
 }
 
+QVariantMap inputsToMap(const QJsonObject& object) {
+	QVariantMap map;
+	if (object.contains(QStringLiteral("tap_to_click"))) {
+		map.insert(QStringLiteral("tap_to_click"),
+			object.value(QStringLiteral("tap_to_click")).toBool());
+	}
+	return map;
+}
+
 } // namespace
 
 QString SettingsStore::defaultFilePath() {
@@ -100,12 +109,16 @@ bool SettingsStore::load() {
 	primary_.clear();
 	monitors_.clear();
 	legacyOutputs_.clear();
+	inputs_.clear();
 	primary_ = root.value(QStringLiteral("primary")).toString();
 	// Version-1 files only have "outputs"; version-2 files may carry both
 	// ("outputs" holds leftovers not yet migrated). Both land in the
 	// legacy map; migration promotes entries to "monitors" on connect.
 	readSection(root, QStringLiteral("monitors"), monitors_);
 	readSection(root, QStringLiteral("outputs"), legacyOutputs_);
+	if (root.value(QStringLiteral("inputs")).isObject()) {
+		inputs_ = inputsToMap(root.value(QStringLiteral("inputs")).toObject());
+	}
 	return true;
 }
 
@@ -131,6 +144,9 @@ bool SettingsStore::save() const {
 			outputs.insert(it.key(), mapToJson(it.value()));
 		}
 		root.insert(QStringLiteral("outputs"), outputs);
+	}
+	if (!inputs_.isEmpty()) {
+		root.insert(QStringLiteral("inputs"), mapToJson(inputs_));
 	}
 	file.write(QJsonDocument{root}.toJson(QJsonDocument::Indented));
 	return true;
@@ -194,6 +210,12 @@ QVariantMap SettingsStore::legacyOutputConfig(const QString& name) const {
 
 void SettingsStore::dropLegacyOutput(const QString& name) {
 	legacyOutputs_.remove(name);
+}
+
+void SettingsStore::updateInputConfig(const QVariantMap& patch) {
+	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
+		inputs_.insert(it.key(), it.value());
+	}
 }
 
 } // namespace pane::daemon

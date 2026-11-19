@@ -74,6 +74,10 @@ add_executable(pane-compositor
     src/TouchMapper.cpp
     src/PointerGestures.cpp
     src/Pointer.cpp
+    src/InputManager.cpp
+    src/InputDbus.cpp
+    src/TouchPressRing.cpp
+    src/TouchPointTracker.cpp
     src/Keyboard.cpp
     src/LayerSurface.cpp
     src/DisplayModes.cpp
@@ -157,4 +161,28 @@ if(BUILD_TESTING)
     target_link_libraries(pane-touch-id-test PRIVATE PkgConfig::WLROOTS
         PkgConfig::LIBINPUT PkgConfig::LIBUDEV)
     add_test(NAME pane-touch-id COMMAND pane-touch-id-test)
+
+    add_executable(pane-touch-cursor-semantics-test
+        tests/TouchCursorSemanticsTest.cpp)
+    target_compile_features(pane-touch-cursor-semantics-test PRIVATE cxx_std_20)
+    target_compile_definitions(pane-touch-cursor-semantics-test PRIVATE WLR_USE_UNSTABLE)
+    target_include_directories(pane-touch-cursor-semantics-test PRIVATE include)
+    target_include_directories(pane-touch-cursor-semantics-test SYSTEM BEFORE PRIVATE
+        "${WLROOTS_CXX_COMPAT_DIR}"
+    )
+    target_link_libraries(pane-touch-cursor-semantics-test PRIVATE PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER)
+    add_test(NAME pane-touch-cursor-semantics COMMAND pane-touch-cursor-semantics-test)
+
+    add_executable(pane-touch-press-ring-test
+        tests/TouchPressRingTest.cpp src/TouchPressRing.cpp)
+    target_compile_features(pane-touch-press-ring-test PRIVATE cxx_std_20)
+    target_include_directories(pane-touch-press-ring-test PRIVATE include)
+    add_test(NAME pane-touch-press-ring COMMAND pane-touch-press-ring-test)
+
+    add_executable(pane-touch-point-tracker-test
+        tests/TouchPointTrackerTest.cpp src/TouchPointTracker.cpp)
+    target_compile_features(pane-touch-point-tracker-test PRIVATE cxx_std_20)
+    target_include_directories(pane-touch-point-tracker-test PRIVATE include)
+    add_test(NAME pane-touch-point-tracker COMMAND pane-touch-point-tracker-test)
 endif()

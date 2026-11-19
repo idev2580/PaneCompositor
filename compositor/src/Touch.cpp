@@ -68,6 +68,10 @@ bool Touch::isOwnEvent(const void* touch) const noexcept {
 }
 
 Touch::~Touch() {
+	for (const auto& [localId, seatId] : points_) {
+		static_cast<void>(localId);
+		server_.forgetTouchPoint(seatId);
+	}
 	cancelPoints();
 }
 
@@ -93,16 +97,22 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 	touch.server_.cursor().absoluteToLayout(touch.device_, event.x, event.y, lx, ly);
 	wlr_surface* surface = nullptr;
 	View* view = touch.server_.cursor().viewAt(lx, ly, surface, sx, sy);
+	wlr_log(WLR_DEBUG, "Touch down on %s at (%.3f,%.3f) -> layout (%.1f,%.1f) surface (%.1f,%.1f)%s",
+		touch.device_->name ? touch.device_->name : "(unnamed)", event.x,
+		event.y, lx, ly, sx, sy, surface ? "" : " (no surface)");
 	if (!surface) {
 		return;
 	}
 	const auto seatId = touch.server_.allocateTouchId();
-	wlr_seat_touch_notify_down(touch.server_.seat(), surface,
-		event.time_msec, seatId, sx, sy);
-	if (!wlr_seat_touch_get_point(touch.server_.seat(), seatId)) {
+	const auto serial = wlr_seat_touch_notify_down(touch.server_.seat(),
+		surface, event.time_msec, seatId, sx, sy);
+	auto* point = wlr_seat_touch_get_point(touch.server_.seat(), seatId);
+	if (!point) {
 		return;
 	}
 	touch.points_.emplace(event.touch_id, seatId);
+	touch.server_.rememberTouchPress(serial, point->client, seatId, lx, ly);
+	touch.server_.noteTouchPoint(seatId, point->client, lx, ly);
 	if (view) {
 		view->focus(view->toplevel()->base->surface);
 	} else {
@@ -133,6 +143,10 @@ void Touch::handleMotion(wl_listener* listener, void* data) {
 	touch.server_.cursor().absoluteToLayout(touch.device_, event.x, event.y, lx, ly);
 	wlr_seat_touch_notify_motion(touch.server_.seat(), event.time_msec,
 		iterator->second, lx - ox, ly - oy);
+	touch.server_.noteTouchPoint(iterator->second, point->client, lx, ly);
+	if (touch.server_.cursor().touchDriver() == iterator->second) {
+		touch.server_.cursor().driveTouchGrab(lx, ly, event.time_msec);
+	}
 }
 
 void Touch::handleUp(wl_listener* listener, void* data) {
@@ -143,11 +157,16 @@ void Touch::handleUp(wl_listener* listener, void* data) {
 	}
 	const auto iterator = touch.points_.find(event.touch_id);
 	if (iterator != touch.points_.end()) {
-		if (wlr_seat_touch_get_point(touch.server_.seat(), iterator->second)) {
+		const std::int32_t seatId = iterator->second;
+		if (wlr_seat_touch_get_point(touch.server_.seat(), seatId)) {
 			wlr_seat_touch_notify_up(touch.server_.seat(), event.time_msec,
-				iterator->second);
+				seatId);
 		}
 		touch.points_.erase(iterator);
+		touch.server_.forgetTouchPoint(seatId);
+		if (touch.server_.cursor().touchDriver() == seatId) {
+			touch.server_.cursor().finishTouchGrab();
+		}
 	}
 }
 
@@ -161,13 +180,18 @@ void Touch::handleCancel(wl_listener* listener, void* data) {
 	if (iterator == touch.points_.end()) {
 		return;
 	}
-	if (auto* point = wlr_seat_touch_get_point(touch.server_.seat(), iterator->second)) {
+	const std::int32_t seatId = iterator->second;
+	if (auto* point = wlr_seat_touch_get_point(touch.server_.seat(), seatId)) {
 		wlr_seat_touch_notify_cancel(touch.server_.seat(), point->client);
+	}
+	if (touch.server_.cursor().touchDriver() == seatId) {
+		touch.server_.cursor().cancelTouchGrab();
 	}
 	// A client cancellation also invalidates its other contacts. Drop their
 	// mappings without affecting contacts owned by other clients.
 	for (auto it = touch.points_.begin(); it != touch.points_.end();) {
 		if (!wlr_seat_touch_get_point(touch.server_.seat(), it->second)) {
+			touch.server_.forgetTouchPoint(it->second);
 			it = touch.points_.erase(it);
 		} else {
 			++it;
