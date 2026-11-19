@@ -36,7 +36,6 @@ qt_add_qml_module(pane-shell
               ui/AppTile.qml ui/FavoritesView.qml ui/AllAppsView.qml
               ui/CategoryChips.qml ui/LauncherClock.qml ui/PowerMenu.qml ui/AppListEntry.qml
               ui/FavoriteTile.qml ui/LauncherReveal.qml ui/DismissArea.qml ui/LauncherTabs.qml
-              ui/IconMenuPanel.qml
 )
 target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS)
 target_compile_features(pane-shell PRIVATE cxx_std_20)

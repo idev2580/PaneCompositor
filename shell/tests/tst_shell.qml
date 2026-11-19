@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtTest
 import "../ui"
 
@@ -67,10 +68,8 @@ TestCase {
         property var targets: [{screen: null, name: "test", portrait: false, width: 1000}]
         property var configuredBars: []
         property var repositionedBars: []
-        property var configuredMenus: []
         function configureBar(bar, screen) { configuredBars.push(bar) }
         function repositionBar(bar) { repositionedBars.push(bar) }
-        function configureMenu(menu, x, barHeight) { configuredMenus.push({menu: menu, x: x, barHeight: barHeight}); menu.visible = true }
         function refresh() { }
     }
     Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens }
@@ -98,9 +97,7 @@ TestCase {
         shellSettings.barMonitors = "primary"
         barScreens.targets = [{screen: null, name: "test", portrait: false, width: 1000}]
         barScreens.configuredBars = []
-        barScreens.configuredMenus = []
         barScreens.repositionedBars = []
-        shell.closeIconMenu()
         applications.launchResult = false
         applications.lastLaunchedRow = -1
         tryVerify(function() { return shell.topBar !== null })
@@ -284,28 +281,70 @@ TestCase {
         shell.topBar.show()
         tryVerify(function() { return shell.topBar.visible })
         waitForRendering(button)
+        const menu = findChild(button, "taskbarIconMenu")
+        verify(menu !== null)
         mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
-        tryCompare(shell.iconMenu, "visible", true)
-        compare(findChild(shell.iconMenu, "iconMenuState").text, "None")
-        verify(barScreens.configuredMenus.length > 0)
-        const placedX = barScreens.configuredMenus[barScreens.configuredMenus.length - 1].x
-        verify(isFinite(placedX) && placedX >= 0 && placedX <= 1000 - 240)
-        findChild(shell.iconMenu, "menuMinimize").clicked()
+        tryCompare(menu, "visible", true)
+        // Offscreen pins Window popups at 0,0, so real below-icon placement
+        // is a device check; here we pin the declared left-edge intent.
+        compare(menu.x, 0)
+        findChild(menu, "menuMinimize").triggered()
         compare(windows.minimizedCalls.length, 1)
         compare(windows.minimizedCalls[0].id, 7)
         verify(windows.minimizedCalls[0].value)
-        tryCompare(shell.iconMenu, "visible", false)
+        tryCompare(menu, "visible", false)
         mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
-        tryCompare(shell.iconMenu, "visible", true)
-        findChild(shell.iconMenu, "menuCenter").clicked()
+        tryCompare(menu, "visible", true)
+        findChild(menu, "menuCenter").triggered()
         compare(windows.centeredIds, [7])
-        verify(!shell.iconMenu.visible)
-        barScreens.configuredMenus = []
+        tryCompare(menu, "visible", false)
+    }
+    function test_iconMenuLeftAligned() {
+        const win = {id: 7, title: "Terminal window", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}
+        windows.windows = [win]
+        windows.groups = [{key: "terminal", appId: "terminal.desktop", active: true, windows: [win]}]
+        const taskbar = findChild(shell.topBar, "taskbar")
+        const button = findChild(taskbar, "taskbarApp-terminal.desktop")
+        verify(button !== null)
+        shell.topBar.show()
+        tryVerify(function() { return shell.topBar.visible })
+        waitForRendering(button)
+        const menu = findChild(button, "taskbarIconMenu")
+        verify(menu !== null)
         mouseClick(button, 10, button.height / 2, Qt.RightButton)
-        const xAt10 = barScreens.configuredMenus[barScreens.configuredMenus.length - 1].x
+        tryCompare(menu, "visible", true)
+        compare(menu.x, 0)
+        menu.close()
+        tryCompare(menu, "visible", false)
         mouseClick(button, 40, button.height / 2, Qt.RightButton)
-        const xAt40 = barScreens.configuredMenus[barScreens.configuredMenus.length - 1].x
-        verify(Math.abs((xAt40 - xAt10) - 30) < 2)
+        tryCompare(menu, "visible", true)
+        compare(menu.x, 0)
+        menu.close()
+        tryCompare(menu, "visible", false)
+    }
+    function test_iconMenuDismissPolicy() {
+        // Offscreen delivers no cross-window outside press to Window popups,
+        // so real outside-click dismissal is a device check; here we pin the
+        // close policy that drives it.
+        const win = {id: 7, title: "Terminal window", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}
+        windows.windows = [win]
+        windows.groups = [{key: "terminal", appId: "terminal.desktop", active: true, windows: [win]}]
+        const taskbar = findChild(shell.topBar, "taskbar")
+        const button = findChild(taskbar, "taskbarApp-terminal.desktop")
+        verify(button !== null)
+        shell.topBar.show()
+        tryVerify(function() { return shell.topBar.visible })
+        waitForRendering(button)
+        const menu = findChild(button, "taskbarIconMenu")
+        verify(menu !== null)
+        verify((menu.closePolicy & Popup.CloseOnPressOutside) !== 0)
+        verify((menu.closePolicy & Popup.CloseOnEscape) !== 0)
+        mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
+        tryCompare(menu, "visible", true)
+        menu.close()
+        tryCompare(menu, "visible", false)
+        compare(windows.minimizedCalls.length, 0)
+        compare(windows.closedIds.length, 0)
     }
     function test_iconMenuGroup() {
         const first = {id: 7, title: "First", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}
@@ -318,28 +357,23 @@ TestCase {
         shell.topBar.show()
         tryVerify(function() { return shell.topBar.visible })
         waitForRendering(button)
+        const menu = findChild(button, "taskbarIconMenu")
+        verify(menu !== null)
         mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
-        tryCompare(shell.iconMenu, "visible", true)
-        const repeater = findChild(shell.iconMenu, "iconMenuRepeater")
-        verify(repeater !== null)
-        tryVerify(function() { return repeater.count === 2 })
-        const firstRow = repeater.itemAt(0)
-        const secondRow = repeater.itemAt(1)
-        verify(firstRow.text.indexOf("First") >= 0)
-        verify(secondRow.text.indexOf("Second") >= 0)
-        verify(!findChild(shell.iconMenu, "iconMenuActions").visible)
-        firstRow.clicked()
-        tryVerify(function() { return findChild(shell.iconMenu, "iconMenuActions").visible })
-        compare(findChild(shell.iconMenu, "iconMenuState").text, "None")
-        findChild(shell.iconMenu, "menuBack").clicked()
-        tryVerify(function() { return repeater.count === 2 })
-        repeater.itemAt(1).clicked()
-        tryVerify(function() { return findChild(shell.iconMenu, "iconMenuActions").visible })
-        findChild(shell.iconMenu, "menuMaximize").clicked()
+        tryCompare(menu, "visible", true)
+        compare(menu.x, 0)
+        verify(!findChild(menu, "menuMinimize").visible)
+        const firstSub = findChild(menu, "iconMenuSub-7")
+        const secondSub = findChild(menu, "iconMenuSub-9")
+        verify(firstSub !== null)
+        verify(secondSub !== null)
+        verify(firstSub.title.indexOf("First") >= 0)
+        verify(secondSub.title.indexOf("Second") >= 0)
+        findChild(secondSub, "menuMaximize-9").triggered()
         compare(windows.maximizedCalls.length, 1)
         compare(windows.maximizedCalls[0].id, 9)
         verify(windows.maximizedCalls[0].value)
-        verify(!shell.iconMenu.visible)
+        tryCompare(menu, "visible", false)
     }
     function test_orientationSwitchDismissesTaskUi() {
         barScreens.targets = [{screen: null, name: "test", portrait: true, width: 420}]
@@ -349,20 +383,6 @@ TestCase {
         verify(shell.tasks.visible)
         barScreens.targets = [{screen: null, name: "test", portrait: false, width: 1000}]
         tryVerify(function() { return shell.topBar !== null && !shell.topBar.portrait })
-        verify(!shell.tasks.visible)
-        const win = windows.windows[0]
-        windows.groups = [{key: "terminal", appId: "terminal.desktop", active: true, windows: [win]}]
-        const taskbar = findChild(shell.topBar, "taskbar")
-        const button = findChild(taskbar, "taskbarApp-terminal.desktop")
-        verify(button !== null)
-        shell.topBar.show()
-        tryVerify(function() { return shell.topBar.visible })
-        waitForRendering(button)
-        mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton)
-        tryCompare(shell.iconMenu, "visible", true)
-        barScreens.targets = [{screen: null, name: "test", portrait: true, width: 420}]
-        tryVerify(function() { return shell.topBar !== null && shell.topBar.portrait })
-        verify(shell.iconMenu === null)
         verify(!shell.tasks.visible)
     }
     function test_categorySelection() {

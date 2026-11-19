@@ -54,7 +54,7 @@ Item {
     }
     onVisibleChanged: { if (!visible) cancelDrag() }
     onPortraitChanged: cancelDrag()
-    onReferenceHeightChanged: cancelDrag()()
+    onReferenceHeightChanged: cancelDrag()
     Flickable {
         id: pages
         objectName: "favoritePages"

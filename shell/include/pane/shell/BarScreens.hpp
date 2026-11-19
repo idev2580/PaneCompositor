@@ -25,7 +25,6 @@ public:
     static int primaryIndex(const QStringList& screenNames, const QString& compositorPrimary, int qtPrimary);
     Q_INVOKABLE void configureBar(QObject* bar, QObject* screen);
     Q_INVOKABLE void repositionBar(QObject* bar);
-    Q_INVOKABLE void configureMenu(QObject* menu, int x, int barHeight);
     Q_INVOKABLE void refresh();
 Q_SIGNALS:
     void targetsChanged();

@@ -14,6 +14,5 @@ public:
     static void configure(QWindow& window, Role role, int barHeight,
         Position position = Position::Top, QScreen* screen = nullptr);
     static void reposition(QWindow& window, Role role, int barHeight, Position position);
-    static void configureIconMenu(QWindow& window, int x, int barHeight, Position position);
 };
 } // namespace pane::shell

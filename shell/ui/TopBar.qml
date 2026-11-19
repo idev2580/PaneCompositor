@@ -17,7 +17,6 @@ PanelWindow {
     signal launcherRequested()
     signal controlsRequested()
     signal windowsRequested(string appId)
-    signal menuRequested(string appId, real clickX, real barWidth)
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 8
@@ -35,7 +34,6 @@ PanelWindow {
             windows: bar.windows
             portrait: bar.portrait
             onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
-            onIconMenuRequested: function(appId, clickX, barWidth) { bar.menuRequested(appId, clickX, barWidth) }
         }
         ClockWidget { visible: !bar.portrait }
         Button {

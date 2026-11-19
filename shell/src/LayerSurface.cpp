@@ -83,19 +83,4 @@ void LayerSurface::reposition(QWindow& window, Role role, int barHeight, Positio
     // hidden-then-shown panel and an idle bar both pick it up promptly.
     window.requestUpdate();
 }
-
-void LayerSurface::configureIconMenu(QWindow& window, int x, int barHeight, Position position) {
-    using Layer = LayerShellQt::Window;
-    auto* layer = Layer::get(&window);
-    layer->setScope(QStringLiteral("pane-icon-menu"));
-    layer->setLayer(Layer::LayerOverlay);
-    layer->setExclusiveZone(0);
-    layer->setKeyboardInteractivity(Layer::KeyboardInteractivityOnDemand);
-    const auto edge = position == Position::Top
-        ? Layer::AnchorTop
-        : Layer::AnchorBottom;
-    layer->setAnchors(Layer::Anchors{edge} | Layer::AnchorLeft);
-    layer->setDesiredSize(window.size());
-    layer->setMargins(position == Position::Top ? QMargins{x, barHeight, 0, 0} : QMargins{x, 0, 0, barHeight});
-}
 } // namespace pane::shell

@@ -76,14 +76,6 @@ void BarScreens::repositionBar(QObject* bar) {
     LayerSurface::reposition(*window, LayerSurface::Role::TopBar, height,
         LayerSurface::positionFromString(settings_->barPosition()));
 }
-void BarScreens::configureMenu(QObject* menu, int x, int barHeight) {
-    auto* window = qobject_cast<QWindow*>(menu);
-    if (!window) return;
-    if (QGuiApplication::platformName() != QStringLiteral("wayland")) return;
-    LayerSurface::configureIconMenu(*window, x, std::max(1, barHeight),
-        LayerSurface::positionFromString(settings_->barPosition()));
-    window->show();
-}
 void BarScreens::refresh() {
     const QList<QScreen*> screens = QGuiApplication::screens();
     for (QScreen* screen : screens)
