@@ -33,9 +33,13 @@ ColumnLayout {
             enabled: deviceSlider.level >= 0
             onMoved: deviceSlider.levelRequested(value)
             // Daemon updates must not fight the finger while dragging.
+            // RestoreNone: with the default mode, releasing the binding on
+            // press puts back the value from before the binding (the
+            // Slider's initial 0), so a touch made the slider jump to 0.
             Binding on value {
                 when: !slider.pressed
                 value: Math.max(0, deviceSlider.level)
+                restoreMode: Binding.RestoreNone
             }
         }
         ToolButton {

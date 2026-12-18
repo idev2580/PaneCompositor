@@ -298,6 +298,22 @@
   라이브러리 승인 "qt6 keychain 써 그러면." (2026-12-19). plasma-nm `kded/secretagent.cpp`가 같은 방식으로 읽는다.
 - 결정일: 2026-12-19
 
+### D29. 데몬은 QtKeychain 저장소를 KWallet으로 지정한다
+
+- 결정: `pane-settings-daemon` 시작 시 `QTKEYCHAIN_BACKEND`가 비어 있으면 `kwallet6`으로 설정한다(QtKeychain 자체의 저장소 지정 변수).
+- 이유: QtKeychain은 `XDG_CURRENT_DESKTOP`이 KDE가 아니면 Secret Service(libsecret)를 먼저 고른다(`keychain_unix.cpp` `detectKeyringBackend`).
+  Pane 세션에는 이 값이 없어 태블릿에서 gnome-keyring에 물었고, Plasma가 KWallet "Network Management" 폴더에 둔 비밀번호를 찾지 못했다
+  (태블릿 확인: gnome-keyring-daemon이 `org.freedesktop.secrets` 소유, kwalletd6 미실행, Welcome_KAIST 계속 "Wrong or missing password").
+  사용자 보고 "와이파이는 구현이 그냥 틀렸어" (2026-12-19).
+- 결정일: 2026-12-19
+
+### D30. 슬라이더의 데몬 값 바인딩은 눌렀을 때 값을 되돌리지 않는다
+
+- 결정: `DeviceSlider`의 `Binding on value`에 `restoreMode: Binding.RestoreNone`을 둔다.
+- 이유: 기본값(RestoreBindingOrValue)은 `when`이 거짓이 되는 순간(누름) 바인딩 이전 값을 되돌려 놓는다. 그 값이 Slider 초기값 0이라
+  처음 터치하면 슬라이더가 0으로 튀었다(테스트 재현: 0.5 → 0). 사용자 보고 "컨트롤 패널 UI가 틀렸다", "초기값" (2026-12-19).
+- 결정일: 2026-12-19
+
 ## 미결 사항
 
 - 없음 (2026-12-18 기준).

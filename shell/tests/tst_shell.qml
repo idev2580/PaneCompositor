@@ -203,6 +203,20 @@ TestCase {
         const volumeBox = findChild(shell.controls, "volumeSlider")
         compare(findChild(volumeBox, "levelSlider").value, 0.3)
     }
+    function test_sliderKeepsLevelOnTouch() {
+        shell.toggleControls()
+        const box = findChild(shell.controls, "brightnessSlider")
+        const slider = findChild(box, "levelSlider")
+        waitForRendering(slider)
+        compare(slider.value, 0.5)
+        const x = slider.leftPadding + slider.availableWidth * slider.visualPosition
+        const touch = touchEvent(slider)
+        touch.press(0, slider, x, slider.height / 2).commit()
+        compare(slider.value, 0.5)
+        touch.release(0, slider, x, slider.height / 2).commit()
+        compare(slider.value, 0.5)
+        brightness.written = []
+    }
     function test_controlPanelDeviceMenu() {
         shell.toggleControls()
         const box = findChild(shell.controls, "brightnessSlider")
