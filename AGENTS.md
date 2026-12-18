@@ -22,3 +22,5 @@ A simple, lightweight, configuratble and automatable compositor + shell project 
 ### Communication Convention
 - **Do not use any words you have created. Users don't have any way to understand your words.** Only use the words in official documentations for libraries or user have mentioned.
 - If you cannot explain without that word, then at least add very detailed descriptions about your word, so that even GPT-2 can understand what you are saying.
+### Failure Cases
+- 2026-12-19: The agent told the user to send a message ("don't change code, wait") to a Remote Control session running on the tablet. The user has no way to send messages to such a session. **Never hand the user a task that only the agent can do (talking to another session, stopping it, running commands, collecting logs).** If a Remote Control session must stop working, end it yourself (`stop_remote_control`), and start a new one later when it is needed.
