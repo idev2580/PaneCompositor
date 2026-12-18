@@ -90,10 +90,28 @@
 - 이유: 두 서비스가 이미 자체 저장소를 가지므로 데몬이 따로 저장하면 값이 두 군데로 갈라진다.
 - 결정일: 2026-12-18 (계획 단계, 사용자 확인 전)
 
+### D8. Wi-Fi는 KDE Frameworks `NetworkManagerQt`를 사용한다
+
+- 결정: `NetworkService`는 `KF6::NetworkManagerQt`(openSUSE `kf6-networkmanager-qt-devel`)로 구현한다.
+- 이유: NetworkManager 장치·AP 목록, 변경 추적, 연결 설정(`a{sa{sv}}`) 조립을 라이브러리가 맡아
+  QtDBus 직접 호출보다 코드가 줄어든다. Plasma 데스크톱 없이 Qt 위에서 동작한다.
+  LXQt 진영의 nm-tray도 같은 라이브러리를 필수 의존성으로 쓰고, lxqt-panel도
+  KDE Frameworks(`KF6WindowSystem`)에 의존하므로 KDE Frameworks 의존이 경량 데스크톱에서도
+  일반적임을 확인했다. 사용자가 이 근거로 채택을 결정했다.
+- 근거: nm-tray `CMakeLists.txt`(`find_package(KF6NetworkManagerQt ... REQUIRED)`), nm-tray README,
+  lxqt-panel `CMakeLists.txt`(`find_package(KF6WindowSystem ... REQUIRED)`).
+- 결정일: 2026-12-18
+
+### D9. Bluetooth는 KDE Frameworks `BluezQt`를 사용한다
+
+- 결정: `BluetoothService`는 `KF6::BluezQt`(openSUSE `kf6-bluez-qt-devel`)로 구현한다.
+- 이유: 어댑터·장치 추가/삭제 추적과 페어링 확인용 Agent 객체의 D-Bus 등록을 라이브러리가 맡는다.
+  LXQt에는 자체 Bluetooth 도구가 없고(Lubuntu는 GTK 앱 Blueman 사용), Qt 기반
+  Bluetooth 관리자(Bluejay)는 `KF6 BluezQt`를 쓴다. D8과 같은 이유로 사용자가 채택을 결정했다.
+- 결정일: 2026-12-18
+
 ## 미결 사항
 
-- D8. Wi-Fi: KDE Frameworks `NetworkManagerQt` 사용 여부.
-- D9. Bluetooth: KDE Frameworks `BluezQt` 사용 여부.
 - D10. 외부 모니터 밝기: `ddcutil-service`(D-Bus) 호출 / `libddcutil` 링크.
 - D11. 볼륨 백엔드: `libpulse` / `PulseAudioQt` / `libpipewire`.
 

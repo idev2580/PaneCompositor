@@ -171,3 +171,4 @@ D. 볼륨 백엔드: PulseAudio 클라이언트 라이브러리 `libpulse`(PipeW
 - 밝기 저장: 데몬 JSON 저장 확정.
 - Wi-Fi/Bluetooth 라이브러리: LXQt가 KDE 의존성을 갖는지 확인 후 결정.
 - 모든 결정 사항(앞으로도)은 `docs/design/ControlPanel.md`에 이유와 함께 기록한다.
+- 결정: Wi-Fi = NetworkManagerQt, Bluetooth = BluezQt (KDE Frameworks 의존 허용).
