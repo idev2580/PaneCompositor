@@ -64,7 +64,8 @@ bool LayerSurface::owns(wlr_surface* surface) const noexcept {
 }
 
 void LayerSurface::configure() {
-	if (!sceneLayerSurface_ || !layerSurface_->output) {
+	if (!sceneLayerSurface_ || !layerSurface_->output ||
+			!layerSurface_->initialized) {
 		return;
 	}
 	wlr_scene_tree* targetLayer =
@@ -100,6 +101,16 @@ void LayerSurface::configure() {
 void LayerSurface::handleCommit(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& surface = SignalListener::owner<LayerSurface>(listener);
+	const wlr_layer_surface_v1* layer = surface.layerSurface_;
+	// Every configure makes the client apply it and redraw, and that redraw
+	// commits again. Answering each commit therefore made shell panels redraw
+	// twice per frame (the extra redraw blocking their UI thread) for as long
+	// as they were visible. Only the initial commit and commits that change
+	// layer-surface state can change the layout.
+	if (!layer->initialized ||
+			(!layer->initial_commit && layer->current.committed == 0)) {
+		return;
+	}
 	surface.configure();
 	surface.server_.refreshViewLayouts();
 }
