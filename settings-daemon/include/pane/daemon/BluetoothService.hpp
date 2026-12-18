@@ -2,6 +2,7 @@
 
 #include <BluezQt/Types>
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -42,7 +43,9 @@ public slots:
 	bool StartDiscovery();
 	bool StopDiscovery();
 	// One map per known/discovered device. Keys: address (s), name (s),
-	// icon (s, freedesktop icon name), paired (b), connected (b).
+	// icon (s, freedesktop icon name), paired (b), connected (b),
+	// state (s: "pairing", "connecting" or ""), error (s: why the last
+	// pair/connect/disconnect/forget failed, or "").
 	QList<QVariantMap> GetDevices();
 	bool Pair(const QString& address);
 	bool Connect(const QString& address);
@@ -68,13 +71,19 @@ private:
 	void watchDevice(BluezQt::DevicePtr device);
 	// Emits DevicesChanged once, devicesDelayMs after the first change.
 	void scheduleDevicesChanged();
-	// Logs the error of an asynchronous BlueZ call, if any.
-	void logFailure(BluezQt::PendingCall* call, const QString& what);
+	// Shows state ("pairing", "connecting" or "" for none) for address
+	// until call finishes; logs and records its error, if any.
+	void watchCall(BluezQt::PendingCall* call, const QString& what,
+		const QString& address, const QString& state);
+	void setState(const QString& address, const QString& state);
 	[[nodiscard]] BluezQt::AdapterPtr adapter() const;
 
 	BluezQt::Manager* manager_;
 	PairingAgent* agent_;
 	QTimer* devicesTimer_;
+	// In-progress operation and last failure text, by address.
+	QHash<QString, QString> states_;
+	QHash<QString, QString> errors_;
 };
 
 } // namespace pane::daemon

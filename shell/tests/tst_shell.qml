@@ -78,12 +78,15 @@ TestCase {
         property bool enabled: true
         property string activeSsid: ""
         property string activeState: "disconnected"
-        property var networks: [{ssid: "Home", strength: 80, secured: true, known: false, active: false}]
+        property var networks: [{ssid: "Home", strength: 80, secured: true, known: false, active: false, state: "", error: ""}]
+        property string passwordRequestSsid: ""
         property var calls: []
         function setEnabled(value) { calls.push("enabled:" + value); enabled = value }
         function scan() { calls.push("scan") }
         function connectTo(ssid, password) { calls.push("connect:" + ssid + ":" + password); return true }
         function disconnectNetwork() { calls.push("disconnect") }
+        function providePassword(password) { calls.push("password:" + passwordRequestSsid + ":" + password); passwordRequestSsid = ""; return true }
+        function cancelPasswordRequest() { calls.push("cancelPassword:" + passwordRequestSsid); passwordRequestSsid = "" }
     }
     QtObject {
         id: bluetooth
@@ -224,6 +227,44 @@ TestCase {
         shell.controls.hide()
         tryCompare(pages, "depth", 1)
         network.calls = []
+    }
+    function test_controlPanelWifiStatus() {
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        findChild(shell.controls, "wifiPageButton").clicked()
+        tryCompare(pages, "depth", 2)
+        const list = findChild(pages.currentItem, "wifiNetworks")
+        network.networks = [{ssid: "Home", strength: 80, secured: true, known: true, active: true, state: "connecting", error: ""},
+            {ssid: "Cafe", strength: 40, secured: true, known: true, active: false, state: "", error: "Wrong or missing password"}]
+        tryVerify(function() { return list.itemAtIndex(1) !== null })
+        compare(findChild(list.itemAtIndex(0), "networkStatus").text, "Connecting\u2026")
+        compare(findChild(list.itemAtIndex(1), "networkStatus").text, "Failed: Wrong or missing password")
+        network.passwordRequestSsid = "Home"
+        verify(findChild(pages.currentItem, "wifiPassword").visible)
+        compare(findChild(list.itemAtIndex(0), "networkStatus").text, "Waiting for password\u2026")
+        network.networks = [{ssid: "Home", strength: 80, secured: true, known: false, active: false, state: "", error: ""}]
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
+        network.passwordRequestSsid = ""
+        network.calls = []
+    }
+    function test_controlPanelBluetoothStatus() {
+        bluetooth.powered = true
+        bluetooth.devices = [{address: "AA", name: "Headset", icon: "", paired: true, connected: false, state: "connecting", error: ""},
+            {address: "BB", name: "Mouse", icon: "", paired: false, connected: false, state: "", error: "Authentication Failed"}]
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        findChild(shell.controls, "bluetoothPageButton").clicked()
+        tryCompare(pages, "depth", 2)
+        const list = findChild(pages.currentItem, "bluetoothDevices")
+        tryVerify(function() { return list.itemAtIndex(1) !== null })
+        compare(list.itemAtIndex(0).text, "Headset\nConnecting\u2026")
+        compare(list.itemAtIndex(1).text, "Mouse\nFailed: Authentication Failed")
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
+        bluetooth.devices = []
+        bluetooth.powered = false
+        bluetooth.calls = []
     }
     function test_panelsAreMutuallyExclusive() {
         toggleLauncher()

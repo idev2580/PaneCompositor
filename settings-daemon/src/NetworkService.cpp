@@ -1,5 +1,8 @@
 #include "pane/daemon/NetworkService.hpp"
 
+#include "pane/daemon/NetworkOrder.hpp"
+#include "pane/daemon/WifiSecretAgent.hpp"
+
 #include <NetworkManagerQt/AccessPoint>
 #include <NetworkManagerQt/ActiveConnection>
 #include <NetworkManagerQt/Connection>
@@ -12,7 +15,9 @@
 #include <NetworkManagerQt/WirelessSetting>
 
 #include <QDBusPendingCallWatcher>
+#include <QDBusError>
 #include <QDebug>
+#include <QMetaEnum>
 #include <QTimer>
 
 namespace pane::daemon {
@@ -47,10 +52,51 @@ QString ssidOf(const NetworkManager::Connection::Ptr& connection) {
 
 constexpr int networksDelayMs = 300;
 
+// Text shown in the Wi-Fi list for a failed activation.
+QString failureText(NetworkManager::Device::StateChangeReason reason) {
+	using Device = NetworkManager::Device;
+	switch (reason) {
+	case Device::NoSecretsReason:
+		return QStringLiteral("Wrong or missing password");
+	case Device::AuthSupplicantDisconnectReason:
+	case Device::AuthSupplicantConfigFailedReason:
+	case Device::AuthSupplicantFailedReason:
+	case Device::AuthSupplicantTimeoutReason:
+		return QStringLiteral("Could not authenticate with the network");
+	case Device::ConfigFailedReason:
+	case Device::ConfigUnavailableReason:
+	case Device::ConfigExpiredReason:
+	case Device::DhcpStartFailedReason:
+	case Device::DhcpErrorReason:
+	case Device::DhcpFailedReason:
+		return QStringLiteral("Could not get an IP address");
+	case Device::SsidNotFound:
+		return QStringLiteral("Network not found");
+	default:
+		return QStringLiteral("Connection failed (%1)")
+			.arg(QString::fromLatin1(QMetaEnum::fromType<Device::StateChangeReason>()
+					.valueToKey(reason)));
+	}
+}
+
+// Text shown for a NetworkManager D-Bus call that failed.
+QString callFailureText(const QDBusError& error) {
+	if (error.name().endsWith(QStringLiteral(".PermissionDenied")) ||
+		error.type() == QDBusError::AccessDenied) {
+		return QStringLiteral("Not authorized");
+	}
+	return error.message();
+}
+
 } // namespace
 
 NetworkService::NetworkService(QObject* parent)
-	: QObject{parent}, networksTimer_{new QTimer{this}} {
+	: QObject{parent}, networksTimer_{new QTimer{this}},
+	  secretAgent_{new WifiSecretAgent{this}} {
+	connect(secretAgent_, &WifiSecretAgent::passwordRequested, this,
+		&NetworkService::PasswordRequested);
+	connect(secretAgent_, &WifiSecretAgent::passwordRequestEnded, this,
+		&NetworkService::PasswordRequestEnded);
 	networksTimer_->setSingleShot(true);
 	networksTimer_->setInterval(networksDelayMs);
 	connect(networksTimer_, &QTimer::timeout, this,
@@ -115,10 +161,7 @@ void NetworkService::watchDevice() {
 		[this](NetworkManager::Device::State newState,
 			NetworkManager::Device::State,
 			NetworkManager::Device::StateChangeReason reason) {
-			if (newState == NetworkManager::Device::Failed) {
-				qWarning() << "Network: activation failed:" << reason;
-			}
-			updateActiveNetwork();
+			handleDeviceState(newState, reason);
 		});
 	connect(device, &NetworkManager::Device::availableConnectionChanged, this,
 		scheduleNetworks);
@@ -132,6 +175,33 @@ void NetworkService::scheduleNetworksChanged() {
 	}
 }
 
+void NetworkService::handleDeviceState(int newState, int reason) {
+	using Device = NetworkManager::Device;
+	if (newState >= Device::Preparing && newState <= Device::Activated) {
+		if (const auto active = device_->activeConnection()) {
+			if (const auto connection = active->connection()) {
+				deviceSsid_ = ssidOf(connection);
+			}
+		}
+	}
+	if (newState == Device::Activated) {
+		failures_.remove(deviceSsid_);
+		if (const auto active = device_->activeConnection()) {
+			if (const auto connection = active->connection()) {
+				secretAgent_->connectionActivated(connection->path());
+			}
+		}
+	} else if (newState == Device::Failed) {
+		const auto why = static_cast<Device::StateChangeReason>(reason);
+		qWarning() << "Network: activation of" << deviceSsid_ << "failed:" << why;
+		if (!deviceSsid_.isEmpty()) {
+			failures_.insert(deviceSsid_, failureText(why));
+		}
+	}
+	updateActiveNetwork();
+	scheduleNetworksChanged();
+}
+
 void NetworkService::updateActiveNetwork() {
 	const QVariantMap current = GetActiveNetwork();
 	if (current == lastActive_) {
@@ -139,17 +209,22 @@ void NetworkService::updateActiveNetwork() {
 	}
 	lastActive_ = current;
 	emit ActiveNetworkChanged();
+	scheduleNetworksChanged();
 }
 
-void NetworkService::logFailure(
-	const QDBusPendingCall& call, const QString& what) {
+void NetworkService::watchCall(
+	const QDBusPendingCall& call, const QString& what, const QString& ssid) {
 	auto* watcher = new QDBusPendingCallWatcher{call, this};
 	connect(watcher, &QDBusPendingCallWatcher::finished, this,
-		[what](QDBusPendingCallWatcher* finished) {
+		[this, what, ssid](QDBusPendingCallWatcher* finished) {
 			if (finished->isError()) {
 				qWarning() << "Network:" << what
 						   << "failed:" << finished->error().name()
 						   << finished->error().message();
+				if (!ssid.isEmpty()) {
+					failures_.insert(ssid, callFailureText(finished->error()));
+					scheduleNetworksChanged();
+				}
 			}
 			finished->deleteLater();
 		});
@@ -177,13 +252,21 @@ QVariantMap NetworkService::GetActiveNetwork() {
 	}
 	const NetworkManager::ActiveConnection::Ptr active =
 		device_->activeConnection();
+	if (!active) {
+		return {};
+	}
 	const NetworkManager::AccessPoint::Ptr ap = device_->activeAccessPoint();
-	if (!active || !ap) {
+	const NetworkManager::Connection::Ptr connection = active->connection();
+	QString ssid = connection ? ssidOf(connection) : QString{};
+	if (ssid.isEmpty() && ap) {
+		ssid = ap->ssid();
+	}
+	if (ssid.isEmpty()) {
 		return {};
 	}
 	return QVariantMap{
-		{QStringLiteral("ssid"), ap->ssid()},
-		{QStringLiteral("strength"), ap->signalStrength()},
+		{QStringLiteral("ssid"), ssid},
+		{QStringLiteral("strength"), ap ? ap->signalStrength() : 0},
 		{QStringLiteral("state"), activeStateName(active->state())},
 	};
 }
@@ -193,9 +276,11 @@ QList<QVariantMap> NetworkService::GetNetworks() {
 	if (!device_) {
 		return result;
 	}
-	const NetworkManager::AccessPoint::Ptr activeAp =
-		device_->activeAccessPoint();
-	const QString activeSsid = activeAp ? activeAp->ssid() : QString{};
+	const QVariantMap activeNetwork = GetActiveNetwork();
+	const QString activeSsid =
+		activeNetwork.value(QStringLiteral("ssid")).toString();
+	const QString activeState =
+		activeNetwork.value(QStringLiteral("state")).toString();
 	for (const NetworkManager::WirelessNetwork::Ptr& network :
 		device_->networks()) {
 		const QString ssid = network->ssid();
@@ -209,8 +294,14 @@ QList<QVariantMap> NetworkService::GetNetworks() {
 				isSecured(network->referenceAccessPoint())},
 			{QStringLiteral("known"), !savedConnectionPath(ssid).isEmpty()},
 			{QStringLiteral("active"), ssid == activeSsid},
+			{QStringLiteral("state"),
+				ssid == activeSsid && activeState != QStringLiteral("disconnected")
+					? activeState
+					: QString{}},
+			{QStringLiteral("error"), failures_.value(ssid)},
 		});
 	}
+	sortNetworks(result);
 	return result;
 }
 
@@ -247,11 +338,13 @@ bool NetworkService::Connect(const QString& ssid, const QString& password) {
 	}
 	const NetworkManager::AccessPoint::Ptr ap = network->referenceAccessPoint();
 	const QString apPath = ap ? ap->uni() : QString{};
+	failures_.remove(ssid);
+	scheduleNetworksChanged();
 	const QString saved = savedConnectionPath(ssid);
 	if (!saved.isEmpty()) {
-		logFailure(
+		watchCall(
 			NetworkManager::activateConnection(saved, device_->uni(), apPath),
-			QStringLiteral("activating saved connection for ") + ssid);
+			QStringLiteral("activating saved connection for ") + ssid, ssid);
 		return true;
 	}
 	NetworkManager::ConnectionSettings settings{
@@ -282,9 +375,9 @@ bool NetworkService::Connect(const QString& ssid, const QString& password) {
 				: NetworkManager::WirelessSecuritySetting::WpaPsk);
 		security->setPsk(password);
 	}
-	logFailure(NetworkManager::addAndActivateConnection(
-				   settings.toMap(), device_->uni(), apPath),
-		QStringLiteral("adding connection for ") + ssid);
+	watchCall(NetworkManager::addAndActivateConnection(
+				  settings.toMap(), device_->uni(), apPath),
+		QStringLiteral("adding connection for ") + ssid, ssid);
 	return true;
 }
 
@@ -297,9 +390,21 @@ bool NetworkService::Disconnect() {
 	if (!active) {
 		return false;
 	}
-	logFailure(NetworkManager::deactivateConnection(active->path()),
-		QStringLiteral("disconnecting"));
+	watchCall(NetworkManager::deactivateConnection(active->path()),
+		QStringLiteral("disconnecting"), QString{});
 	return true;
+}
+
+QString NetworkService::GetPasswordRequest() {
+	return secretAgent_->pendingSsid();
+}
+
+bool NetworkService::ProvidePassword(const QString& ssid, const QString& password) {
+	return secretAgent_->providePassword(ssid, password);
+}
+
+bool NetworkService::CancelPasswordRequest(const QString& ssid) {
+	return secretAgent_->cancelPassword(ssid);
 }
 
 } // namespace pane::daemon

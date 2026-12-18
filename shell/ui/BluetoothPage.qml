@@ -34,8 +34,15 @@ ColumnLayout {
             required property var modelData
             width: ListView.view.width
             icon.name: modelData.icon
-            text: modelData.name + (modelData.connected ? qsTr("  (connected)")
-                : modelData.paired ? qsTr("  (paired)") : "")
+            // Second line: what is happening with the device, or why the
+            // last attempt failed.
+            readonly property string status: modelData.state === "pairing" ? qsTr("Pairing\u2026")
+                : modelData.state === "connecting" ? qsTr("Connecting\u2026")
+                : modelData.error ? qsTr("Failed: %1").arg(modelData.error)
+                : modelData.connected ? qsTr("Connected")
+                : modelData.paired ? qsTr("Paired")
+                : ""
+            text: modelData.name + (status !== "" ? "\n" + status : "")
             onClicked: {
                 if (modelData.connected) bluetoothPage.bluetooth.disconnectDevice(modelData.address)
                 else if (modelData.paired) bluetoothPage.bluetooth.connectDevice(modelData.address)

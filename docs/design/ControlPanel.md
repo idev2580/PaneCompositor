@@ -223,6 +223,45 @@
 - 이유: 이전에는 오류 응답을 버려서 연결 실패 원인을 알 수 없었다. 셸 표시는 요청 범위 밖이다.
 - 결정일: 2026-12-18
 
+### D21. Plasma가 저장한 Wi-Fi 비밀번호는 데몬의 비밀 에이전트가 사용자에게 묻는다
+
+- 결정: 데몬에 NetworkManager 비밀 에이전트(`WifiSecretAgent`, NetworkManagerQt `SecretAgent`,
+  id `org.pane.Settings.WifiSecretAgent`)를 둔다. `802-11-wireless-security`의 WPA-PSK/SAE 비밀번호 요청이
+  사용자 상호작용 허용(`AllowInteraction`/`RequestNew`)으로 오면 `PasswordRequested(ssid)`로 셸에 알리고, 셸의 Wi-Fi 페이지
+  비밀번호 칸으로 묻는다. 받은 비밀번호를 NetworkManager에 돌려주고, 그 연결이 활성화되면 연결의 psk를 psk-flags 0
+  (NetworkManager가 저장)으로 바꿔 다음부터는 묻지 않는다. 상호작용이 허용되지 않은 요청, 다른 종류의 비밀은 `NoSecrets`로 거절한다.
+- 이유: plasma-nm은 기본으로 비밀번호를 에이전트 소유(psk-flags 1)로 두고 KWallet에 보관하며, 연결할 때 KDE 세션에서만 도는
+  자기 비밀 에이전트가 건네준다(`plasma-nm/libs/editor/uiutils.cpp`, `kded/secretagent.cpp`). Pane 세션에는 그 에이전트가 없어
+  KDE에서 저장한 네트워크에 연결할 수 없었다. KWallet을 직접 읽는 방법(QtKeychain)은 의존성과 KWallet 실행이 필요해 택하지 않았다.
+  연결 성공 뒤에만 저장하는 이유는 틀린 비밀번호를 저장하지 않기 위해서다. 저장하면 그 연결은 KDE에서도 NetworkManager 저장 비밀번호로 동작한다.
+  (사용자 보고: "KDE에서 이미 등록된 네트워크 접속이 안돼", 2026-12-19)
+- 결정일: 2026-12-19
+
+### D22. Wi-Fi 새 연결은 계속 모든 사용자용으로 만들고 인증은 인증 창이 맡는다
+
+- 결정: `Connect`가 만드는 새 연결의 권한(permissions)은 지금처럼 비워 둔다(모든 사용자용). 이 동작은 polkit
+  `settings.modify.system`(기본 `auth_admin_keep`)이라 관리자 인증이 필요하며, `pane-polkit-agent`가 묻는다(PolkitAgent.md).
+- 이유: 사용자가 "내 계정용"으로 바꾸는 대신 인증 창을 먼저 만들라고 했다("인증창 기능부터 그럼 만들어야지", 2026-12-19).
+- 결정일: 2026-12-19
+
+### D23. Wi-Fi 목록 순서는 현재 연결 → 저장됨 → 나머지, 묶음 안은 이름순
+
+- 결정: 데몬 `GetNetworks`가 `NetworkOrder::sortNetworks`로 정렬해 보낸다.
+- 이유: NetworkManagerQt는 네트워크를 `QHash`에 두고 `networks()`가 그 순서를 그대로 돌려줘서(`wirelessdevice_p.h`),
+  목록이 갱신될 때마다 순서가 바뀌었다. 신호 세기 순은 세기가 계속 변해 다시 뒤섞이므로 쓰지 않는다.
+  (사용자 보고: "스캔 미친년마냥 도는거", 2026-12-19)
+- 결정일: 2026-12-19
+
+### D24. 목록 행마다 연결 상태와 실패 이유를 보여준다 (D20 대체)
+
+- 결정: `GetNetworks` 항목에 `state`, `error`를, Bluetooth `GetDevices` 항목에 `state`(`pairing`/`connecting`), `error`를 넣는다.
+  Wi-Fi 실패 이유는 장치 Failed 상태의 NetworkManager 이유를 사람이 읽는 문장으로 바꾼 것(비밀번호, 인증, IP 주소, 네트워크 없음,
+  그 밖은 이유 이름)이나 D-Bus 호출 오류(권한 없음 등)다. Bluetooth는 BlueZ 호출의 오류 문장이다. 새 시도를 하거나 연결에 성공하면 지운다.
+  셸은 행에 "Connecting…", "Connected", "Waiting for password…", "Pairing…", "Failed: <이유>"를 표시한다.
+  D20(실패는 로그에만)은 이 결정으로 바뀐다. 로그는 계속 남긴다.
+- 이유: 사용자 보고 "연결 상태를 알 수가 없어. 접속을 시도하고 있는지. 접속이 된 건지." (2026-12-19)
+- 결정일: 2026-12-19
+
 ## 미결 사항
 
 - 없음 (2026-12-18 기준).

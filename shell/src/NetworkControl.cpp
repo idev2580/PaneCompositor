@@ -9,6 +9,8 @@ NetworkControl::NetworkControl(QObject* parent)
     watch("WifiEnabledChanged", SLOT(reloadState()));
     watch("ActiveNetworkChanged", SLOT(reloadState()));
     watch("NetworksChanged", SLOT(reloadNetworks()));
+    watch("PasswordRequested", SLOT(reloadState()));
+    watch("PasswordRequestEnded", SLOT(reloadState()));
     reload();
 }
 void NetworkControl::reload() {
@@ -22,6 +24,7 @@ void NetworkControl::reloadState() {
     const QVariantMap map = qdbus_cast<QVariantMap>(active);
     activeSsid_ = map.value(QStringLiteral("ssid")).toString();
     activeState_ = map.value(QStringLiteral("state"), QStringLiteral("disconnected")).toString();
+    passwordRequestSsid_ = call("GetPasswordRequest").toString();
     Q_EMIT stateChanged();
 }
 void NetworkControl::reloadNetworks() {
@@ -38,5 +41,11 @@ bool NetworkControl::connectTo(const QString& ssid, const QString& password) {
 }
 void NetworkControl::disconnectNetwork() {
     call("Disconnect");
+}
+bool NetworkControl::providePassword(const QString& password) {
+    return call("ProvidePassword", {passwordRequestSsid_, password}).toBool();
+}
+void NetworkControl::cancelPasswordRequest() {
+    call("CancelPasswordRequest", {passwordRequestSsid_});
 }
 }

@@ -17,12 +17,16 @@ NetworkManagerQt로 NetworkManager를 제어한다. 첫 번째 Wi-Fi 장치만 �
 | `GetWifiAvailable() → b` | Wi-Fi 장치가 있고 하드웨어 스위치가 켜져 있음 |
 | `GetWifiEnabled() → b` / `SetWifiEnabled(b) → b` | 무선 켜기/끄기 (`NetworkManager::setWirelessEnabled`) |
 | `GetActiveNetwork() → a{sv}` | `ssid`(s), `strength`(i, %), `state`(s: `disconnected`/`connecting`/`connected`). 없으면 빈 맵 |
-| `GetNetworks() → aa{sv}` | `ssid`, `strength`, `secured`(b), `known`(b, 저장된 프로필 있음), `active`(b). 숨김 SSID 제외 |
+| `GetNetworks() → aa{sv}` | `ssid`, `strength`, `secured`(b), `known`(b, 저장된 프로필 있음), `active`(b, 장치의 현재 연결: 연결 중 또는 연결됨), `state`(s: `connecting`/`connected`/빈 문자열), `error`(s: 그 SSID의 마지막 실패 이유, 없으면 빈 문자열). 숨김 SSID 제외. 순서: 현재 연결 → 저장됨 → 나머지, 묶음 안은 SSID 이름순 |
 | `RequestScan() → b` | 스캔 요청 |
 | `Connect(s ssid, s password) → b` | 저장된 프로필이 있으면 그것을 활성화(비밀번호 무시). 없으면 새 프로필 생성 후 활성화. 보안 AP에 빈 비밀번호면 `false` |
 | `Disconnect() → b` | 현재 연결 해제 |
+| `GetPasswordRequest() → s` | NetworkManager가 비밀번호를 요청해 기다리는 SSID (없으면 빈 문자열) |
+| `ProvidePassword(s ssid, s password) → b` | 그 요청에 비밀번호로 답한다. 연결에 성공하면 비밀번호를 NetworkManager 저장(psk-flags 0)으로 바꾼다 |
+| `CancelPasswordRequest(s ssid) → b` | 그 요청을 취소한다 |
 
-시그널: `WifiAvailableChanged()`, `WifiEnabledChanged()`, `ActiveNetworkChanged()`, `NetworksChanged()`
+시그널: `WifiAvailableChanged()`, `WifiEnabledChanged()`, `ActiveNetworkChanged()`, `NetworksChanged()`,
+`PasswordRequested(s ssid)`, `PasswordRequestEnded()`
 
 - `ActiveNetworkChanged`는 `GetActiveNetwork()` 값이 실제로 바뀌었을 때만 보낸다.
 - `NetworksChanged`는 첫 변경 후 300ms 동안의 변경을 모아 한 번 보낸다 (스캔은 AP마다 따로 알려온다).
@@ -39,7 +43,7 @@ BluezQt로 BlueZ를 제어한다. 첫 번째 어댑터를 다룬다. 데몬은 �
 | `GetAvailable() → b` | BlueZ 동작 중이고 어댑터 있음 |
 | `GetPowered() → b` / `SetPowered(b) → b` | 어댑터 전원. 켤 때 rfkill soft block이면 해제 |
 | `GetDiscovering() → b`, `StartDiscovery() → b`, `StopDiscovery() → b` | 장치 검색 |
-| `GetDevices() → aa{sv}` | `address`, `name`, `icon`(freedesktop 아이콘 이름), `paired`, `connected` |
+| `GetDevices() → aa{sv}` | `address`, `name`, `icon`(freedesktop 아이콘 이름), `paired`, `connected`, `state`(s: `pairing`/`connecting`/빈 문자열), `error`(s: 마지막 페어링·연결·해제·삭제 실패 이유) |
 | `Pair(s address) → b` | 페어링. 성공하면 신뢰(trusted) 지정 후 연결 |
 | `Connect(s) → b`, `Disconnect(s) → b`, `Forget(s) → b` | 연결/해제/페어링 정보 삭제 |
 | `ReplyPairing(s address, b accept) → b` | `PairingRequested`(kind `confirm`/`authorize`)에 대한 답 |

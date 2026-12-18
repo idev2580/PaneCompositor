@@ -4,13 +4,23 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // Wi-Fi network list inside the control panel. Saved networks connect
-// directly; new secured networks ask for a password first.
+// directly; new secured networks ask for a password first. When
+// NetworkManager asks for the password of a saved network (one saved by
+// Plasma, for example), the same password box asks for it. Each row shows
+// whether it is connecting, connected, or why the last attempt failed.
 ColumnLayout {
     id: wifiPage
     required property var network
     signal backRequested()
     spacing: 8
+    // New network chosen by the user that needs a password.
     property string pendingSsid: ""
+    readonly property string requestedSsid: network.passwordRequestSsid
+    readonly property string passwordSsid: requestedSsid !== "" ? requestedSsid : pendingSsid
+    onRequestedSsidChanged: if (requestedSsid !== "") {
+        passwordField.text = ""
+        passwordField.forceActiveFocus()
+    }
     Component.onCompleted: network.scan()
     RowLayout {
         Layout.fillWidth: true
@@ -29,11 +39,33 @@ ColumnLayout {
         clip: true
         model: wifiPage.network.enabled ? wifiPage.network.networks : []
         delegate: ItemDelegate {
+            id: networkRow
             required property var modelData
             width: ListView.view.width
-            text: modelData.ssid + (modelData.secured ? " \uD83D\uDD12" : "")
-                + "  " + modelData.strength + "%"
-                + (modelData.active ? qsTr("  (connected)") : "")
+            contentItem: ColumnLayout {
+                spacing: 2
+                Label {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: networkRow.modelData.ssid
+                        + (networkRow.modelData.secured ? " \uD83D\uDD12" : "")
+                        + "  " + networkRow.modelData.strength + "%"
+                }
+                Label {
+                    objectName: "networkStatus"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    visible: text !== ""
+                    color: networkRow.modelData.error ? "#d32f2f" : palette.text
+                    text: networkRow.modelData.state === "connected" ? qsTr("Connected")
+                        : networkRow.modelData.state === "connecting"
+                            ? (wifiPage.requestedSsid === networkRow.modelData.ssid
+                                ? qsTr("Waiting for password\u2026") : qsTr("Connecting\u2026"))
+                        : networkRow.modelData.error ? qsTr("Failed: %1").arg(networkRow.modelData.error)
+                        : ""
+                }
+            }
             onClicked: {
                 if (modelData.active) {
                     wifiPage.network.disconnectNetwork()
@@ -49,9 +81,9 @@ ColumnLayout {
     }
     ColumnLayout {
         objectName: "wifiPassword"
-        visible: wifiPage.pendingSsid !== ""
+        visible: wifiPage.passwordSsid !== ""
         Layout.fillWidth: true
-        Label { text: qsTr("Password for %1").arg(wifiPage.pendingSsid) }
+        Label { text: qsTr("Password for %1").arg(wifiPage.passwordSsid) }
         TextField {
             id: passwordField
             Layout.fillWidth: true
@@ -59,14 +91,25 @@ ColumnLayout {
             onAccepted: connectButton.clicked()
         }
         RowLayout {
-            Button { text: qsTr("Cancel"); onClicked: wifiPage.pendingSsid = "" }
+            Button {
+                text: qsTr("Cancel")
+                onClicked: {
+                    if (wifiPage.requestedSsid !== "") wifiPage.network.cancelPasswordRequest()
+                    else wifiPage.pendingSsid = ""
+                }
+            }
             Button {
                 id: connectButton
                 text: qsTr("Connect")
                 enabled: passwordField.text.length > 0
                 onClicked: {
-                    wifiPage.network.connectTo(wifiPage.pendingSsid, passwordField.text)
-                    wifiPage.pendingSsid = ""
+                    if (wifiPage.requestedSsid !== "") {
+                        wifiPage.network.providePassword(passwordField.text)
+                    } else {
+                        wifiPage.network.connectTo(wifiPage.pendingSsid, passwordField.text)
+                        wifiPage.pendingSsid = ""
+                    }
+                    passwordField.text = ""
                 }
             }
         }

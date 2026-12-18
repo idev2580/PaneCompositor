@@ -27,6 +27,8 @@ qt_add_executable(pane-settings-daemon
     src/ShellService.cpp
     src/OutputKind.cpp
     src/NetworkService.cpp
+    src/NetworkOrder.cpp
+    src/WifiSecretAgent.cpp
     src/BluetoothService.cpp
     src/PairingAgent.cpp
     src/BrightnessScale.cpp
@@ -49,6 +51,8 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/OutputKind.hpp
     include/pane/daemon/CompositorConfigKeys.hpp
     include/pane/daemon/NetworkService.hpp
+    include/pane/daemon/NetworkOrder.hpp
+    include/pane/daemon/WifiSecretAgent.hpp
     include/pane/daemon/BluetoothService.hpp
     include/pane/daemon/PairingAgent.hpp
     include/pane/daemon/BrightnessScale.hpp
@@ -164,4 +168,13 @@ if(BUILD_TESTING)
     target_include_directories(pane-compositor-config-keys-test PRIVATE include)
     target_link_libraries(pane-compositor-config-keys-test PRIVATE Qt6::Test Qt6::Core)
     add_test(NAME pane-compositor-config-keys COMMAND pane-compositor-config-keys-test)
+
+    qt_add_executable(pane-network-order-test
+        tests/NetworkOrderTest.cpp
+        src/NetworkOrder.cpp
+        include/pane/daemon/NetworkOrder.hpp
+    )
+    target_include_directories(pane-network-order-test PRIVATE include)
+    target_link_libraries(pane-network-order-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-network-order COMMAND pane-network-order-test)
 endif()

@@ -105,14 +105,32 @@ void BluetoothService::scheduleDevicesChanged() {
 	}
 }
 
-void BluetoothService::logFailure(BluezQt::PendingCall* call, const QString& what) {
+void BluetoothService::watchCall(BluezQt::PendingCall* call, const QString& what,
+	const QString& address, const QString& state) {
+	setState(address, state);
 	connect(call, &BluezQt::PendingCall::finished, this,
-		[what](BluezQt::PendingCall* done) {
+		[this, what, address](BluezQt::PendingCall* done) {
+			setState(address, {});
 			if (done->error()) {
 				qWarning() << "Bluetooth:" << what
 						   << "failed:" << done->errorText();
+				errors_.insert(address, done->errorText());
+				scheduleDevicesChanged();
 			}
 		});
+}
+
+void BluetoothService::setState(const QString& address, const QString& state) {
+	if (states_.value(address) == state) {
+		return;
+	}
+	if (state.isEmpty()) {
+		states_.remove(address);
+	} else {
+		states_.insert(address, state);
+		errors_.remove(address);
+	}
+	scheduleDevicesChanged();
 }
 
 BluezQt::AdapterPtr BluetoothService::adapter() const {
@@ -178,6 +196,8 @@ QList<QVariantMap> BluetoothService::GetDevices() {
 			{QStringLiteral("icon"), device->icon()},
 			{QStringLiteral("paired"), device->isPaired()},
 			{QStringLiteral("connected"), device->isConnected()},
+			{QStringLiteral("state"), states_.value(device->address())},
+			{QStringLiteral("error"), errors_.value(device->address())},
 		});
 	}
 	return result;
@@ -189,17 +209,18 @@ bool BluetoothService::Pair(const QString& address) {
 		return false;
 	}
 	BluezQt::PendingCall* call = device->pair();
+	watchCall(call, QStringLiteral("pairing ") + address, address,
+		QStringLiteral("pairing"));
 	connect(call, &BluezQt::PendingCall::finished, this,
 		[this, device](BluezQt::PendingCall* done) {
 			if (done->error()) {
-				qWarning() << "Bluetooth: pairing failed for"
-						   << device->address() << done->errorText();
-				return;
+				return; // reported by watchCall
 			}
 			// A device the user chose to pair reconnects without asking.
 			device->setTrusted(true);
-			logFailure(device->connectToDevice(),
-				QStringLiteral("connecting ") + device->address());
+			watchCall(device->connectToDevice(),
+				QStringLiteral("connecting ") + device->address(),
+				device->address(), QStringLiteral("connecting"));
 		});
 	return true;
 }
@@ -209,8 +230,8 @@ bool BluetoothService::Connect(const QString& address) {
 	if (!device) {
 		return false;
 	}
-	logFailure(device->connectToDevice(),
-		QStringLiteral("connecting ") + address);
+	watchCall(device->connectToDevice(), QStringLiteral("connecting ") + address,
+		address, QStringLiteral("connecting"));
 	return true;
 }
 
@@ -219,8 +240,8 @@ bool BluetoothService::Disconnect(const QString& address) {
 	if (!device) {
 		return false;
 	}
-	logFailure(device->disconnectFromDevice(),
-		QStringLiteral("disconnecting ") + address);
+	watchCall(device->disconnectFromDevice(),
+		QStringLiteral("disconnecting ") + address, address, {});
 	return true;
 }
 
@@ -229,8 +250,8 @@ bool BluetoothService::Forget(const QString& address) {
 	if (!device || !device->adapter()) {
 		return false;
 	}
-	logFailure(device->adapter()->removeDevice(device),
-		QStringLiteral("forgetting ") + address);
+	watchCall(device->adapter()->removeDevice(device),
+		QStringLiteral("forgetting ") + address, address, {});
 	return true;
 }
 

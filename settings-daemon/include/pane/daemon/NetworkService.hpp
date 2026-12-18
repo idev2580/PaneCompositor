@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDBusPendingCall>
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QSharedPointer>
@@ -14,6 +15,8 @@ class WirelessDevice;
 }
 
 namespace pane::daemon {
+
+class WifiSecretAgent;
 
 // Session-bus endpoint: org.pane.Settings.Network at
 // /org/pane/Settings/Network. Wraps NetworkManager through
@@ -35,21 +38,33 @@ public slots:
 	bool SetWifiEnabled(bool enabled);
 	// Keys: ssid (s), strength (i, percent), state (s: "disconnected",
 	// "connecting", "connected"). Empty map without an active network.
+	// The SSID comes from the active connection, so it is known while
+	// connecting, before an access point is associated.
 	QVariantMap GetActiveNetwork();
-	// One map per visible network. Keys: ssid (s), strength (i),
-	// secured (b), known (b, a saved profile exists), active (b).
+	// One map per visible network, sorted (NetworkOrder.hpp). Keys:
+	// ssid (s), strength (i), secured (b), known (b, a saved profile
+	// exists), active (b, the device's current connection, connecting
+	// or connected), state (s: "connecting", "connected" or ""), error
+	// (s: why the last attempt for this SSID failed, or "").
 	QList<QVariantMap> GetNetworks();
 	bool RequestScan();
 	// Activates the saved profile for ssid if one exists (password is
 	// ignored); otherwise creates a new profile with the password.
 	bool Connect(const QString& ssid, const QString& password);
 	bool Disconnect();
+	// SSID waiting for a password asked by NetworkManager (for example a
+	// network saved by Plasma, whose password Pane cannot read), or "".
+	QString GetPasswordRequest();
+	bool ProvidePassword(const QString& ssid, const QString& password);
+	bool CancelPasswordRequest(const QString& ssid);
 
 signals:
 	void WifiAvailableChanged();
 	void WifiEnabledChanged();
 	void ActiveNetworkChanged();
 	void NetworksChanged();
+	void PasswordRequested(const QString& ssid);
+	void PasswordRequestEnded();
 
 private:
 	void attachDevice();
@@ -60,14 +75,22 @@ private:
 	// Emits ActiveNetworkChanged only when GetActiveNetwork() differs from
 	// the last emitted value.
 	void updateActiveNetwork();
-	// Logs the error of an asynchronous NetworkManager call, if any.
-	void logFailure(const QDBusPendingCall& call, const QString& what);
+	// Logs the error of an asynchronous NetworkManager call, if any, and
+	// records it as the failure of ssid.
+	void watchCall(const QDBusPendingCall& call, const QString& what,
+		const QString& ssid);
+	void handleDeviceState(int newState, int reason);
 
 	QSharedPointer<NetworkManager::WirelessDevice> device_;
 	// Collects bursts of list changes (a scan reports each access point
 	// separately) into one NetworksChanged.
 	QTimer* networksTimer_;
 	QVariantMap lastActive_;
+	WifiSecretAgent* secretAgent_;
+	// SSID of the connection the device is activating or has activated.
+	QString deviceSsid_;
+	// Last failure text by SSID; cleared on a new attempt or success.
+	QHash<QString, QString> failures_;
 };
 
 } // namespace pane::daemon
