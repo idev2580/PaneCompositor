@@ -33,6 +33,7 @@ QtObject {
             height: shell.barHeight
             applications: shell.applications
             windows: shell.windows
+            network: shell.network
             portrait: modelData.portrait
             positionTop: shell.barOnTop
             targetWidth: modelData.width

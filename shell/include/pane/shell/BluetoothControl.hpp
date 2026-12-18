@@ -13,6 +13,8 @@ class BluetoothControl final : public SettingsClient {
     Q_PROPERTY(bool powered READ powered NOTIFY stateChanged)
     Q_PROPERTY(bool discovering READ discovering NOTIFY stateChanged)
     Q_PROPERTY(QAbstractItemModel* devices READ devices CONSTANT)
+    // Number of devices currently connected.
+    Q_PROPERTY(int connectedCount READ connectedCount NOTIFY connectedCountChanged)
     Q_PROPERTY(QVariantMap pairingRequest READ pairingRequest NOTIFY pairingRequestChanged)
 public:
     explicit BluetoothControl(QObject* parent = nullptr);
@@ -20,6 +22,7 @@ public:
     bool powered() const { return powered_; }
     bool discovering() const { return discovering_; }
     QAbstractItemModel* devices() const { return devices_; }
+    int connectedCount() const { return connectedCount_; }
     QVariantMap pairingRequest() const { return pairingRequest_; }
     Q_INVOKABLE void setPowered(bool powered);
     Q_INVOKABLE void startDiscovery();
@@ -32,6 +35,7 @@ public:
 Q_SIGNALS:
     void stateChanged();
     void pairingRequestChanged();
+    void connectedCountChanged();
 protected:
     void reload() override;
 private Q_SLOTS:
@@ -44,6 +48,7 @@ private:
     bool powered_{false};
     bool discovering_{false};
     KeyedListModel* devices_;
+    int connectedCount_{0};
     QVariantMap pairingRequest_;
 };
 }

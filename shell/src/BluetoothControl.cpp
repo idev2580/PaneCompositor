@@ -28,6 +28,14 @@ void BluetoothControl::reloadState() {
 }
 void BluetoothControl::reloadDevices() {
     devices_->setRows(callMapList("GetDevices"));
+    int connected = 0;
+    for (const QVariantMap& row : devices_->rows()) {
+        if (row.value(QStringLiteral("connected")).toBool()) ++connected;
+    }
+    if (connected != connectedCount_) {
+        connectedCount_ = connected;
+        Q_EMIT connectedCountChanged();
+    }
 }
 void BluetoothControl::setPowered(bool powered) { call("SetPowered", {powered}); }
 void BluetoothControl::startDiscovery() { call("StartDiscovery"); }

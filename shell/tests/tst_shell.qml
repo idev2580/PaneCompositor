@@ -78,6 +78,7 @@ TestCase {
         property bool enabled: true
         property string activeSsid: ""
         property string activeState: "disconnected"
+        property int activeStrength: 0
         property var networks: [{ssid: "Home", strength: 80, secured: true, known: false, active: false, state: "", error: ""}]
         property string passwordRequestSsid: ""
         property var calls: []
@@ -94,6 +95,7 @@ TestCase {
         property bool powered: false
         property bool discovering: false
         property var devices: []
+        property int connectedCount: 0
         property var pairingRequest: ({})
         property var calls: []
         function setPowered(value) { calls.push("powered:" + value); powered = value }
@@ -265,6 +267,26 @@ TestCase {
         bluetooth.devices = []
         bluetooth.powered = false
         bluetooth.calls = []
+    }
+    function test_statusShowsNetworkAndBluetooth() {
+        const icon = findChild(shell.topBar, "wifiStatusIcon")
+        network.activeState = "connected"
+        network.activeSsid = "Home"
+        network.activeStrength = 80
+        compare(icon.status, "connected")
+        compare(icon.bars, 3)
+        network.enabled = false
+        compare(icon.status, "off")
+        network.enabled = true
+        bluetooth.connectedCount = 2
+        shell.toggleControls()
+        compare(findChild(shell.controls, "wifiDetail").text, "Home")
+        compare(findChild(shell.controls, "bluetoothDetail").text, "2 connected")
+        shell.controls.hide()
+        network.activeState = "disconnected"
+        network.activeSsid = ""
+        network.activeStrength = 0
+        bluetooth.connectedCount = 0
     }
     function test_panelsAreMutuallyExclusive() {
         toggleLauncher()

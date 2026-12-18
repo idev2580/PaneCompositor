@@ -24,6 +24,7 @@ void NetworkControl::reloadState() {
     const QVariantMap map = qdbus_cast<QVariantMap>(active);
     activeSsid_ = map.value(QStringLiteral("ssid")).toString();
     activeState_ = map.value(QStringLiteral("state"), QStringLiteral("disconnected")).toString();
+    activeStrength_ = map.value(QStringLiteral("strength")).toInt();
     passwordRequestSsid_ = call("GetPasswordRequest").toString();
     Q_EMIT stateChanged();
 }

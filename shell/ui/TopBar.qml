@@ -8,6 +8,8 @@ PanelWindow {
     color: shellBackground
     required property var applications
     required property var windows
+    // Wi-Fi state for the status button (NetworkControl).
+    required property var network
     // Driven by BarScreens per target screen: orientation and width follow
     // the compositor output data, so rotation updates live.
     required property bool portrait
@@ -36,10 +38,22 @@ PanelWindow {
             onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
         }
         ClockWidget { visible: !bar.portrait }
+        // Opens the quick controls; shows the Wi-Fi state instead of a label.
         Button {
             objectName: "controlsButton"
-            text: qsTr("Controls")
+            Accessible.name: qsTr("Quick Controls")
+            flat: true
             onClicked: bar.controlsRequested()
+            contentItem: WifiStatusIcon {
+                objectName: "wifiStatusIcon"
+                color: bar.palette.buttonText
+                status: !bar.network.available || !bar.network.enabled ? "off"
+                    : bar.network.activeState === "connected" ? "connected"
+                    : bar.network.activeState === "connecting" ? "connecting"
+                    : "disconnected"
+                // Same steps as 0-3 bars: <25 none, <50 one, <75 two, else three.
+                bars: Math.min(3, Math.floor((bar.network.activeStrength || 0) / 25))
+            }
         }
     }
     Rectangle {

@@ -31,7 +31,6 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Label { text: qsTr("Quick Controls"); font.bold: true; Layout.fillWidth: true }
-                Button { text: qsTr("Close"); onClicked: panel.hide() }
             }
             GridLayout {
                 columns: 2
@@ -40,8 +39,33 @@ PanelWindow {
                     Layout.fillWidth: true
                     spacing: 0
                     Button {
+                        id: wifiToggle
                         objectName: "wifiToggle"
                         text: qsTr("Wi-Fi")
+                        // Second, smaller line: the network in use.
+                        readonly property string detail: panel.network.activeState === "connected"
+                            ? panel.network.activeSsid
+                            : panel.network.activeState === "connecting"
+                                ? qsTr("Connecting to %1\u2026").arg(panel.network.activeSsid) : ""
+                        contentItem: ColumnLayout {
+                            spacing: 0
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: wifiToggle.text
+                                color: wifiToggle.palette.buttonText
+                            }
+                            Label {
+                                objectName: "wifiDetail"
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                visible: text !== ""
+                                elide: Text.ElideRight
+                                font.pixelSize: 11
+                                text: wifiToggle.detail
+                                color: wifiToggle.palette.buttonText
+                            }
+                        }
                         checkable: true
                         checked: panel.network.enabled
                         enabled: panel.network.available
@@ -59,8 +83,30 @@ PanelWindow {
                     Layout.fillWidth: true
                     spacing: 0
                     Button {
+                        id: bluetoothToggle
                         objectName: "bluetoothToggle"
                         text: qsTr("Bluetooth")
+                        // Second, smaller line: how many devices are connected.
+                        readonly property string detail: panel.bluetooth.connectedCount > 0
+                            ? qsTr("%n connected", "", panel.bluetooth.connectedCount) : ""
+                        contentItem: ColumnLayout {
+                            spacing: 0
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: bluetoothToggle.text
+                                color: bluetoothToggle.palette.buttonText
+                            }
+                            Label {
+                                objectName: "bluetoothDetail"
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                visible: text !== ""
+                                font.pixelSize: 11
+                                text: bluetoothToggle.detail
+                                color: bluetoothToggle.palette.buttonText
+                            }
+                        }
                         checkable: true
                         checked: panel.bluetooth.powered
                         enabled: panel.bluetooth.available

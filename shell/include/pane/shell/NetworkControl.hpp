@@ -13,6 +13,7 @@ class NetworkControl final : public SettingsClient {
     Q_PROPERTY(bool enabled READ enabled NOTIFY stateChanged)
     Q_PROPERTY(QString activeSsid READ activeSsid NOTIFY stateChanged)
     Q_PROPERTY(QString activeState READ activeState NOTIFY stateChanged)
+    Q_PROPERTY(int activeStrength READ activeStrength NOTIFY stateChanged)
     Q_PROPERTY(QAbstractItemModel* networks READ networks CONSTANT)
     Q_PROPERTY(QString passwordRequestSsid READ passwordRequestSsid NOTIFY stateChanged)
 public:
@@ -21,6 +22,7 @@ public:
     bool enabled() const { return enabled_; }
     QString activeSsid() const { return activeSsid_; }
     QString activeState() const { return activeState_; }
+    int activeStrength() const { return activeStrength_; }
     QAbstractItemModel* networks() const { return networks_; }
     QString passwordRequestSsid() const { return passwordRequestSsid_; }
     Q_INVOKABLE void setEnabled(bool enabled);
@@ -42,6 +44,7 @@ private:
     bool enabled_{false};
     QString activeSsid_;
     QString activeState_;
+    int activeStrength_{0};
     QString passwordRequestSsid_;
     KeyedListModel* networks_;
 };
