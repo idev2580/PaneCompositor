@@ -12,6 +12,9 @@
 namespace pane {
 namespace {
 constexpr double restoreDragDistance = 8.0;
+// Height of the top-edge maximize trigger when no TopBar is reserved there;
+// matches the shell bar height.
+constexpr int topEdgeTrigger = 44;
 }
 
 Cursor::Cursor(Server& server) noexcept
@@ -274,9 +277,12 @@ void Cursor::updateMaximizePreview() {
 		const auto& geometry = grabbedView_->toplevel()->base->geometry;
 		const bool overlapsOutput = node.x < full.x + full.width &&
 			node.x + geometry.width > full.x && node.y + geometry.height > full.y;
-		windowAtBoundary = overlapsOutput && node.y <= target.y;
-		// The reserved TopBar is the trigger; without one, use the topmost pixel.
-		pointerAtBoundary = cursor_->y <= target.y || cursor_->y < full.y + 1.0;
+		// The trigger is the reserved TopBar. When the bar is elsewhere (e.g.
+		// at the bottom), use a band of the same height at the top edge: a
+		// single top pixel is practically unreachable by touch.
+		const int triggerBottom = std::max(target.y, full.y + topEdgeTrigger);
+		windowAtBoundary = overlapsOutput && node.y <= triggerBottom;
+		pointerAtBoundary = cursor_->y <= triggerBottom;
 	}
 	maximizeGesture_.update(windowAtBoundary, pointerAtBoundary);
 	if (maximizeGesture_.armed()) {
