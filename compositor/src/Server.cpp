@@ -64,7 +64,7 @@ bool Server::initialize() {
 		return false;
 	}
 
-	backend_ = wlr_backend_autocreate(eventLoop_, nullptr);
+	backend_ = wlr_backend_autocreate(eventLoop_, &session_);
 	if (!backend_) {
 		return false;
 	}
@@ -544,6 +544,16 @@ void Server::emitOutputsChanged() {
 	if (displayDbus_) {
 		displayDbus_->emitOutputsChanged();
 	}
+}
+
+bool Server::changeVt(unsigned vt) {
+	if (!session_) {
+		return false;
+	}
+	if (!wlr_session_change_vt(session_, vt)) {
+		wlr_log(WLR_ERROR, "Failed to switch to VT %u", vt);
+	}
+	return true;
 }
 
 void Server::toggleLauncher() {

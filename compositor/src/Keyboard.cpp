@@ -52,6 +52,12 @@ bool Keyboard::handleShortcut(std::uint32_t keysym) {
 		server_.toggleLauncher();
 		return true;
 	}
+	// The default xkeyboard-config keymap (srvr_ctrl(fkey2vt)) turns
+	// Ctrl+Alt+F<N> into the XF86Switch_VT_<N> keysym.
+	if (keysym >= XKB_KEY_XF86Switch_VT_1 &&
+			keysym <= XKB_KEY_XF86Switch_VT_12) {
+		return server_.changeVt(keysym - XKB_KEY_XF86Switch_VT_1 + 1);
+	}
 	const std::uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard_);
 	if ((modifiers & WLR_MODIFIER_ALT) == 0U) {
 		return false;
