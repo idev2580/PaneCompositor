@@ -285,6 +285,19 @@
 - 이유: 사용자 요구 "Quick Control 옆에 Close 버튼도 제거해야 한다" (2026-12-19).
 - 결정일: 2026-12-19
 
+### D28. 비밀 에이전트는 Plasma가 키체인에 저장한 비밀번호를 먼저 읽는다 (D21 일부 대체)
+
+- 결정: 데몬이 QtKeychain(Qt6Keychain)으로 plasma-nm과 같은 항목을 읽는다. 서비스 "Network Management",
+  키 `{<연결 uuid>};<setting 이름>`, 값은 JSON(`{"psk":"..."}`, `{"password":"..."}`)이다(`WifiStoredSecrets`).
+  `WifiSecretAgent`는 `802-11-wireless-security`(WPA-PSK/SAE)와 `802-1x`(EAP 비밀번호) 요청에 대해, `RequestNew`가 아니면
+  먼저 키체인을 읽고 `Setting::needSecrets()`가 비면 그대로 답한다. 없거나 부족할 때만 D21처럼 사용자에게 묻는다
+  (802-1x는 `password` 칸). D21의 "KWallet을 직접 읽지 않는다"는 이 결정으로 바뀐다. 입력받은 비밀번호를 연결 성공 뒤
+  NetworkManager에 저장(flags 0)하는 동작은 그대로 두고, 802-1x `password`에도 같게 적용한다.
+- 이유: 태블릿 확인 결과 Plasma 저장 네트워크는 모두 psk-flags=1이고 비밀번호는 KWallet에 있었다. Welcome_KAIST(PEAP)는
+  에이전트가 802-1x를 거절해 "Wrong or missing password"로 실패했다. 사용자 요구 "등록된 네트워크인데 왜 내가 네트워크 비번을 또 넣어",
+  라이브러리 승인 "qt6 keychain 써 그러면." (2026-12-19). plasma-nm `kded/secretagent.cpp`가 같은 방식으로 읽는다.
+- 결정일: 2026-12-19
+
 ## 미결 사항
 
 - 없음 (2026-12-18 기준).
@@ -296,3 +309,5 @@
 - NetworkManagerQt: https://api.kde.org/frameworks/networkmanager-qt/html/namespaceNetworkManager.html
 - BluezQt Adapter: https://api.kde.org/frameworks/bluez-qt/html/classBluezQt_1_1Adapter.html
 - ddcutil-service: https://manpages.opensuse.org/Tumbleweed/ddcutil-service/ddcutil-service.1.en.html
+- QtKeychain: https://github.com/frankosterfeld/qtkeychain
+- plasma-nm secret agent: https://invent.kde.org/plasma/plasma-nm/-/blob/master/kded/secretagent.cpp

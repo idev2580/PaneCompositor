@@ -10,17 +10,19 @@
 
 namespace pane::daemon {
 
-// NetworkManager secret agent for Wi-Fi passwords (WPA-PSK and SAE) of
-// the session. NetworkManager asks agents for secrets it does not store
-// itself, for example the password of a network saved by Plasma
-// (psk-flags "agent-owned", kept in KWallet by Plasma's own agent, which
-// does not run in Pane). See docs/design/ControlPanel.md D21.
+// NetworkManager secret agent for Wi-Fi passwords (WPA-PSK/SAE "psk" and
+// 802.1X "password") of the session. NetworkManager asks agents for
+// secrets it does not store itself, for example the password of a
+// network saved by Plasma (flags "agent-owned", kept in the keyring by
+// Plasma's own agent, which does not run in Pane).
 //
-// When NetworkManager allows user interaction, the request is passed on
-// through passwordRequested() and answered by providePassword() or
-// cancelPassword(). After the connection activates with that password,
-// the password is written back into the connection with psk-flags 0
-// (stored by NetworkManager), so it is not asked again.
+// The agent first reads the password Plasma stored in the keyring
+// (QtKeychain, WifiStoredSecrets; docs/design/ControlPanel.md D28). Only
+// when there is none and NetworkManager allows user interaction, the
+// request is passed on through passwordRequested() and answered by
+// providePassword() or cancelPassword(). After the connection activates
+// with an entered password, it is written back into the connection with
+// flags 0 (stored by NetworkManager), so it is not asked again (D21).
 class WifiSecretAgent final : public NetworkManager::SecretAgent {
 	Q_OBJECT
 
@@ -53,16 +55,30 @@ public slots:
 private:
 	struct Pending {
 		QDBusMessage message;
+		NMVariantMapMap connection;
 		QString connectionPath;
 		QString settingName;
 		QString ssid;
+		uint flags = 0;
+		quint64 serial = 0;
 	};
+	struct Entered {
+		QString settingName;
+		QString password;
+	};
+	// Asks the user through passwordRequested() when NetworkManager
+	// allows it, otherwise answers NoSecrets.
+	void askOrFail();
 	void endPending(Error error, const QString& explanation);
 
 	std::optional<Pending> pending_;
+	// True once pending_ was passed on to the user (not while the
+	// keyring is still being read).
+	bool asking_ = false;
+	quint64 requestSerial_ = 0;
 	// Passwords entered by the user, by connection path, to be stored
 	// once that connection activates.
-	QHash<QString, QString> toStore_;
+	QHash<QString, Entered> toStore_;
 };
 
 } // namespace pane::daemon

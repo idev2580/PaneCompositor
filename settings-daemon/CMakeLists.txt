@@ -7,6 +7,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus)
 # Quick control backends (docs/design/ControlPanel.md D8/D9/D11).
 find_package(KF6NetworkManagerQt REQUIRED)
 find_package(KF6BluezQt REQUIRED)
+find_package(Qt6Keychain CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBPULSE REQUIRED IMPORTED_TARGET libpulse)
 qt_standard_project_setup(REQUIRES 6.8)
@@ -29,6 +30,7 @@ qt_add_executable(pane-settings-daemon
     src/NetworkService.cpp
     src/NetworkOrder.cpp
     src/WifiSecretAgent.cpp
+    src/WifiStoredSecrets.cpp
     src/BluetoothService.cpp
     src/PairingAgent.cpp
     src/BrightnessScale.cpp
@@ -53,6 +55,7 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/NetworkService.hpp
     include/pane/daemon/NetworkOrder.hpp
     include/pane/daemon/WifiSecretAgent.hpp
+    include/pane/daemon/WifiStoredSecrets.hpp
     include/pane/daemon/BluetoothService.hpp
     include/pane/daemon/PairingAgent.hpp
     include/pane/daemon/BrightnessScale.hpp
@@ -77,7 +80,7 @@ target_compile_options(pane-settings-daemon PRIVATE
 )
 target_include_directories(pane-settings-daemon PRIVATE include)
 target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus
-    KF6::NetworkManagerQt KF6::BluezQt PkgConfig::LIBPULSE)
+    KF6::NetworkManagerQt KF6::BluezQt Qt6Keychain::Qt6Keychain PkgConfig::LIBPULSE)
 
 install(TARGETS pane-settings-daemon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
@@ -177,4 +180,14 @@ if(BUILD_TESTING)
     target_include_directories(pane-network-order-test PRIVATE include)
     target_link_libraries(pane-network-order-test PRIVATE Qt6::Test Qt6::Core)
     add_test(NAME pane-network-order COMMAND pane-network-order-test)
+
+    qt_add_executable(pane-wifi-stored-secrets-test
+        tests/WifiStoredSecretsTest.cpp
+        src/WifiStoredSecrets.cpp
+        include/pane/daemon/WifiStoredSecrets.hpp
+    )
+    target_include_directories(pane-wifi-stored-secrets-test PRIVATE include)
+    target_link_libraries(pane-wifi-stored-secrets-test PRIVATE Qt6::Test Qt6::Core
+        KF6::NetworkManagerQt)
+    add_test(NAME pane-wifi-stored-secrets COMMAND pane-wifi-stored-secrets-test)
 endif()
