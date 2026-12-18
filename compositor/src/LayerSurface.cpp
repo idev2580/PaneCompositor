@@ -11,7 +11,8 @@ LayerSurface::LayerSurface(Server& server,
 	  commitListener_{this, &LayerSurface::handleCommit},
 	  mapListener_{this, &LayerSurface::handleMap},
 	  unmapListener_{this, &LayerSurface::handleUnmap},
-	  destroyListener_{this, &LayerSurface::handleDestroy} {}
+	  destroyListener_{this, &LayerSurface::handleDestroy},
+	  outputDestroyListener_{this, &LayerSurface::handleOutputDestroy} {}
 
 std::unique_ptr<LayerSurface> LayerSurface::create(Server& server,
 		wlr_layer_surface_v1* layerSurface) {
@@ -40,6 +41,7 @@ bool LayerSurface::initialize() {
 	mapListener_.connect(layerSurface_->surface->events.map);
 	unmapListener_.connect(layerSurface_->surface->events.unmap);
 	destroyListener_.connect(layerSurface_->events.destroy);
+	outputDestroyListener_.connect(layerSurface_->output->events.destroy);
 	return true;
 }
 
@@ -49,6 +51,7 @@ LayerSurface::~LayerSurface() {
 	mapListener_.disconnect();
 	unmapListener_.disconnect();
 	destroyListener_.disconnect();
+	outputDestroyListener_.disconnect();
 	if (sceneLayerSurface_) {
 		wlr_scene_node_destroy(&sceneLayerSurface_->tree->node);
 		sceneLayerSurface_ = nullptr;
@@ -130,6 +133,19 @@ void LayerSurface::handleDestroy(wl_listener* listener, void* data) {
 	surface.layerSurface_->data = nullptr;
 	surface.layerSurface_ = nullptr;
 	server.removeLayerSurface(surface);
+}
+
+void LayerSurface::handleOutputDestroy(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& surface = SignalListener::owner<LayerSurface>(listener);
+	// wlroots destroys every output when the session is paused (VT switch)
+	// and creates new ones on resume. layer_surface->output would dangle,
+	// so close the surface as the layer-shell protocol describes ("The
+	// output may have been destroyed"); the client may create a new one.
+	// This emits the layer surface's destroy signal, which deletes `surface`.
+	surface.outputDestroyListener_.disconnect();
+	wlr_log(WLR_INFO, "Closing layer surface: its output was destroyed");
+	wlr_layer_surface_v1_destroy(surface.layerSurface_);
 }
 
 } // namespace pane

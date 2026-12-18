@@ -37,6 +37,7 @@ private:
 	static void handleMap(wl_listener* listener, void* data);
 	static void handleUnmap(wl_listener* listener, void* data);
 	static void handleDestroy(wl_listener* listener, void* data);
+	static void handleOutputDestroy(wl_listener* listener, void* data);
 
 	struct ConfigureSnapshot {
 		std::uint32_t desiredWidth{};
@@ -61,6 +62,9 @@ private:
 	SignalListener mapListener_;
 	SignalListener unmapListener_;
 	SignalListener destroyListener_;
+	// The layer surface keeps a raw wlr_output pointer; it must be closed
+	// before that output goes away (e.g. on a VT switch).
+	SignalListener outputDestroyListener_;
 };
 
 } // namespace pane
