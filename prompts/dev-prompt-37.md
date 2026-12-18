@@ -31,7 +31,7 @@
   (`QDBusInterface` 호출 + 변경 시그널 구독 + `serviceOwnerChanged`로 데몬 재기동 감지).
   `ControlPanel.qml`의 Wi-Fi/Bluetooth 버튼과 밝기 슬라이더는 플레이스홀더
   (값 하드코딩, 아무 데도 연결 안 됨). 자동회전 버튼은 없음.
-- 밝기, Wi-Fi, Bluetooth 관련 코드는 저장소에 0건.
+- 밝기, Wi-Fi, Bluetooth, 볼륨 관련 코드는 저장소에 0건.
 
 ## 기능별 실제 수행 방법 (문서 기준)
 
@@ -119,16 +119,40 @@
 - 실제 Wi-Fi / Bluetooth / backlight / 센서 동작은 사용자 실기기 확인 필요
   (이 개발 환경에는 하드웨어 없음).
 
+## 사용자 답변 반영 (2026-12-18)
+
+- 자동회전 버튼: **내장 화면을 인식해서** 그 화면의 `auto_rotate`를 바꾼다.
+  - 인식 방법(계획): 컴포지터 `GetOutput`의 `name`(DRM 커넥터 이름)이 내장 패널
+    커넥터 종류(`eDP`, `LVDS`, `DSI`)로 시작하면 내장 화면. 구현 전 wlroots/커널
+    DRM 문서로 커넥터 이름 규칙을 확인한다.
+  - 내장 화면이 없으면(중첩 실행, 데스크톱) 버튼 비활성화.
+  - 데몬에 `org.pane.Settings.Display`와 별개로 판정 결과를 내보낼지,
+    셸에서 판정할지는 데몬 쪽(정책 소유자)으로 둔다:
+    `GetOutput`에 `internal` 키(b) 추가.
+- 밝기: **모니터 선택 지원.** 제어 패널 밝기 슬라이더 위에 모니터 선택.
+  - 내장 화면: `/sys/class/backlight` + logind `Session.SetBrightness`.
+  - 외부 모니터: DDC/CI (VCP 코드 0x10 = 밝기). 방법은 결정 필요 C.
+  - API 변경: `GetMonitors() → aa{sv}` (`output`, `monitor_id`, `kind`=`backlight|ddc`),
+    `GetBrightness(s output) → d`, `SetBrightness(s output, d) → b`,
+    `BrightnessChanged(s output)`.
+- 밝기 저장: systemd-backlight는 `/var/lib/systemd/backlight/`에 종료 시 저장,
+  부팅 시 복원하지만 backlight/LED 장치만 다루고 외부 모니터는 대상이 아니다.
+  → 데몬 JSON의 모니터 ID 항목에 `brightness`(0.0–1.0) 키로 저장하고,
+  시작·핫플러그 때 다시 적용한다 (기존 "데몬이 모든 설정의 단일 소유자" 규칙과 일치).
+- 범위: **볼륨 포함.** Night Light, 방해 금지는 이번 범위에서 제외(플레이스홀더 유지).
+  - 데몬에 `AudioService` → `/org/pane/Settings/Audio`, `org.pane.Settings.Audio`:
+    `GetAvailable() → b`, `GetVolume() → d`, `SetVolume(d) → b`,
+    `GetMuted() → b`, `SetMuted(b) → b`, 시그널 `VolumeChanged()`, `MutedChanged()`.
+    대상은 기본 출력 장치. 백엔드는 결정 필요 D.
+
 ## 결정 필요 (각각 따로 답변 요청)
 
-1. Wi-Fi 구현에 KDE Frameworks `NetworkManagerQt` (openSUSE `kf6-networkmanager-qt-devel`)를 쓸지,
-   QtDBus로 NetworkManager D-Bus API를 직접 호출할지.
-2. Bluetooth 구현에 KDE Frameworks `BluezQt` (openSUSE `kf6-bluez-qt-devel`)를 쓸지,
-   QtDBus로 BlueZ D-Bus API를 직접 호출할지.
-3. 제어 패널 자동회전 버튼이 어느 모니터의 `auto_rotate`를 바꿀지.
-4. 밝기 대상: 내장 패널 backlight만 할지, 외부 모니터(DDC/CI)도 할지.
-5. 밝기 값을 데몬 JSON에 저장해 재시작 시 복원할지, 시스템(systemd-backlight)에 맡길지.
-6. 볼륨 / Night Light / 방해 금지를 이번 범위에 넣을지.
+A. Wi-Fi: NetworkManagerQt 사용 / QtDBus 직접 호출.
+B. Bluetooth: BluezQt 사용 / QtDBus 직접 호출.
+C. 외부 모니터 밝기: `ddcutil-service`(세션 버스 D-Bus 서비스, 링크 불필요) 호출 /
+   `libddcutil` 직접 링크.
+D. 볼륨 백엔드: PulseAudio 클라이언트 라이브러리 `libpulse`(PipeWire에서는
+   pipewire-pulse로 동작) / KDE `PulseAudioQt` / PipeWire 네이티브 `libpipewire`.
 
 ## 변경 예정 파일 (사용자 승인 필요)
 
