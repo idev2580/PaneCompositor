@@ -11,6 +11,24 @@
 namespace pane {
 namespace {
 
+// A finger on a client-side title bar easily lands in its thin top resize
+// margin, which turned touch drags toward the maximize trigger into height
+// changes. A touch-driven resize of the top edge alone becomes a move.
+bool touchTopResizeAsMove(CursorMode mode, std::uint32_t edges) {
+	return mode == CursorMode::Resize && edges == WLR_EDGE_TOP;
+}
+
+void beginTouchGrab(Server& server, View& view, CursorMode mode,
+	std::uint32_t edges, double lx, double ly, std::int32_t seatId,
+	std::uint32_t serial) {
+	if (touchTopResizeAsMove(mode, edges)) {
+		mode = CursorMode::Move;
+		edges = 0;
+	}
+	server.cursor().beginTouchInteractive(view, mode, edges, lx, ly, seatId,
+		serial);
+}
+
 // Resolves an xdg move/resize request to its driving input. Touch wins
 // when the request quotes a live touch serial, or when no pointer
 // button is held and exactly one finger owned by the requesting client
@@ -19,7 +37,9 @@ namespace {
 void beginRequestGrab(Server& server, View& view, wlr_seat_client* seat,
 	std::uint32_t serial, CursorMode mode, std::uint32_t edges) {
 	const char* what = mode == CursorMode::Move ? "move" : "resize";
-	if (server.cursor().isActiveGrabFor(&view, mode, edges, serial)) {
+	if (server.cursor().isActiveGrabFor(&view, mode, edges, serial) ||
+		(touchTopResizeAsMove(mode, edges) &&
+			server.cursor().isActiveGrabFor(&view, CursorMode::Move, 0, serial))) {
 		wlr_log(WLR_DEBUG, "xdg %s serial=%u edges=%u: duplicate ignored",
 			what, serial, edges);
 		return;
@@ -37,8 +57,7 @@ void beginRequestGrab(Server& server, View& view, wlr_seat_client* seat,
 		}
 		wlr_log(WLR_DEBUG, "xdg %s serial=%u edges=%u: touch grab",
 			what, serial, edges);
-		server.cursor().beginTouchInteractive(
-			view, mode, edges, lx, ly, seatId, serial);
+		beginTouchGrab(server, view, mode, edges, lx, ly, seatId, serial);
 		return;
 	}
 	wlr_seat_client* owner = nullptr;
@@ -47,8 +66,7 @@ void beginRequestGrab(Server& server, View& view, wlr_seat_client* seat,
 		wlr_seat_touch_get_point(server.seat(), seatId)) {
 		wlr_log(WLR_DEBUG, "xdg %s serial=%u edges=%u: sole-finger grab",
 			what, serial, edges);
-		server.cursor().beginTouchInteractive(
-			view, mode, edges, lx, ly, seatId, serial);
+		beginTouchGrab(server, view, mode, edges, lx, ly, seatId, serial);
 		return;
 	}
 	if (seat == server.seat()->pointer_state.focused_client) {
