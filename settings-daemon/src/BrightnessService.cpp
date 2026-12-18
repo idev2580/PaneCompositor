@@ -1,0 +1,191 @@
+#include "pane/daemon/BrightnessService.hpp"
+
+#include "pane/daemon/BrightnessScale.hpp"
+#include "pane/daemon/CompositorClient.hpp"
+#include "pane/daemon/DdcClient.hpp"
+#include "pane/daemon/MonitorId.hpp"
+#include "pane/daemon/OutputKind.hpp"
+#include "pane/daemon/SettingsStore.hpp"
+
+#include <QDebug>
+
+namespace pane::daemon {
+namespace {
+
+QString labelFor(const QString& output, const QVariantMap& info) {
+	const QString model = info.value(QStringLiteral("model")).toString();
+	const QString make = info.value(QStringLiteral("make")).toString();
+	const QString name = QStringList{make, model}.join(QLatin1Char(' ')).trimmed();
+	return name.isEmpty() ? output : name + QStringLiteral(" (") + output + QLatin1Char(')');
+}
+
+// Both sides read the monitor's EDID: the compositor reports model and
+// serial, ddcutil-service reports model_name and serial_number. A serial
+// match is exact; without serials, a model that only one DDC display
+// carries is accepted.
+QString matchDdc(const QVariantMap& info, const QList<DdcClient::Display>& displays) {
+	const QString model = info.value(QStringLiteral("model")).toString();
+	const QString serial = info.value(QStringLiteral("serial")).toString();
+	if (model.isEmpty()) {
+		return {};
+	}
+	QString modelOnly;
+	int modelMatches = 0;
+	for (const DdcClient::Display& display : displays) {
+		if (display.model != model) {
+			continue;
+		}
+		if (!serial.isEmpty() && display.serial == serial) {
+			return display.edid;
+		}
+		modelOnly = display.edid;
+		++modelMatches;
+	}
+	return modelMatches == 1 ? modelOnly : QString{};
+}
+
+} // namespace
+
+BrightnessService::BrightnessService(
+	CompositorClient* client, SettingsStore* store, QObject* parent)
+	: QObject{parent}, client_{client}, store_{store}, ddc_{new DdcClient{this}} {
+	connect(ddc_, &DdcClient::displaysChanged, this, [this] {
+		rebuild();
+		emit DevicesChanged();
+	});
+	connect(ddc_, &DdcClient::brightnessChanged, this, [this](const QString& edid) {
+		restoreStored();
+		for (const Entry& each : entries_) {
+			if (each.edid == edid) {
+				emit BrightnessChanged(each.output);
+			}
+		}
+	});
+	ddc_->subscribe();
+}
+
+void BrightnessService::refresh() {
+	backlight_ = BacklightDevice::find();
+	if (backlight_) {
+		qInfo() << "Brightness: backlight device" << backlight_->name();
+	}
+	rebuild();
+	emit DevicesChanged();
+	ddc_->refresh();
+}
+
+void BrightnessService::rebuild() {
+	QList<Entry> next;
+	for (const QString& output : client_->outputs()) {
+		const QVariantMap info = client_->outputInfo(output);
+		Entry candidate{output, labelFor(output, info),
+			MonitorId::fromInfo(output, info),
+			OutputKind::isInternalConnector(output), {}};
+		if (candidate.internal) {
+			if (backlight_) {
+				next.append(candidate);
+			}
+			continue;
+		}
+		candidate.edid = matchDdc(info, ddc_->displays());
+		if (!candidate.edid.isEmpty()) {
+			next.append(candidate);
+		}
+	}
+	// Monitors that disappeared get their stored value again next time.
+	QSet<QString> present;
+	for (const Entry& each : next) {
+		present.insert(each.monitorId);
+	}
+	restored_.intersect(present);
+	entries_ = next;
+	restoreStored();
+}
+
+void BrightnessService::restoreStored() {
+	for (const Entry& each : entries_) {
+		if (restored_.contains(each.monitorId)) {
+			continue;
+		}
+		const std::optional<double> stored = store_->brightness(each.monitorId);
+		if (!stored) {
+			restored_.insert(each.monitorId);
+			continue;
+		}
+		if (each.edid.isEmpty()) {
+			backlight_->setBrightness(*stored);
+			restored_.insert(each.monitorId);
+			emit BrightnessChanged(each.output);
+			continue;
+		}
+		const DdcClient::Display* display = ddc_->display(each.edid);
+		if (display && display->max) {
+			// Mark first: setBrightness re-enters through brightnessChanged.
+			restored_.insert(each.monitorId);
+			ddc_->setBrightness(each.edid, *stored);
+		}
+	}
+}
+
+const BrightnessService::Entry* BrightnessService::entry(const QString& output) const {
+	for (const Entry& each : entries_) {
+		if (each.output == output) {
+			return &each;
+		}
+	}
+	return nullptr;
+}
+
+QList<QVariantMap> BrightnessService::GetDevices() {
+	QList<QVariantMap> result;
+	for (const Entry& each : entries_) {
+		result.append(QVariantMap{
+			{QStringLiteral("output"), each.output},
+			{QStringLiteral("label"), each.label},
+			{QStringLiteral("kind"),
+				each.edid.isEmpty() ? QStringLiteral("backlight") : QStringLiteral("ddc")},
+			{QStringLiteral("internal"), each.internal},
+		});
+	}
+	return result;
+}
+
+double BrightnessService::GetBrightness(const QString& output) {
+	const Entry* found = entry(output);
+	if (!found) {
+		return -1.0;
+	}
+	if (found->edid.isEmpty()) {
+		return backlight_ ? backlight_->brightness().value_or(-1.0) : -1.0;
+	}
+	const DdcClient::Display* display = ddc_->display(found->edid);
+	if (!display || !display->current || !display->max) {
+		return -1.0;
+	}
+	return BrightnessScale::toFraction(*display->current, *display->max);
+}
+
+bool BrightnessService::SetBrightness(const QString& output, double value) {
+	const Entry* found = entry(output);
+	if (!found || value < 0.0 || value > 1.0) {
+		return false;
+	}
+	const Entry target = *found;
+	if (target.edid.isEmpty()) {
+		if (!backlight_ || !backlight_->setBrightness(value)) {
+			return false;
+		}
+		emit BrightnessChanged(target.output);
+	} else {
+		const DdcClient::Display* display = ddc_->display(target.edid);
+		if (!display || !display->max) {
+			return false;
+		}
+		ddc_->setBrightness(target.edid, value);
+	}
+	store_->setBrightness(target.monitorId, value);
+	store_->save();
+	return true;
+}
+
+} // namespace pane::daemon

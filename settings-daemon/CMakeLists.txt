@@ -4,6 +4,11 @@ project(PaneSettingsDaemon VERSION 0.1.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus)
+# Quick control backends (docs/design/ControlPanel.md D8/D9/D11).
+find_package(KF6NetworkManagerQt REQUIRED)
+find_package(KF6BluezQt REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBPULSE REQUIRED IMPORTED_TARGET libpulse)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(pane-settings-daemon
@@ -19,6 +24,16 @@ qt_add_executable(pane-settings-daemon
     src/InputClient.cpp
     src/InputService.cpp
     src/ShellService.cpp
+    src/OutputKind.cpp
+    src/NetworkService.cpp
+    src/BluetoothService.cpp
+    src/PairingAgent.cpp
+    src/BrightnessScale.cpp
+    src/BacklightDevice.cpp
+    src/DdcClient.cpp
+    src/BrightnessService.cpp
+    src/PulseAudioClient.cpp
+    src/AudioService.cpp
     include/pane/daemon/Daemon.hpp
     include/pane/daemon/DisplayService.hpp
     include/pane/daemon/CompositorClient.hpp
@@ -30,6 +45,16 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/InputClient.hpp
     include/pane/daemon/InputService.hpp
     include/pane/daemon/ShellService.hpp
+    include/pane/daemon/OutputKind.hpp
+    include/pane/daemon/NetworkService.hpp
+    include/pane/daemon/BluetoothService.hpp
+    include/pane/daemon/PairingAgent.hpp
+    include/pane/daemon/BrightnessScale.hpp
+    include/pane/daemon/BacklightDevice.hpp
+    include/pane/daemon/DdcClient.hpp
+    include/pane/daemon/BrightnessService.hpp
+    include/pane/daemon/PulseAudioClient.hpp
+    include/pane/daemon/AudioService.hpp
 )
 
 target_compile_features(pane-settings-daemon PRIVATE cxx_std_20)
@@ -45,7 +70,8 @@ target_compile_options(pane-settings-daemon PRIVATE
     -Wconversion
 )
 target_include_directories(pane-settings-daemon PRIVATE include)
-target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus)
+target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus
+    KF6::NetworkManagerQt KF6::BluezQt PkgConfig::LIBPULSE)
 
 install(TARGETS pane-settings-daemon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
@@ -109,4 +135,22 @@ if(BUILD_TESTING)
     target_include_directories(pane-shell-service-test PRIVATE include)
     target_link_libraries(pane-shell-service-test PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
     add_test(NAME pane-shell-service COMMAND pane-shell-service-test)
+
+    qt_add_executable(pane-output-kind-test
+        tests/OutputKindTest.cpp
+        src/OutputKind.cpp
+        include/pane/daemon/OutputKind.hpp
+    )
+    target_include_directories(pane-output-kind-test PRIVATE include)
+    target_link_libraries(pane-output-kind-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-output-kind COMMAND pane-output-kind-test)
+
+    qt_add_executable(pane-brightness-scale-test
+        tests/BrightnessScaleTest.cpp
+        src/BrightnessScale.cpp
+        include/pane/daemon/BrightnessScale.hpp
+    )
+    target_include_directories(pane-brightness-scale-test PRIVATE include)
+    target_link_libraries(pane-brightness-scale-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-brightness-scale COMMAND pane-brightness-scale-test)
 endif()

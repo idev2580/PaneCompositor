@@ -1,0 +1,68 @@
+#pragma once
+
+#include <BluezQt/Types>
+
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QVariantMap>
+
+namespace BluezQt {
+class Manager;
+}
+
+namespace pane::daemon {
+
+class PairingAgent;
+
+// Session-bus endpoint: org.pane.Settings.Bluetooth at
+// /org/pane/Settings/Bluetooth. Wraps BlueZ through BluezQt. Power and
+// pairing state are kept by BlueZ itself; nothing is stored in the
+// daemon JSON (docs/design/ControlPanel.md D7/D9). The first adapter is
+// the one controlled.
+class BluetoothService : public QObject {
+	Q_OBJECT
+	Q_CLASSINFO("D-Bus Interface", "org.pane.Settings.Bluetooth")
+
+public:
+	explicit BluetoothService(QObject* parent = nullptr);
+
+	// Starts the asynchronous BluezQt initialization and registers the
+	// pairing agent once BlueZ answers.
+	void start();
+
+public slots:
+	bool GetAvailable();
+	bool GetPowered();
+	bool SetPowered(bool powered);
+	bool GetDiscovering();
+	bool StartDiscovery();
+	bool StopDiscovery();
+	// One map per known/discovered device. Keys: address (s), name (s),
+	// icon (s, freedesktop icon name), paired (b), connected (b).
+	QList<QVariantMap> GetDevices();
+	bool Pair(const QString& address);
+	bool Connect(const QString& address);
+	bool Disconnect(const QString& address);
+	bool Forget(const QString& address);
+	// Answers a PairingRequested of kind "confirm" or "authorize".
+	bool ReplyPairing(const QString& address, bool accept);
+
+signals:
+	void AvailableChanged();
+	void PoweredChanged();
+	void DiscoveringChanged();
+	void DevicesChanged();
+	void PairingRequested(const QString& address, const QString& name,
+		const QString& kind, const QString& passkey);
+	void PairingCancelled();
+
+private:
+	void watchAdapter(BluezQt::AdapterPtr adapter);
+	[[nodiscard]] BluezQt::AdapterPtr adapter() const;
+
+	BluezQt::Manager* manager_;
+	PairingAgent* agent_;
+};
+
+} // namespace pane::daemon

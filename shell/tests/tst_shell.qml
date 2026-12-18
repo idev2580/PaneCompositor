@@ -72,7 +72,67 @@ TestCase {
         function repositionBar(bar) { repositionedBars.push(bar) }
         function refresh() { }
     }
-    Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens }
+    QtObject {
+        id: network
+        property bool available: true
+        property bool enabled: true
+        property string activeSsid: ""
+        property string activeState: "disconnected"
+        property var networks: [{ssid: "Home", strength: 80, secured: true, known: false, active: false}]
+        property var calls: []
+        function setEnabled(value) { calls.push("enabled:" + value); enabled = value }
+        function scan() { calls.push("scan") }
+        function connectTo(ssid, password) { calls.push("connect:" + ssid + ":" + password); return true }
+        function disconnectNetwork() { calls.push("disconnect") }
+    }
+    QtObject {
+        id: bluetooth
+        property bool available: true
+        property bool powered: false
+        property bool discovering: false
+        property var devices: []
+        property var pairingRequest: ({})
+        property var calls: []
+        function setPowered(value) { calls.push("powered:" + value); powered = value }
+        function startDiscovery() { calls.push("discover") }
+        function stopDiscovery() { calls.push("stop") }
+        function pair(address) { calls.push("pair:" + address) }
+        function connectDevice(address) { calls.push("connect:" + address) }
+        function disconnectDevice(address) { calls.push("disconnect:" + address) }
+        function forget(address) { calls.push("forget:" + address) }
+        function replyPairing(accept) { calls.push("reply:" + accept); pairingRequest = ({}) }
+    }
+    QtObject {
+        id: rotation
+        property bool available: true
+        property bool autoRotate: false
+        property string output: "eDP-1"
+        function setAutoRotate(value) { autoRotate = value }
+    }
+    QtObject {
+        id: brightness
+        property var devices: [{output: "eDP-1", label: "Panel (eDP-1)", kind: "backlight", internal: true},
+                               {output: "DP-1", label: "Monitor (DP-1)", kind: "ddc", internal: false}]
+        property string selected: "eDP-1"
+        property real brightness: 0.5
+        property var written: []
+        function select(output) { selected = output }
+        function setBrightness(value) { written.push(value) }
+    }
+    QtObject {
+        id: audio
+        property bool available: true
+        property var devices: [{device: "sink.a", label: "Speakers", "default": true}]
+        property string selected: "sink.a"
+        property real volume: 0.3
+        property bool muted: false
+        property var written: []
+        function select(device) { selected = device }
+        function setVolume(value) { written.push(value) }
+        function setMuted(value) { muted = value }
+    }
+    Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens
+        network: network; bluetooth: bluetooth; rotation: rotation; brightness: brightness; audio: audio }
     function toggleLauncher() {
         shell.toggleLauncher()
         if (shell.launcher.visible) {
@@ -101,6 +161,69 @@ TestCase {
         applications.launchResult = false
         applications.lastLaunchedRow = -1
         tryVerify(function() { return shell.topBar !== null })
+    }
+    function test_controlPanelToggles() {
+        shell.toggleControls()
+        verify(shell.controls.visible)
+        const wifi = findChild(shell.controls, "wifiToggle")
+        verify(wifi.checked)
+        wifi.toggle(); wifi.toggled()
+        compare(network.calls[network.calls.length - 1], "enabled:false")
+        const bt = findChild(shell.controls, "bluetoothToggle")
+        verify(!bt.checked)
+        bt.toggle(); bt.toggled()
+        verify(bluetooth.powered)
+        const rotate = findChild(shell.controls, "autoRotateToggle")
+        rotate.toggle(); rotate.toggled()
+        verify(rotation.autoRotate)
+        rotation.available = false
+        verify(!rotate.enabled)
+        rotation.available = true
+        network.enabled = true
+        bluetooth.powered = false
+        rotation.autoRotate = false
+    }
+    function test_controlPanelSlidersFollowDaemon() {
+        shell.toggleControls()
+        const brightnessBox = findChild(shell.controls, "brightnessSlider")
+        const slider = findChild(brightnessBox, "levelSlider")
+        compare(slider.value, 0.5)
+        brightness.brightness = 0.8
+        compare(slider.value, 0.8)
+        slider.value = 0.25
+        slider.moved()
+        compare(brightness.written[brightness.written.length - 1], 0.25)
+        brightness.brightness = 0.5
+        brightness.written = []
+        const volumeBox = findChild(shell.controls, "volumeSlider")
+        compare(findChild(volumeBox, "levelSlider").value, 0.3)
+    }
+    function test_controlPanelDeviceMenu() {
+        shell.toggleControls()
+        const box = findChild(shell.controls, "brightnessSlider")
+        const button = findChild(box, "deviceMenuButton")
+        const menu = findChild(box, "deviceMenu")
+        button.clicked()
+        tryVerify(function() { return menu.opened })
+        compare(menu.count, 2)
+        menu.itemAt(1).triggered()
+        compare(brightness.selected, "DP-1")
+        menu.close()
+        brightness.selected = "eDP-1"
+    }
+    function test_controlPanelWifiPage() {
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        findChild(shell.controls, "wifiPageButton").clicked()
+        tryCompare(pages, "depth", 2)
+        compare(network.calls[network.calls.length - 1], "scan")
+        const list = findChild(pages.currentItem, "wifiNetworks")
+        tryVerify(function() { return list.itemAtIndex(0) !== null })
+        list.itemAtIndex(0).clicked()
+        verify(findChild(pages.currentItem, "wifiPassword").visible)
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
+        network.calls = []
     }
     function test_panelsAreMutuallyExclusive() {
         toggleLauncher()

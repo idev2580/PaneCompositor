@@ -8,6 +8,11 @@ QtObject {
     required property var session
     required property var shellSettings
     required property var barScreens
+    required property var network
+    required property var bluetooth
+    required property var rotation
+    required property var brightness
+    required property var audio
     readonly property int barHeight: 44
     readonly property bool barOnTop: shellSettings.barPosition !== "bottom"
     onBarOnTopChanged: {
@@ -47,7 +52,14 @@ QtObject {
         windows: shell.windows
         session: shell.session
     }
-    property ControlPanel controls: ControlPanel { barHeight: shell.barHeight }
+    property ControlPanel controls: ControlPanel {
+        barHeight: shell.barHeight
+        network: shell.network
+        bluetooth: shell.bluetooth
+        rotation: shell.rotation
+        brightness: shell.brightness
+        audio: shell.audio
+    }
     function toggleLauncher() {
         controls.hide()
         tasks.hide()

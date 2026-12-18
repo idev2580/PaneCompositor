@@ -40,7 +40,8 @@ application discovery, filtering, and launching.
 
 The TopBar reserves the upper screen edge; LauncherPanel and ControlPanel use
 the overlay layer and open below it. Only one side panel is shown at a time.
-Quick controls remain UI placeholders for later settings-daemon integration.
+Quick controls (Wi-Fi, Bluetooth, auto-rotate, brightness, volume) go through
+the settings daemon; see `docs/design/ControlPanel.md`.
 
 wlroots remains a C library. `Wlroots.hpp` is the explicit C ABI boundary, and
 Wayland listeners are managed through a small C++ RAII wrapper. CMake also
@@ -60,8 +61,15 @@ On openSUSE Tumbleweed:
 ```sh
 sudo zypper install gcc-c++ cmake pkgconf-pkg-config wlroots-devel \
     wayland-devel libxkbcommon-devel qt6-declarative-devel \
-    qt6-waylandclient-devel layer-shell-qt6-devel glib2-devel
+    qt6-waylandclient-devel layer-shell-qt6-devel glib2-devel \
+    kf6-networkmanager-qt-devel kf6-bluez-qt-devel libpulse-devel
 ```
+
+Quick controls use NetworkManager, BlueZ, systemd-logind (built-in panel
+brightness), and a PulseAudio-compatible sound server at runtime. External
+monitor brightness additionally needs `ddcutil-service` with the `i2c-dev`
+module loaded and `/dev/i2c-*` access. Each one is optional: a missing
+backend only disables its control.
 
 PaneCompositor currently targets the `wlroots-0.20` pkg-config module.
 

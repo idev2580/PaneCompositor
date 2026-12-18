@@ -1,10 +1,14 @@
 #include "pane/daemon/Daemon.hpp"
 
+#include "pane/daemon/AudioService.hpp"
+#include "pane/daemon/BluetoothService.hpp"
+#include "pane/daemon/BrightnessService.hpp"
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/DisplayService.hpp"
 #include "pane/daemon/InputClient.hpp"
 #include "pane/daemon/InputService.hpp"
 #include "pane/daemon/MonitorId.hpp"
+#include "pane/daemon/NetworkService.hpp"
 #include "pane/daemon/RotationOffset.hpp"
 #include "pane/daemon/SensorMonitor.hpp"
 #include "pane/daemon/SettingsStore.hpp"
@@ -13,7 +17,9 @@
 
 #include <QDBusConnection>
 #include <QDebug>
+#include <QList>
 #include <QMap>
+#include <QPair>
 
 namespace pane::daemon {
 namespace {
@@ -22,6 +28,10 @@ constexpr const char* serviceName = "org.pane.Settings";
 constexpr const char* objectPath = "/org/pane/Settings/Display";
 constexpr const char* inputsPath = "/org/pane/Settings/Inputs";
 constexpr const char* shellPath = "/org/pane/Settings/Shell";
+constexpr const char* networkPath = "/org/pane/Settings/Network";
+constexpr const char* bluetoothPath = "/org/pane/Settings/Bluetooth";
+constexpr const char* brightnessPath = "/org/pane/Settings/Brightness";
+constexpr const char* audioPath = "/org/pane/Settings/Audio";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
@@ -51,6 +61,11 @@ Daemon::Daemon(QObject* parent) : QObject{parent} {
 	qInfo() << "Startup: new ShellService begin";
 	shellService_ = new ShellService{store_, this};
 	qInfo() << "Startup: new ShellService done";
+	networkService_ = new NetworkService{this};
+	bluetoothService_ = new BluetoothService{this};
+	brightnessService_ = new BrightnessService{client_, store_, this};
+	audioService_ = new AudioService{this};
+	qInfo() << "Startup: quick control services constructed";
 }
 
 bool Daemon::start() {
@@ -86,6 +101,20 @@ bool Daemon::start() {
 		qCritical() << "Failed to export" << shellPath;
 		return false;
 	}
+	const QList<QPair<const char*, QObject*>> controls{
+		{networkPath, networkService_},
+		{bluetoothPath, bluetoothService_},
+		{brightnessPath, brightnessService_},
+		{audioPath, audioService_},
+	};
+	for (const auto& [path, object] : controls) {
+		if (!bus.registerObject(QString::fromLatin1(path), object,
+				QDBusConnection::ExportAllSlots |
+					QDBusConnection::ExportAllSignals)) {
+			qCritical() << "Failed to export" << path;
+			return false;
+		}
+	}
 	qInfo() << "Startup: objects exported";
 	qInfo() << "Startup: wiring signals";
 	qInfo() << "Startup: subscribing compositor signals";
@@ -98,6 +127,8 @@ bool Daemon::start() {
 		&DisplayService::OutputChanged);
 	connect(client_, &CompositorClient::outputsChanged, this,
 		&Daemon::applyStoredConfigs);
+	connect(client_, &CompositorClient::outputsChanged, brightnessService_,
+		&BrightnessService::refresh);
 	connect(client_, &CompositorClient::touchDevicesChanged, this,
 		&Daemon::applyStoredTouch);
 	connect(client_, &CompositorClient::touchDevicesChanged, service_,
@@ -114,6 +145,11 @@ bool Daemon::start() {
 		applyStoredConfigs();
 		applyStoredInputs();
 	}
+	// Unlike the compositor, the quick control backends are optional:
+	// each one reports itself unavailable instead of failing startup.
+	brightnessService_->refresh();
+	bluetoothService_->start();
+	audioService_->start();
 	if (!sensor_->start()) {
 		qInfo() << "Continuing without the orientation sensor";
 	} else {

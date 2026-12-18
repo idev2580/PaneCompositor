@@ -6,6 +6,11 @@
 #include "pane/shell/SessionController.hpp"
 #include "pane/shell/ShellSettings.hpp"
 #include "pane/shell/LayerSurface.hpp"
+#include "pane/shell/AudioControl.hpp"
+#include "pane/shell/BluetoothControl.hpp"
+#include "pane/shell/BrightnessControl.hpp"
+#include "pane/shell/NetworkControl.hpp"
+#include "pane/shell/RotationControl.hpp"
 #include <QGuiApplication>
 #include <QMetaObject>
 #include <QQmlApplicationEngine>
@@ -33,12 +38,22 @@ int ShellApplication::run(int argc, char** argv) {
     ShellSettings shellSettings;
     BarScreens barScreens{&shellSettings};
     CompositorEvents compositorEvents;
+    NetworkControl network;
+    BluetoothControl bluetooth;
+    RotationControl rotation;
+    BrightnessControl brightness;
+    AudioControl audio;
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("applications"), QVariant::fromValue(&applications)},
         {QStringLiteral("windows"), QVariant::fromValue(&windows)},
         {QStringLiteral("session"), QVariant::fromValue(&session)},
         {QStringLiteral("shellSettings"), QVariant::fromValue(&shellSettings)},
-        {QStringLiteral("barScreens"), QVariant::fromValue(&barScreens)}});
+        {QStringLiteral("barScreens"), QVariant::fromValue(&barScreens)},
+        {QStringLiteral("network"), QVariant::fromValue(&network)},
+        {QStringLiteral("bluetooth"), QVariant::fromValue(&bluetooth)},
+        {QStringLiteral("rotation"), QVariant::fromValue(&rotation)},
+        {QStringLiteral("brightness"), QVariant::fromValue(&brightness)},
+        {QStringLiteral("audio"), QVariant::fromValue(&audio)}});
     engine.loadFromModule(QStringLiteral("PaneShell"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
     QObject* root = engine.rootObjects().first();

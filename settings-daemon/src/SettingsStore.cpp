@@ -124,6 +124,7 @@ bool SettingsStore::load() {
 	legacyOutputs_.clear();
 	inputs_.clear();
 	shell_.clear();
+	brightness_.clear();
 	primary_ = root.value(QStringLiteral("primary")).toString();
 	// Version-1 files only have "outputs"; version-2 files may carry both
 	// ("outputs" holds leftovers not yet migrated). Both land in the
@@ -135,6 +136,13 @@ bool SettingsStore::load() {
 	}
 	if (root.value(QStringLiteral("shell")).isObject()) {
 		shell_ = shellToMap(root.value(QStringLiteral("shell")).toObject());
+	}
+	const QJsonObject brightness =
+		root.value(QStringLiteral("brightness")).toObject();
+	for (auto it = brightness.constBegin(); it != brightness.constEnd(); ++it) {
+		if (it.value().isDouble()) {
+			brightness_.insert(it.key(), qBound(0.0, it.value().toDouble(), 1.0));
+		}
 	}
 	return true;
 }
@@ -167,6 +175,14 @@ bool SettingsStore::save() const {
 	}
 	if (!shell_.isEmpty()) {
 		root.insert(QStringLiteral("shell"), mapToJson(shell_));
+	}
+	if (!brightness_.isEmpty()) {
+		QJsonObject brightness;
+		for (auto it = brightness_.constBegin(); it != brightness_.constEnd();
+			++it) {
+			brightness.insert(it.key(), it.value());
+		}
+		root.insert(QStringLiteral("brightness"), brightness);
 	}
 	file.write(QJsonDocument{root}.toJson(QJsonDocument::Indented));
 	return true;
@@ -242,6 +258,18 @@ void SettingsStore::updateShellConfig(const QVariantMap& patch) {
 	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
 		shell_.insert(it.key(), it.value());
 	}
+}
+
+std::optional<double> SettingsStore::brightness(const QString& id) const {
+	const auto it = brightness_.constFind(id);
+	if (it == brightness_.constEnd()) {
+		return std::nullopt;
+	}
+	return *it;
+}
+
+void SettingsStore::setBrightness(const QString& id, double value) {
+	brightness_.insert(id, qBound(0.0, value, 1.0));
 }
 
 } // namespace pane::daemon

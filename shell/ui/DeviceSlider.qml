@@ -1,0 +1,63 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// A level slider with a small hamburger button on its right. The button
+// opens the device list; the slider controls the selected device
+// (docs/design/ControlPanel.md D4). Used for brightness and volume.
+ColumnLayout {
+    id: deviceSlider
+    required property string title
+    // Entries are maps; labelKey/idKey name the fields to show and select by.
+    required property var devices
+    required property string labelKey
+    required property string idKey
+    required property string selected
+    // 0.0-1.0, or negative while unknown.
+    required property real level
+    signal selectRequested(string id)
+    signal levelRequested(real value)
+    Layout.fillWidth: true
+    spacing: 4
+    Label { text: deviceSlider.title }
+    RowLayout {
+        Layout.fillWidth: true
+        Slider {
+            id: slider
+            objectName: "levelSlider"
+            Layout.fillWidth: true
+            from: 0
+            to: 1
+            stepSize: 0.01
+            enabled: deviceSlider.level >= 0
+            onMoved: deviceSlider.levelRequested(value)
+            // Daemon updates must not fight the finger while dragging.
+            Binding on value {
+                when: !slider.pressed
+                value: Math.max(0, deviceSlider.level)
+            }
+        }
+        ToolButton {
+            objectName: "deviceMenuButton"
+            text: "\u2630"
+            enabled: deviceSlider.devices.length > 0
+            onClicked: deviceMenu.open()
+            Menu {
+                id: deviceMenu
+                objectName: "deviceMenu"
+                y: parent.height
+                Repeater {
+                    model: deviceSlider.devices
+                    delegate: MenuItem {
+                        required property var modelData
+                        text: modelData[deviceSlider.labelKey]
+                        checkable: true
+                        checked: modelData[deviceSlider.idKey] === deviceSlider.selected
+                        onTriggered: deviceSlider.selectRequested(modelData[deviceSlider.idKey])
+                    }
+                }
+            }
+        }
+    }
+}

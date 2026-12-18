@@ -16,6 +16,10 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Display` | `org.pane.Settings.Display` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Inputs` | `org.pane.Settings.Inputs` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shell` | `org.pane.Settings.Shell` |
+| 데몬 | `org.pane.Settings` | `/org/pane/Settings/Network` | `org.pane.Settings.Network` |
+| 데몬 | `org.pane.Settings` | `/org/pane/Settings/Bluetooth` | `org.pane.Settings.Bluetooth` |
+| 데몬 | `org.pane.Settings` | `/org/pane/Settings/Brightness` | `org.pane.Settings.Brightness` |
+| 데몬 | `org.pane.Settings` | `/org/pane/Settings/Audio` | `org.pane.Settings.Audio` |
 
 ## 컴포지터 제공 API
 
@@ -97,6 +101,16 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 설정 앱 `shellClient` | Shell 설정 UI 읽기/쓰기 |
 | 셸 `ShellSettings` | 읽기 전용 구독, 바 위치·모니터 모드 실시간 반영 |
 
+### Settings.Network / Bluetooth / Brightness / Audio — [빠른 제어 API](controls/QuickControlsDbus.md) 참조
+
+| 소비자 | 용도 |
+|---|---|
+| 셸 `NetworkControl`, `BluetoothControl`, `BrightnessControl`, `AudioControl` | 제어 패널 읽기/쓰기 |
+| 셸 `RotationControl` | 기존 `Settings.Display`의 `internal`·`auto_rotate`로 내장 화면 자동회전 켜기/끄기 |
+
+데몬 쪽 외부 의존: NetworkManager·BlueZ·logind·iio-sensor-proxy(시스템 버스),
+ddcutil-service(세션 버스), 사운드 서버(libpulse).
+
 ## 데이터 흐름
 
 ```
@@ -104,6 +118,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 설정 앱 <--(읽기/시그널)-- 데몬
 셸 --(읽기/시그널)--> 데몬(Shell 섹션), 컴포지터(Display 섹션)
 셸 --(CenterWindow)--> 컴포지터
+셸 제어 패널 --(읽기/쓰기/시그널)--> 데몬(Network/Bluetooth/Brightness/Audio/Display)
 컴포지터 --(ToggleLauncher 시그널)--> 셸
 ```
 

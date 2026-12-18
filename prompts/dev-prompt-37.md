@@ -173,3 +173,17 @@ D. 볼륨 백엔드: PulseAudio 클라이언트 라이브러리 `libpulse`(PipeW
 - 모든 결정 사항(앞으로도)은 `docs/design/ControlPanel.md`에 이유와 함께 기록한다.
 - 결정: Wi-Fi = NetworkManagerQt, Bluetooth = BluezQt (KDE Frameworks 의존 허용).
 - 결정: 외부 모니터 밝기 = ddcutil-service (D-Bus), 볼륨 = libpulse.
+
+## Result (2026-12-18)
+
+- 데몬: `OutputKind`, `NetworkService`, `BluetoothService`+`PairingAgent`, `BrightnessService`
+  (`BacklightDevice`, `DdcClient`, `BrightnessScale`), `AudioService`+`PulseAudioClient`,
+  `SettingsStore` `brightness` 섹션, `DisplayService.GetOutput`의 `internal` 키.
+- 셸: `SettingsClient` 기반 `NetworkControl`, `BluetoothControl`, `BrightnessControl`,
+  `AudioControl`, `RotationControl`; `ControlPanel.qml`, `DeviceSlider.qml`, `WifiPage.qml`, `BluetoothPage.qml`.
+- 검증: 데몬·셸·설정 앱 빌드 경고 0 (Qt 6.10, KF6 6.10 소스 빌드 환경). 데몬 단위 테스트
+  `pane-output-kind`, `pane-brightness-scale` 추가·통과, 기존 데몬 테스트 통과. 셸 QML 테스트
+  `test_controlPanel*` 4개 개별 통과. 전체 `pane-shell-ui`는 이 환경에서 변경 전에도 실패
+  (`test_allAppsClockAnimation(portrait)`부터 연쇄 실패). dbus-run-session에서 데몬 기동 후
+  4개 인터페이스 노출·호출 확인 (하드웨어 없음 → 모두 unavailable 응답).
+- 실기기 확인 필요: Wi-Fi/Bluetooth/backlight/DDC/볼륨 실제 동작.

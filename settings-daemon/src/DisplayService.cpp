@@ -2,6 +2,7 @@
 
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/MonitorId.hpp"
+#include "pane/daemon/OutputKind.hpp"
 #include "pane/daemon/RotationOffset.hpp"
 #include "pane/daemon/SensorMonitor.hpp"
 #include "pane/daemon/SettingsStore.hpp"
@@ -41,6 +42,7 @@ QVariantMap DisplayService::GetOutput(const QString& name) {
 		stored.value(QString::fromLatin1(touchKey), QStringList{}));
 	info.insert(QStringLiteral("touch_effective"), client_->outputTouch(name));
 	info.insert(QStringLiteral("monitor_id"), id);
+	info.insert(QStringLiteral("internal"), OutputKind::isInternalConnector(name));
 	return info;
 }
 

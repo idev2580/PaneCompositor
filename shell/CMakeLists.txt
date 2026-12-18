@@ -20,12 +20,17 @@ qt_add_executable(pane-shell
     src/WindowModel.cpp src/WindowConnection.cpp src/SessionController.cpp
     src/ShellSettings.cpp src/BarScreens.cpp src/CompositorWindows.cpp
     src/CompositorEvents.cpp
+    src/SettingsClient.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
+    src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp
     include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
     include/pane/shell/ApplicationModel.hpp
     include/pane/shell/ShellSettings.hpp include/pane/shell/BarScreens.hpp
     include/pane/shell/CompositorWindows.hpp include/pane/shell/CompositorEvents.hpp
+    include/pane/shell/SettingsClient.hpp include/pane/shell/NetworkControl.hpp
+    include/pane/shell/BluetoothControl.hpp include/pane/shell/RotationControl.hpp
+    include/pane/shell/BrightnessControl.hpp include/pane/shell/AudioControl.hpp
 )
 qt_add_qml_module(pane-shell
     URI PaneShell
@@ -36,6 +41,7 @@ qt_add_qml_module(pane-shell
               ui/AppTile.qml ui/FavoritesView.qml ui/AllAppsView.qml
               ui/CategoryChips.qml ui/LauncherClock.qml ui/PowerMenu.qml ui/AppListEntry.qml
               ui/FavoriteTile.qml ui/LauncherReveal.qml ui/DismissArea.qml ui/LauncherTabs.qml
+              ui/DeviceSlider.qml ui/WifiPage.qml ui/BluetoothPage.qml
 )
 target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS)
 target_compile_features(pane-shell PRIVATE cxx_std_20)

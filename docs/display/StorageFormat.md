@@ -32,6 +32,9 @@
     },
     "inputs": {
         "tap_to_click": true
+    },
+    "brightness": {
+        "mon:eDP-1|||": 0.6
     }
 }
 ```
@@ -45,6 +48,7 @@
 | `monitors` | 객체 | 키=모니터 ID, 값=아래 모니터 항목 |
 | `outputs` | 객체 | 미마이그레이션 구버전 항목만 보관. 키=커넥터 이름. 해당 커넥터가 연결되면 `monitors`로 옮기고(위치 제외) 삭제한다 |
 | `inputs` | 객체 | 전역 입력 정책. `tap_to_click`(불리언, 없으면 `true`) |
+| `brightness` | 객체 | 키=모니터 ID, 값=밝기 0.0–1.0. `monitors` 항목이 아닌 별도 섹션이다 (`monitors` 항목은 컴포지터 `ApplyOutput`으로 전달되는데 컴포지터는 모르는 키를 거부한다). [설계 문서 D5](../design/ControlPanel.md) |
 
 모니터 항목 키는 `ApplyOutput` 설정 키와 동일하다(`width`, `height`,
 `refresh`, `scale`, `transform`, `enabled` + daemon 전용

@@ -4,10 +4,14 @@
 
 namespace pane::daemon {
 
+class AudioService;
+class BluetoothService;
+class BrightnessService;
 class CompositorClient;
 class DisplayService;
 class InputClient;
 class InputService;
+class NetworkService;
 class SensorMonitor;
 class SettingsStore;
 class ShellService;
@@ -37,6 +41,10 @@ private:
 	DisplayService* service_;
 	InputService* inputService_;
 	ShellService* shellService_;
+	NetworkService* networkService_;
+	BluetoothService* bluetoothService_;
+	BrightnessService* brightnessService_;
+	AudioService* audioService_;
 };
 
 } // namespace pane::daemon

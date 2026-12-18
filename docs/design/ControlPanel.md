@@ -2,7 +2,8 @@
 
 - 관련 요청: `prompts/dev-prompt-37.md`
 - 기준 브랜치: `qt`
-- 상태: 계획 단계. 결정이 내려질 때마다 이 문서의 "결정 기록"에 추가한다.
+- 상태: 1차 구현 완료 (2026-12-18). 결정이 내려질 때마다 이 문서의 "결정 기록"에 추가한다.
+- API 상세: [빠른 제어 D-Bus API](../controls/QuickControlsDbus.md)
 
 ## 목표
 
@@ -69,8 +70,12 @@
 
 ### D5. 밝기 값은 데몬 JSON에 저장한다
 
-- 결정: 모니터 ID 항목(`monitors.<id>`)에 `brightness`(0.0–1.0) 키로 저장하고,
+- 결정: 데몬 JSON의 최상위 `brightness` 섹션에 모니터 ID를 키로 0.0–1.0 값을 저장하고,
   데몬 시작·핫플러그 때 다시 적용한다.
+- 저장 위치 변경(구현 중, 2026-12-18): 처음 계획은 `monitors.<id>.brightness`였다. 그러나
+  `monitors` 항목은 `Daemon::applyStoredConfigs`가 컴포지터 `ApplyOutput`으로 그대로 보내고,
+  컴포지터(`DisplayConfigWire.cpp`)는 모르는 키가 있으면 설정 전체를 거부한다. 또
+  `SettingsStore`가 `monitors` 항목을 읽을 때 정해진 키만 남긴다. 그래서 별도 섹션으로 분리했다.
 - 이유: systemd-backlight는 `/var/lib/systemd/backlight/`에 저장·복원하지만
   backlight/LED 장치만 다루고 외부 모니터는 다루지 않는다. 데몬 JSON은 모니터 ID별로
   모든 화면을 같은 방식으로 저장할 수 있고, "데몬이 모든 설정의 단일 소유자"라는
@@ -131,6 +136,49 @@
   lxqt-panel 볼륨 플러그인도 같은 방식(`VOLUME_USE_PULSEAUDIO`)이다. 사용자 선택.
 - 구현 시 확인할 것: libpulse 메인 루프를 Qt 이벤트 루프와 함께 돌리는 방법은
   구현 전에 PulseAudio 공식 API 문서로 확인한다.
+- 결정일: 2026-12-18
+
+### D12. 셸은 데몬 클라이언트 공통 기반 클래스를 둔다
+
+- 결정: 셸에 `SettingsClient`(QDBusInterface 생성, 데몬 시그널 구독, 데몬 재기동 감지,
+  `aa{sv}` 변환)를 두고 `NetworkControl`, `BluetoothControl`, `BrightnessControl`,
+  `AudioControl`, `RotationControl`이 상속한다.
+- 이유: 기존 `ShellSettings`와 같은 방식(동기 호출 + 시그널이 오면 다시 읽기)을 5번 반복하지 않기 위해서다.
+  `ShellSettings`는 이미 동작하는 코드라 건드리지 않았다.
+- 결정일: 2026-12-18
+
+### D13. 슬라이더 쓰기는 60ms 간격으로 모으고, 드래그 중에는 데몬 값으로 덮어쓰지 않는다
+
+- 결정: 밝기·볼륨 슬라이더 값은 셸에서 60ms 단위로 마지막 값만 데몬에 보낸다.
+  슬라이더를 누르고 있는 동안에는 데몬에서 온 값으로 슬라이더를 되돌리지 않는다.
+- 이유: DDC/CI 쓰기는 느리고 데몬은 쓰기마다 JSON을 저장하므로 드래그 이벤트를 모두 보내면 밀린다.
+  드래그 중 되돌림은 손가락과 슬라이더가 따로 노는 현상을 만든다.
+- 결정일: 2026-12-18
+
+### D14. 외부 모니터와 DDC 장치는 EDID의 모델명·시리얼로 짝짓는다
+
+- 결정: 컴포지터 `GetOutput`의 `model`+`serial`이 ddcutil-service `Detect`의
+  `model_name`+`serial_number`와 같으면 같은 모니터. 시리얼이 없으면 그 모델의 DDC 모니터가
+  하나뿐일 때만 짝짓는다. DDC 쪽 주소는 display number가 아닌 EDID(base64)로 지정한다.
+- 이유: 두 값 모두 모니터 EDID에서 나오므로 커넥터·연결 순서가 바뀌어도 같다. ddcutil-service 문서상
+  display number는 재검출 때 바뀔 수 있어 EDID 지정이 안정적이다. 같은 모델 여러 대를 시리얼 없이
+  구분할 방법은 없으므로 잘못 짝짓기보다는 제어 대상에서 뺀다.
+- 결정일: 2026-12-18
+
+### D15. Bluetooth 페어링 Agent는 DisplayYesNo, 페어링 성공 시 신뢰 지정 후 연결
+
+- 결정: 데몬이 BluezQt Agent를 `DisplayYesNo` 기능으로 등록하고 기본 Agent를 요청한다. 숫자 확인·
+  상대 요청은 `PairingRequested` 시그널로 셸에 넘기고 셸이 사용자에게 묻는다. 이미 페어링된 장치의
+  서비스 요청은 자동 허용한다. 페어링이 끝나면 장치를 trusted로 지정하고 연결한다.
+- 이유: 터치 기기 기준으로 확인 버튼만으로 끝나는 방식(DisplayYesNo)이 가장 단순하다. 페어링 직후
+  연결과 trusted 지정이 없으면 사용자가 매번 다시 연결해야 한다.
+- 결정일: 2026-12-18
+
+### D16. Wi-Fi 새 연결은 WPA-PSK, WPA3 전용 AP는 SAE
+
+- 결정: 저장된 프로필이 없는 보안 네트워크는 비밀번호로 새 프로필을 만든다. AP가 RSN에 SAE만
+  알리면 `SAE`, 아니면 `WpaPsk`로 만든다. 기업용(802.1X) 네트워크는 이번 범위에서 제외.
+- 이유: 가정·일반 AP 대부분을 덮는 최소 구성이다.
 - 결정일: 2026-12-18
 
 ## 미결 사항
