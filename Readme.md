@@ -63,7 +63,7 @@ sudo zypper install gcc-c++ cmake pkgconf-pkg-config wlroots-devel \
     wayland-devel libxkbcommon-devel qt6-declarative-devel \
     qt6-waylandclient-devel layer-shell-qt6-devel glib2-devel \
     kf6-networkmanager-qt-devel kf6-bluez-qt-devel libpulse-devel \
-    kf6-kirigami-devel libpolkit-qt6-1-devel qt6keychain-devel
+    kf6-kirigami-devel libpolkit-qt6-1-devel qtkeychain-qt6-devel
 ```
 
 `pane-polkit-agent` is the session's polkit authentication agent: it shows
