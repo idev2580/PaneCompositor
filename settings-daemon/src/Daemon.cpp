@@ -76,12 +76,6 @@ bool Daemon::start() {
 	}
 	qInfo() << "Startup: stored settings loaded";
 	QDBusConnection bus = QDBusConnection::sessionBus();
-	qInfo() << "Startup: owning org.pane.Settings";
-	if (!bus.registerService(QString::fromLatin1(serviceName))) {
-		qCritical() << "Failed to own" << serviceName;
-		return false;
-	}
-	qInfo() << "Startup: owned org.pane.Settings";
 	qInfo() << "Startup: exporting objects";
 	if (!bus.registerObject(QString::fromLatin1(objectPath), service_,
 			QDBusConnection::ExportAllSlots |
@@ -116,6 +110,15 @@ bool Daemon::start() {
 		}
 	}
 	qInfo() << "Startup: objects exported";
+	// The name is owned only after every object exists: clients (and the
+	// compositor, which starts the shell once the name appears) never see
+	// the name without its objects.
+	qInfo() << "Startup: owning org.pane.Settings";
+	if (!bus.registerService(QString::fromLatin1(serviceName))) {
+		qCritical() << "Failed to own" << serviceName;
+		return false;
+	}
+	qInfo() << "Startup: owned org.pane.Settings";
 	qInfo() << "Startup: wiring signals";
 	qInfo() << "Startup: subscribing compositor signals";
 	client_->subscribe();

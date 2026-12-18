@@ -31,6 +31,7 @@ public:
     Q_INVOKABLE void connectDevice(const QString& address);
     Q_INVOKABLE void disconnectDevice(const QString& address);
     Q_INVOKABLE void forget(const QString& address);
+    Q_INVOKABLE bool providePairingCode(const QString& code);
     Q_INVOKABLE void replyPairing(bool accept);
 Q_SIGNALS:
     void stateChanged();
@@ -50,5 +51,10 @@ private:
     KeyedListModel* devices_;
     int connectedCount_{0};
     QVariantMap pairingRequest_;
+    // Whether the device of pairingRequest_ was paired when it asked: the
+    // request ends by itself only when the device becomes paired.
+    bool requestDeviceWasPaired_ = false;
+    // Whether Pane itself was pairing that device when it asked.
+    bool requestDeviceWasPairing_ = false;
 };
 }

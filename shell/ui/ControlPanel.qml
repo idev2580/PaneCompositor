@@ -66,11 +66,16 @@ PanelWindow {
                                 color: wifiToggle.palette.buttonText
                             }
                         }
+                        // Shows the daemon's state only: a click asks for the
+                        // change and puts the binding back (D31).
                         checkable: true
-                        checked: panel.network.enabled
+                        checked: panel.network.available && panel.network.enabled
                         enabled: panel.network.available
                         Layout.fillWidth: true
-                        onToggled: panel.network.setEnabled(checked)
+                        onToggled: {
+                            panel.network.setEnabled(checked)
+                            checked = Qt.binding(() => panel.network.available && panel.network.enabled)
+                        }
                     }
                     ToolButton {
                         objectName: "wifiPageButton"
@@ -108,10 +113,13 @@ PanelWindow {
                             }
                         }
                         checkable: true
-                        checked: panel.bluetooth.powered
+                        checked: panel.bluetooth.available && panel.bluetooth.powered
                         enabled: panel.bluetooth.available
                         Layout.fillWidth: true
-                        onToggled: panel.bluetooth.setPowered(checked)
+                        onToggled: {
+                            panel.bluetooth.setPowered(checked)
+                            checked = Qt.binding(() => panel.bluetooth.available && panel.bluetooth.powered)
+                        }
                     }
                     ToolButton {
                         objectName: "bluetoothPageButton"
@@ -127,10 +135,15 @@ PanelWindow {
                     checked: panel.rotation.autoRotate
                     enabled: panel.rotation.available
                     Layout.fillWidth: true
-                    onToggled: panel.rotation.setAutoRotate(checked)
+                    onToggled: {
+                        panel.rotation.setAutoRotate(checked)
+                        checked = Qt.binding(() => panel.rotation.autoRotate)
+                    }
                 }
-                Button { text: qsTr("Night Light"); checkable: true; Layout.fillWidth: true }
-                Button { text: qsTr("Do Not Disturb"); checkable: true; Layout.fillWidth: true }
+                // Not implemented yet (D6); disabled so they do not look like
+                // working switches.
+                Button { text: qsTr("Night Light"); enabled: false; Layout.fillWidth: true }
+                Button { text: qsTr("Do Not Disturb"); enabled: false; Layout.fillWidth: true }
             }
             DeviceSlider {
                 objectName: "volumeSlider"

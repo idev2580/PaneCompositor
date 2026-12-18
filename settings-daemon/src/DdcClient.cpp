@@ -8,9 +8,14 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDebug>
+#include <QTimer>
+
+#include <utility>
 
 namespace pane::daemon {
 namespace {
+
+constexpr int writeDelayMs = 150;
 
 constexpr const char* serviceName = "com.ddcutil.DdcutilService";
 constexpr const char* objectPath = "/com/ddcutil/DdcutilObject";
@@ -52,7 +57,11 @@ QList<DdcClient::Display> parseDisplays(const QDBusArgument& argument) {
 
 } // namespace
 
-DdcClient::DdcClient(QObject* parent) : QObject{parent} {}
+DdcClient::DdcClient(QObject* parent) : QObject{parent}, writeTimer_{new QTimer{this}} {
+	writeTimer_->setSingleShot(true);
+	writeTimer_->setInterval(writeDelayMs);
+	connect(writeTimer_, &QTimer::timeout, this, &DdcClient::flushWrites);
+}
 
 void DdcClient::subscribe() {
 	QDBusConnection bus = QDBusConnection::sessionBus();
@@ -124,14 +133,27 @@ void DdcClient::readBrightness(const QString& edid) {
 				qInfo() << "Brightness: GetVcp failed for a DDC display";
 				return;
 			}
+			// The maximum is always taken (setBrightness needs it); the
+			// current value only when no newer one is being written.
+			const bool keepCurrent = writing(edid);
 			for (Display& each : displays_) {
 				if (each.edid == edid) {
-					each.current = args.at(0).toUInt();
+					// A display re-detected during a write has no value yet:
+					// it takes the one being written, or else the read one.
+					if (!keepCurrent || !each.current) {
+						each.current = pendingWrites_.contains(edid)
+							? pendingWrites_.value(edid)
+							: args.at(0).toUInt();
+					}
 					each.max = args.at(1).toUInt();
 				}
 			}
 			emit brightnessChanged(edid);
 		});
+}
+
+bool DdcClient::writing(const QString& edid) const {
+	return pendingWrites_.contains(edid) || writesInFlight_.contains(edid);
 }
 
 void DdcClient::setBrightness(const QString& edid, double fraction) {
@@ -146,16 +168,44 @@ void DdcClient::setBrightness(const QString& edid, double fraction) {
 	}
 	const unsigned raw = BrightnessScale::toRaw(fraction, *target->max);
 	target->current = raw;
-	QDBusMessage call = methodCall("SetVcp");
-	call << -1 << edid << QVariant::fromValue(brightnessVcp)
-		 << QVariant::fromValue(static_cast<ushort>(raw)) << 0U;
-	QDBusConnection::sessionBus().asyncCall(call);
+	pendingWrites_.insert(edid, raw);
+	if (!writeTimer_->isActive()) {
+		writeTimer_->start();
+	}
 	emit brightnessChanged(edid);
+}
+
+void DdcClient::flushWrites() {
+	const QHash<QString, unsigned> writes = std::exchange(pendingWrites_, {});
+	for (auto it = writes.cbegin(); it != writes.cend(); ++it) {
+		const QString edid = it.key();
+		++writesInFlight_[edid];
+		QDBusMessage call = methodCall("SetVcp");
+		call << -1 << edid << QVariant::fromValue(brightnessVcp)
+			 << QVariant::fromValue(static_cast<ushort>(it.value())) << 0U;
+		auto* watcher = new QDBusPendingCallWatcher{
+			QDBusConnection::sessionBus().asyncCall(call), this};
+		connect(watcher, &QDBusPendingCallWatcher::finished, this,
+			[this, edid](QDBusPendingCallWatcher* finished) {
+				finished->deleteLater();
+				if (--writesInFlight_[edid] <= 0) {
+					writesInFlight_.remove(edid);
+				}
+				const QDBusMessage reply = finished->reply();
+				// SetVcp returns (status, message); non-zero status is an error.
+				const bool failed = reply.type() == QDBusMessage::ErrorMessage ||
+					(!reply.arguments().isEmpty() && reply.arguments().first().toInt() != 0);
+				if (failed) {
+					qWarning() << "Brightness: SetVcp failed for a DDC display, re-reading";
+					readBrightness(edid);
+				}
+			});
+	}
 }
 
 void DdcClient::onVcpValueChanged(int, const QString& edid, uchar vcpCode,
 	ushort value, const QString&, const QString&, uint) {
-	if (vcpCode != brightnessVcp) {
+	if (vcpCode != brightnessVcp || writing(edid)) {
 		return;
 	}
 	for (Display& each : displays_) {

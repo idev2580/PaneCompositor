@@ -79,10 +79,12 @@ TestCase {
         property string activeSsid: ""
         property string activeState: "disconnected"
         property int activeStrength: 0
-        property var networks: [{ssid: "Home", strength: 80, secured: true, known: false, active: false, state: "", error: ""}]
+        property var networks: [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
         property string passwordRequestSsid: ""
         property var calls: []
-        function setEnabled(value) { calls.push("enabled:" + value); enabled = value }
+        // When true the stub acts like a daemon that refuses the change.
+        property bool refuse: false
+        function setEnabled(value) { calls.push("enabled:" + value); if (!refuse) enabled = value }
         function scan() { calls.push("scan") }
         function connectTo(ssid, password) { calls.push("connect:" + ssid + ":" + password); return true }
         function disconnectNetwork() { calls.push("disconnect") }
@@ -106,6 +108,7 @@ TestCase {
         function disconnectDevice(address) { calls.push("disconnect:" + address) }
         function forget(address) { calls.push("forget:" + address) }
         function replyPairing(accept) { calls.push("reply:" + accept); pairingRequest = ({}) }
+        function providePairingCode(code) { calls.push("code:" + code); pairingRequest = ({}); return true }
     }
     QtObject {
         id: rotation
@@ -217,6 +220,35 @@ TestCase {
         compare(slider.value, 0.5)
         brightness.written = []
     }
+    function test_togglesShowDaemonStateAfterClick() {
+        shell.toggleControls()
+        const toggle = findChild(shell.controls, "wifiToggle")
+        verify(toggle.checked)
+        // The daemon refuses the change: the button keeps showing "on".
+        network.refuse = true
+        toggle.toggle()
+        toggle.toggled()
+        verify(toggle.checked)
+        // A later change from the daemon still shows.
+        network.enabled = false
+        verify(!toggle.checked)
+        network.enabled = true
+        network.refuse = false
+        network.calls = []
+    }
+    function test_deviceMenuKeepsCurrentChecked() {
+        shell.toggleControls()
+        const box = findChild(shell.controls, "brightnessSlider")
+        findChild(box, "deviceMenuButton").clicked()
+        const menu = findChild(box, "deviceMenu")
+        tryVerify(function() { return menu.opened })
+        const current = menu.itemAt(0)
+        verify(current.checked)
+        current.toggle()
+        current.triggered()
+        verify(current.checked)
+        menu.close()
+    }
     function test_controlPanelDeviceMenu() {
         shell.toggleControls()
         const box = findChild(shell.controls, "brightnessSlider")
@@ -239,7 +271,17 @@ TestCase {
         const list = findChild(pages.currentItem, "wifiNetworks")
         tryVerify(function() { return list.itemAtIndex(0) !== null })
         list.itemAtIndex(0).clicked()
-        verify(findChild(pages.currentItem, "wifiPassword").visible)
+        const box = findChild(pages.currentItem, "wifiPassword")
+        verify(box.visible)
+        // WPA passwords are 8 to 64 characters, as NetworkManager checks.
+        const field = findChild(box, "wifiPasswordField")
+        const connect = findChild(box, "wifiConnectButton")
+        field.text = "short"
+        verify(!connect.enabled)
+        field.text = "longenough"
+        verify(connect.enabled)
+        connect.clicked()
+        compare(network.calls[network.calls.length - 1], "connect:Home:longenough")
         shell.controls.hide()
         tryCompare(pages, "depth", 1)
         network.calls = []
@@ -250,19 +292,83 @@ TestCase {
         findChild(shell.controls, "wifiPageButton").clicked()
         tryCompare(pages, "depth", 2)
         const list = findChild(pages.currentItem, "wifiNetworks")
-        network.networks = [{ssid: "Home", strength: 80, secured: true, known: true, active: true, state: "connecting", error: ""},
-            {ssid: "Cafe", strength: 40, secured: true, known: true, active: false, state: "", error: "Wrong or missing password"}]
+        network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: true, active: true, state: "connecting", error: ""},
+            {ssid: "Cafe", strength: 40, secured: true, needsPassword: true, enterprise: false, known: true, active: false, state: "", error: "Wrong or missing password"}]
         tryVerify(function() { return list.itemAtIndex(1) !== null })
         compare(findChild(list.itemAtIndex(0), "networkStatus").text, "Connecting\u2026")
         compare(findChild(list.itemAtIndex(1), "networkStatus").text, "Failed: Wrong or missing password")
         network.passwordRequestSsid = "Home"
         verify(findChild(pages.currentItem, "wifiPassword").visible)
         compare(findChild(list.itemAtIndex(0), "networkStatus").text, "Waiting for password\u2026")
-        network.networks = [{ssid: "Home", strength: 80, secured: true, known: false, active: false, state: "", error: ""}]
+        network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
         shell.controls.hide()
         tryCompare(pages, "depth", 1)
         network.passwordRequestSsid = ""
         network.calls = []
+    }
+    function test_wifiEnterpriseAndOpenTaps() {
+        network.networks = [{ssid: "Corp", strength: 70, secured: true, needsPassword: false, enterprise: true, known: false, active: false, state: "", error: ""},
+            {ssid: "Free", strength: 60, secured: false, needsPassword: false, enterprise: false, known: false, active: false, state: "", error: ""}]
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        findChild(shell.controls, "wifiPageButton").clicked()
+        tryCompare(pages, "depth", 2)
+        network.calls = []
+        const list = findChild(pages.currentItem, "wifiNetworks")
+        tryVerify(function() { return list.itemAtIndex(1) !== null })
+        // An enterprise network is not tried and asks for no password.
+        list.itemAtIndex(0).clicked()
+        compare(network.calls.length, 0)
+        verify(!findChild(pages.currentItem, "wifiPassword").visible)
+        compare(findChild(list.itemAtIndex(0), "networkStatus").text,
+            "Enterprise network: needs setup that the panel cannot do yet")
+        // A network without a password (open or OWE) connects at once.
+        list.itemAtIndex(1).clicked()
+        compare(network.calls, ["connect:Free:"])
+        verify(!findChild(pages.currentItem, "wifiPassword").visible)
+        compare(findChild(list.itemAtIndex(0), "networkStatus").text, "")
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
+        network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
+        network.calls = []
+    }
+    function test_bluetoothPairingCode() {
+        bluetooth.powered = true
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        findChild(shell.controls, "bluetoothPageButton").clicked()
+        tryCompare(pages, "depth", 2)
+        bluetooth.calls = []
+        const code = findChild(pages.currentItem, "pairingCode")
+        const pair = findChild(pages.currentItem, "pairButton")
+        bluetooth.pairingRequest = {address: "CC", name: "Keyboard", kind: "passkey", passkey: ""}
+        verify(code.visible)
+        verify(!pair.enabled)
+        code.text = "12a"
+        verify(!pair.enabled)
+        code.text = "123456"
+        verify(pair.enabled)
+        pair.clicked()
+        compare(bluetooth.calls, ["code:123456"])
+        bluetooth.calls = []
+        bluetooth.pairingRequest = {address: "CC", name: "Keyboard", kind: "pin", passkey: ""}
+        compare(code.text, "")
+        code.text = "12 4"
+        verify(!pair.enabled)
+        code.text = "0000"
+        verify(pair.enabled)
+        findChild(pages.currentItem, "pairingCancel").clicked()
+        compare(bluetooth.calls, ["reply:false"])
+        bluetooth.calls = []
+        bluetooth.pairingRequest = {address: "CC", name: "Keyboard", kind: "confirm", passkey: "123456"}
+        verify(!code.visible)
+        verify(pair.enabled)
+        pair.clicked()
+        compare(bluetooth.calls, ["reply:true"])
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
+        bluetooth.powered = false
+        bluetooth.calls = []
     }
     function test_controlPanelBluetoothStatus() {
         bluetooth.powered = true

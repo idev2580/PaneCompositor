@@ -33,5 +33,8 @@ private:
     double brightness_{-1.0};
     double pending_{-1.0};
     QTimer* throttle_;
+    // Runs for a short time after each write: values the daemon reports
+    // meanwhile can still be from before the write, so they are not shown.
+    QTimer* settle_;
 };
 }

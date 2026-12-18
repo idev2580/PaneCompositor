@@ -17,6 +17,8 @@ BluetoothControl::BluetoothControl(QObject* parent)
     reload();
 }
 void BluetoothControl::reload() {
+    // A request from a previous daemon instance cannot be answered.
+    onPairingCancelled();
     reloadState();
     reloadDevices();
 }
@@ -32,6 +34,29 @@ void BluetoothControl::reloadDevices() {
     for (const QVariantMap& row : devices_->rows()) {
         if (row.value(QStringLiteral("connected")).toBool()) ++connected;
     }
+    // A pairing question ends by itself once its pairing is over:
+    // - a shown passkey/PIN ("display") has nothing to answer, so it ends
+    //   when the device's paired state changed, or when the pairing Pane
+    //   started for it ended (paired or failed);
+    // - other pairing questions end when the device became paired.
+    // A "service" question and a device that was already paired keep
+    // the question until it is answered or BlueZ cancels it: the daemon
+    // still waits for the answer.
+    const QString asking = pairingRequest_.value(QStringLiteral("address")).toString();
+    const QString kind = pairingRequest_.value(QStringLiteral("kind")).toString();
+    if (!asking.isEmpty() && kind != QStringLiteral("service")) {
+        for (const QVariantMap& row : devices_->rows()) {
+            if (row.value(QStringLiteral("address")).toString() != asking) continue;
+            const bool paired = row.value(QStringLiteral("paired")).toBool();
+            const bool pairing = row.value(QStringLiteral("state")).toString() == QStringLiteral("pairing");
+            if (kind == QStringLiteral("display")
+                    ? paired != requestDeviceWasPaired_ || (requestDeviceWasPairing_ && !pairing)
+                    : !requestDeviceWasPaired_ && paired && !pairing) {
+                onPairingCancelled();
+            }
+            break;
+        }
+    }
     if (connected != connectedCount_) {
         connectedCount_ = connected;
         Q_EMIT connectedCountChanged();
@@ -46,13 +71,32 @@ void BluetoothControl::disconnectDevice(const QString& address) { call("Disconne
 void BluetoothControl::forget(const QString& address) { call("Forget", {address}); }
 void BluetoothControl::replyPairing(bool accept) {
     const QString address = pairingRequest_.value(QStringLiteral("address")).toString();
-    if (!address.isEmpty() && pairingRequest_.value(QStringLiteral("kind")) != QStringLiteral("display"))
-        call("ReplyPairing", {address, accept});
+    const QString kind = pairingRequest_.value(QStringLiteral("kind")).toString();
+    if (!address.isEmpty()) {
+        if (kind == QStringLiteral("display") || !accept) call("CancelPairing", {address});
+        else call("ReplyPairing", {address, true});
+    }
     onPairingCancelled();
+}
+bool BluetoothControl::providePairingCode(const QString& code) {
+    const QString address = pairingRequest_.value(QStringLiteral("address")).toString();
+    if (address.isEmpty() || !call("ProvidePairingCode", {address, code}).toBool()) return false;
+    onPairingCancelled();
+    return true;
 }
 void BluetoothControl::onPairingRequested(const QString& address, const QString& name, const QString& kind, const QString& passkey) {
     pairingRequest_ = {{QStringLiteral("address"), address}, {QStringLiteral("name"), name},
         {QStringLiteral("kind"), kind}, {QStringLiteral("passkey"), passkey}};
+    requestDeviceWasPaired_ = false;
+    requestDeviceWasPairing_ = false;
+    for (const QVariantMap& row : devices_->rows()) {
+        if (row.value(QStringLiteral("address")).toString() == address) {
+            requestDeviceWasPaired_ = row.value(QStringLiteral("paired")).toBool();
+            requestDeviceWasPairing_ =
+                row.value(QStringLiteral("state")).toString() == QStringLiteral("pairing");
+            break;
+        }
+    }
     Q_EMIT pairingRequestChanged();
 }
 void BluetoothControl::onPairingCancelled() {

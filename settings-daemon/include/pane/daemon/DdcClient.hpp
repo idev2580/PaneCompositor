@@ -1,10 +1,13 @@
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QString>
 
 #include <optional>
+
+class QTimer;
 
 namespace pane::daemon {
 
@@ -50,7 +53,18 @@ private slots:
 private:
 	void readBrightness(const QString& edid);
 
+	// Sends the latest value per display; DDC/CI is slow, so slider steps
+	// are combined (powerdevil ddcutildisplay.cpp delays writes the same way).
+	void flushWrites();
+
 	QList<Display> displays_;
+	QHash<QString, unsigned> pendingWrites_;
+	// SetVcp calls sent and not answered yet, by edid.
+	QHash<QString, int> writesInFlight_;
+	// Whether a value written by Pane is still on its way to the monitor:
+	// what the monitor reports meanwhile is older and must not replace it.
+	[[nodiscard]] bool writing(const QString& edid) const;
+	QTimer* writeTimer_{};
 };
 
 } // namespace pane::daemon

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -22,9 +23,12 @@ public:
 	struct Sink {
 		QString name;
 		QString description;
-		double volume{}; // 0.0-1.0 of PA_VOLUME_NORM, channel average
+		// Loudest channel as a fraction of PA_VOLUME_NORM (as plasma-pa,
+		// pulseaudio-qt volumeobject.cpp: pa_cvolume_max); may exceed 1.0.
+		double volume{};
 		bool muted{};
-		unsigned channels{};
+		// Per-channel raw volumes, kept so a change keeps the balance.
+		QList<quint32> channelVolumes;
 	};
 
 	explicit PulseAudioClient(QObject* parent = nullptr);
@@ -58,6 +62,10 @@ private:
 	QString defaultSink_;
 	// Collected on the libpulse thread while a sink list is in flight.
 	QList<Sink> pendingSinks_;
+	// The refresh in flight lost its sink list request; it is not applied.
+	bool refreshFailed_ = false;
+	// Channel volumes of each sink when it was last above 0 (Qt thread).
+	QHash<QString, QList<quint32>> lastAudible_;
 	QString pendingDefault_;
 	int pendingReplies_{};
 	bool refreshAgain_{};

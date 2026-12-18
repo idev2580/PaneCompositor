@@ -39,6 +39,7 @@ private:
 	void updateOrientation(const QString& orientation);
 
 	QDBusInterface* proxy_{nullptr};
+	bool watchingProperties_{false};
 	std::optional<unsigned> current_;
 };
 

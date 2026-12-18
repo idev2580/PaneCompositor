@@ -41,9 +41,39 @@ std::optional<NMVariantMapMap> complete(const NMVariantMapMap& connection,
 	return secrets;
 }
 
-QString passwordField(const QString& settingName) {
-	return settingName == QStringLiteral("802-1x") ? QStringLiteral("password")
-												   : QStringLiteral("psk");
+QString askableField(const NMVariantMapMap& connection, const QString& settingName,
+	const QStringList& hints, bool requestNew) {
+	static const QStringList askable{QStringLiteral("psk"), QStringLiteral("wep-key0"),
+		QStringLiteral("wep-key1"), QStringLiteral("wep-key2"), QStringLiteral("wep-key3"),
+		QStringLiteral("leap-password"), QStringLiteral("password")};
+	for (const QString& hint : hints) {
+		if (askable.contains(hint)) {
+			return hint;
+		}
+	}
+	if (!hints.isEmpty()) {
+		return {}; // NetworkManager wants something else
+	}
+	NetworkManager::ConnectionSettings settings{connection};
+	const NetworkManager::Setting::Ptr setting = settings.setting(settingName);
+	if (!setting) {
+		return {};
+	}
+	QStringList needed = setting->needSecrets(requestNew);
+	// 802.1X lists "password-raw" next to "password" as an alternative form
+	// of the same secret (Security8021xSetting::needSecrets).
+	needed.removeAll(QStringLiteral("password-raw"));
+	if (needed.size() != 1 || !askable.contains(needed.first())) {
+		return {};
+	}
+	return needed.first();
+}
+
+QString flagsField(const QString& field) {
+	if (field.startsWith(QStringLiteral("wep-key"))) {
+		return QStringLiteral("wep-key-flags");
+	}
+	return field + QStringLiteral("-flags");
 }
 
 } // namespace pane::daemon::WifiStoredSecrets

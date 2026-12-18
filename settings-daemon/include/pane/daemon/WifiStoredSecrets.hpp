@@ -3,6 +3,7 @@
 #include <NetworkManagerQt/GenericTypes>
 
 #include <QString>
+#include <QStringList>
 
 #include <optional>
 
@@ -27,9 +28,17 @@ namespace WifiStoredSecrets {
 [[nodiscard]] std::optional<NMVariantMapMap> complete(const NMVariantMapMap& connection,
 	const QString& settingName, const QString& storedJson, bool requestNew);
 
-// Name of the secret field the user types for settingName:
-// "password" for 802-1x, "psk" otherwise.
-[[nodiscard]] QString passwordField(const QString& settingName);
+// The one secret of settingName the panel can ask the user for, or empty
+// when what is missing is something else (a certificate, several
+// values). Taken from NetworkManager's hints when they name one, else
+// from NetworkManager::Setting::needSecrets(). Askable secrets: "psk",
+// "wep-key0".."wep-key3", "leap-password" and the 802.1X "password".
+[[nodiscard]] QString askableField(const NMVariantMapMap& connection,
+	const QString& settingName, const QStringList& hints, bool requestNew);
+
+// The flags property NetworkManager keeps for a secret field
+// ("psk" -> "psk-flags", "wep-key1" -> "wep-key-flags").
+[[nodiscard]] QString flagsField(const QString& field);
 
 } // namespace WifiStoredSecrets
 } // namespace pane::daemon

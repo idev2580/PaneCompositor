@@ -15,13 +15,23 @@ ColumnLayout {
     spacing: 8
     // New network chosen by the user that needs a password.
     property string pendingSsid: ""
+    // Password rule of pendingSsid's network: "psk" or "wep".
+    property string pendingKind: ""
+    // Enterprise (802.1X) network the user tapped: it needs settings
+    // (EAP method, identity) the panel cannot collect, so nothing is tried.
+    property string setupSsid: ""
     readonly property string requestedSsid: network.passwordRequestSsid
     readonly property string passwordSsid: requestedSsid !== "" ? requestedSsid : pendingSsid
     onRequestedSsidChanged: if (requestedSsid !== "") {
         passwordField.text = ""
-        passwordField.forceActiveFocus()
+        // After the password box's visible binding has caught up.
+        Qt.callLater(() => passwordField.forceActiveFocus())
     }
-    Component.onCompleted: network.scan()
+    Component.onCompleted: {
+        network.scan()
+        // A request that came while the page was closed.
+        if (requestedSsid !== "") Qt.callLater(() => passwordField.forceActiveFocus())
+    }
     RowLayout {
         Layout.fillWidth: true
         Button { text: qsTr("Back"); onClicked: wifiPage.backRequested() }
@@ -63,16 +73,24 @@ ColumnLayout {
                             ? (wifiPage.requestedSsid === networkRow.modelData.ssid
                                 ? qsTr("Waiting for password\u2026") : qsTr("Connecting\u2026"))
                         : networkRow.modelData.error ? qsTr("Failed: %1").arg(networkRow.modelData.error)
+                        : wifiPage.setupSsid === networkRow.modelData.ssid && !networkRow.modelData.known
+                            ? qsTr("Enterprise network: needs setup that the panel cannot do yet")
                         : ""
                 }
             }
             onClicked: {
+                // A tap on another network ends what the last tap started.
+                wifiPage.setupSsid = ""
+                wifiPage.pendingSsid = ""
                 if (modelData.active) {
                     wifiPage.network.disconnectNetwork()
-                } else if (modelData.secured && !modelData.known) {
+                } else if (modelData.enterprise && !modelData.known) {
+                    wifiPage.setupSsid = modelData.ssid
+                } else if (modelData.needsPassword && !modelData.known) {
                     wifiPage.pendingSsid = modelData.ssid
+                    wifiPage.pendingKind = modelData.passwordKind || "psk"
                     passwordField.text = ""
-                    passwordField.forceActiveFocus()
+                    Qt.callLater(() => passwordField.forceActiveFocus())
                 } else {
                     wifiPage.network.connectTo(modelData.ssid, "")
                 }
@@ -86,8 +104,19 @@ ColumnLayout {
         Label { text: qsTr("Password for %1").arg(wifiPage.passwordSsid) }
         TextField {
             id: passwordField
+            objectName: "wifiPasswordField"
             Layout.fillWidth: true
             echoMode: TextInput.Password
+            // A new network's password follows the rules NetworkManager
+            // checks: WPA-PSK 8 to 63 characters or 64 hex digits, WPA3
+            // (SAE) any length, WEP a key or a passphrase of up to 64
+            // characters. A password NetworkManager asks for itself may be
+            // any secret (802.1X too), so it is not checked.
+            validator: RegularExpressionValidator {
+                regularExpression: wifiPage.requestedSsid !== "" || wifiPage.pendingKind === "sae" ? /.+/
+                    : wifiPage.pendingKind === "wep" ? /.{1,64}/
+                    : /.{8,63}|[0-9a-fA-F]{64}/
+            }
             onAccepted: connectButton.clicked()
         }
         RowLayout {
@@ -100,8 +129,9 @@ ColumnLayout {
             }
             Button {
                 id: connectButton
+                objectName: "wifiConnectButton"
                 text: qsTr("Connect")
-                enabled: passwordField.text.length > 0
+                enabled: passwordField.acceptableInput
                 onClicked: {
                     if (wifiPage.requestedSsid !== "") {
                         wifiPage.network.providePassword(passwordField.text)

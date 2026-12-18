@@ -39,6 +39,11 @@ private:
     double volume_{-1.0};
     bool muted_{false};
     double pending_{-1.0};
+    // True once the user picked a device from the menu.
+    bool userSelected_{false};
     QTimer* throttle_;
+    // Runs for a short time after each write: values the daemon reports
+    // meanwhile can still be from before the write, so they are not shown.
+    QTimer* settle_;
 };
 }

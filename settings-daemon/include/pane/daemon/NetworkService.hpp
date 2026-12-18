@@ -12,6 +12,7 @@ class QTimer;
 
 namespace NetworkManager {
 class WirelessDevice;
+class WirelessNetwork;
 }
 
 namespace pane::daemon {
@@ -72,6 +73,7 @@ private:
 	QString savedConnectionPath(const QString& ssid) const;
 	// Emits NetworksChanged once, networksDelayMs after the first change.
 	void scheduleNetworksChanged();
+	void watchNetwork(const QSharedPointer<NetworkManager::WirelessNetwork>& network);
 	// Emits ActiveNetworkChanged only when GetActiveNetwork() differs from
 	// the last emitted value.
 	void updateActiveNetwork();
@@ -89,6 +91,8 @@ private:
 	WifiSecretAgent* secretAgent_;
 	// SSID of the connection the device is activating or has activated.
 	QString deviceSsid_;
+	// Connection the Wi-Fi device last started activating.
+	QString deviceConnectionPath_;
 	// Last failure text by SSID; cleared on a new attempt or success.
 	QHash<QString, QString> failures_;
 };

@@ -58,7 +58,12 @@ ColumnLayout {
                         text: modelData[deviceSlider.labelKey]
                         checkable: true
                         checked: modelData[deviceSlider.idKey] === deviceSlider.selected
-                        onTriggered: deviceSlider.selectRequested(modelData[deviceSlider.idKey])
+                        // Choosing the current device again would uncheck it;
+                        // the check mark always follows the selection.
+                        onTriggered: {
+                            deviceSlider.selectRequested(modelData[deviceSlider.idKey])
+                            checked = Qt.binding(() => modelData[deviceSlider.idKey] === deviceSlider.selected)
+                        }
                     }
                 }
             }

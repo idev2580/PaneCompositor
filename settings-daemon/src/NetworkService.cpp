@@ -9,6 +9,7 @@
 #include <NetworkManagerQt/ConnectionSettings>
 #include <NetworkManagerQt/Device>
 #include <NetworkManagerQt/Manager>
+#include <NetworkManagerQt/Utils>
 #include <NetworkManagerQt/WirelessDevice>
 #include <NetworkManagerQt/WirelessNetwork>
 #include <NetworkManagerQt/WirelessSecuritySetting>
@@ -18,6 +19,7 @@
 #include <QDBusError>
 #include <QDebug>
 #include <QMetaEnum>
+#include <QRegularExpression>
 #include <QTimer>
 
 namespace pane::daemon {
@@ -40,6 +42,74 @@ bool isSecured(const NetworkManager::AccessPoint::Ptr& ap) {
 	}
 	return ap->capabilities().testFlag(NetworkManager::AccessPoint::Privacy) ||
 		ap->wpaFlags() != 0 || ap->rsnFlags() != 0;
+}
+
+// Security a new connection to ap would use, chosen as plasma-nm does
+// (libs/handler.cpp addAndActivateConnection: findBestWirelessSecurity).
+NetworkManager::WirelessSecurityType securityOf(
+	const NetworkManager::WirelessDevice::Ptr& device,
+	const NetworkManager::AccessPoint::Ptr& ap) {
+	if (!device || !ap) {
+		return NetworkManager::UnknownSecurity;
+	}
+	const auto best = NetworkManager::findBestWirelessSecurity(device->wirelessCapabilities(),
+		true, ap->mode() == NetworkManager::AccessPoint::Adhoc, ap->capabilities(),
+		ap->wpaFlags(), ap->rsnFlags());
+	if (best != NetworkManager::UnknownSecurity || !isSecured(ap)) {
+		return best;
+	}
+	// findBestWirelessSecurity finds no type for some secured access
+	// points (key management or ciphers it does not list, or a driver
+	// that reports no capabilities). Joining one as an open network always
+	// fails, so it is judged from the flags it advertises instead.
+	using AP = NetworkManager::AccessPoint;
+	const auto flags = ap->wpaFlags() | ap->rsnFlags();
+	if (flags & (AP::KeyMgmt8021x | AP::KeyMgmtEapSuiteB192)) {
+		return NetworkManager::Wpa2Eap;
+	}
+	if (!(flags & AP::KeyMgmtPsk)) {
+		if (flags & (AP::KeyMgmtOWE | AP::KeyMgmtOWETM)) {
+			return NetworkManager::OWE;
+		}
+		if (flags & AP::KeyMgmtSAE) {
+			return NetworkManager::SAE;
+		}
+	}
+	if (flags != 0) {
+		return NetworkManager::Wpa2Psk;
+	}
+	return NetworkManager::StaticWep; // Privacy without WPA: WEP
+}
+
+// WEP key format NetworkManager expects: 5 or 13 characters, or 10 or 26
+// hex digits, are a key; anything else is a passphrase it hashes.
+NetworkManager::WirelessSecuritySetting::WepKeyType wepKeyType(const QString& key) {
+	static const QRegularExpression hex{QStringLiteral("^([0-9a-fA-F]{10}|[0-9a-fA-F]{26})$")};
+	// NetworkManager counts bytes.
+	const auto bytes = key.toUtf8().size();
+	return bytes == 5 || bytes == 13 || hex.match(key).hasMatch()
+		? NetworkManager::WirelessSecuritySetting::Hex
+		: NetworkManager::WirelessSecuritySetting::Passphrase;
+}
+
+// Whether the network list shows a lock. OWE encrypts without a password,
+// and plasma-nm shows it as open (networkmodelitem.cpp: isOpen).
+bool showsLock(NetworkManager::WirelessSecurityType type) {
+	return type != NetworkManager::NoneSecurity && type != NetworkManager::OWE &&
+		type != NetworkManager::UnknownSecurity;
+}
+
+// 802.1X networks need settings (EAP method, identity, certificates) that
+// the quick panel cannot collect.
+bool isEnterprise(NetworkManager::WirelessSecurityType type) {
+	return type == NetworkManager::Leap || type == NetworkManager::DynamicWep ||
+		type == NetworkManager::WpaEap || type == NetworkManager::Wpa2Eap ||
+		type == NetworkManager::Wpa3SuiteB192;
+}
+
+bool needsPassword(NetworkManager::WirelessSecurityType type) {
+	return type == NetworkManager::StaticWep || type == NetworkManager::WpaPsk ||
+		type == NetworkManager::Wpa2Psk || type == NetworkManager::SAE;
 }
 
 QString ssidOf(const NetworkManager::Connection::Ptr& connection) {
@@ -114,6 +184,28 @@ NetworkService::NetworkService(QObject* parent)
 		[this] { attachDevice(); });
 	connect(notifier, &NetworkManager::Notifier::deviceRemoved, this,
 		[this] { attachDevice(); });
+	// After NetworkManager restarts, its old device objects are dead even
+	// when the new ones reuse their paths.
+	connect(notifier, &NetworkManager::Notifier::serviceDisappeared, this, [this] {
+		// The old NetworkManager's secret requests will never be cancelled
+		// by it; without this they would hold back the new one's requests.
+		secretAgent_->reset();
+		if (device_) {
+			disconnect(device_.data(), nullptr, this, nullptr);
+			for (const NetworkManager::WirelessNetwork::Ptr& network : device_->networks()) {
+				disconnect(network.data(), nullptr, this, nullptr);
+			}
+			device_.reset();
+		}
+		emit WifiAvailableChanged();
+		updateActiveNetwork();
+		scheduleNetworksChanged();
+	});
+	connect(notifier, &NetworkManager::Notifier::serviceAppeared, this,
+		[this] { attachDevice(); });
+	// NetworkManager::notifier() above already read NetworkManager's state
+	// synchronously (networkmanager-qt manager.cpp init()), so the device
+	// list is cached here and attaching needs no further round trip.
 	attachDevice();
 }
 
@@ -126,12 +218,16 @@ void NetworkService::attachDevice() {
 			break;
 		}
 	}
-	if (found == device_ ||
-		(found && device_ && found->uni() == device_->uni())) {
+	if (found == device_) {
 		return;
 	}
 	if (device_) {
 		disconnect(device_.data(), nullptr, this, nullptr);
+		// Otherwise a device that comes back would get a second
+		// connection per network.
+		for (const NetworkManager::WirelessNetwork::Ptr& network : device_->networks()) {
+			disconnect(network.data(), nullptr, this, nullptr);
+		}
 	}
 	device_ = found;
 	if (device_) {
@@ -149,7 +245,13 @@ void NetworkService::watchDevice() {
 	auto* device = device_.data();
 	const auto scheduleNetworks = [this] { scheduleNetworksChanged(); };
 	connect(device, &NetworkManager::WirelessDevice::networkAppeared, this,
-		scheduleNetworks);
+		[this](const QString& ssid) {
+			watchNetwork(device_ ? device_->findNetwork(ssid) : nullptr);
+			scheduleNetworksChanged();
+		});
+	for (const NetworkManager::WirelessNetwork::Ptr& network : device_->networks()) {
+		watchNetwork(network);
+	}
 	connect(device, &NetworkManager::WirelessDevice::networkDisappeared, this,
 		scheduleNetworks);
 	connect(device, &NetworkManager::WirelessDevice::activeAccessPointChanged,
@@ -167,6 +269,18 @@ void NetworkService::watchDevice() {
 		scheduleNetworks);
 }
 
+void NetworkService::watchNetwork(const NetworkManager::WirelessNetwork::Ptr& network) {
+	if (!network) {
+		return;
+	}
+	// Strength shown in the list and in the top bar icon.
+	connect(network.data(), &NetworkManager::WirelessNetwork::signalStrengthChanged, this,
+		[this] {
+			updateActiveNetwork();
+			scheduleNetworksChanged();
+		});
+}
+
 void NetworkService::scheduleNetworksChanged() {
 	// Not restarted while running: a long scan still reports every
 	// networksDelayMs instead of only after it ends.
@@ -181,6 +295,7 @@ void NetworkService::handleDeviceState(int newState, int reason) {
 		if (const auto active = device_->activeConnection()) {
 			if (const auto connection = active->connection()) {
 				deviceSsid_ = ssidOf(connection);
+				deviceConnectionPath_ = connection->path();
 			}
 		}
 	}
@@ -194,6 +309,7 @@ void NetworkService::handleDeviceState(int newState, int reason) {
 	} else if (newState == Device::Failed) {
 		const auto why = static_cast<Device::StateChangeReason>(reason);
 		qWarning() << "Network: activation of" << deviceSsid_ << "failed:" << why;
+		secretAgent_->connectionFailed(deviceConnectionPath_);
 		if (!deviceSsid_.isEmpty()) {
 			failures_.insert(deviceSsid_, failureText(why));
 		}
@@ -287,11 +403,19 @@ QList<QVariantMap> NetworkService::GetNetworks() {
 		if (ssid.isEmpty()) {
 			continue; // hidden network
 		}
+		const auto security = securityOf(device_, network->referenceAccessPoint());
 		result.append(QVariantMap{
 			{QStringLiteral("ssid"), ssid},
 			{QStringLiteral("strength"), network->signalStrength()},
-			{QStringLiteral("secured"),
-				isSecured(network->referenceAccessPoint())},
+			{QStringLiteral("secured"), showsLock(security)},
+			{QStringLiteral("needsPassword"), needsPassword(security)},
+			// Which password rule the panel checks (plasma-nm PasswordField.qml).
+			{QStringLiteral("passwordKind"),
+				security == NetworkManager::StaticWep ? QStringLiteral("wep")
+					: security == NetworkManager::SAE ? QStringLiteral("sae")
+					: needsPassword(security)       ? QStringLiteral("psk")
+													: QString{}},
+			{QStringLiteral("enterprise"), isEnterprise(security)},
 			{QStringLiteral("known"), !savedConnectionPath(ssid).isEmpty()},
 			{QStringLiteral("active"), ssid == activeSsid},
 			{QStringLiteral("state"),
@@ -357,23 +481,44 @@ bool NetworkService::Connect(const QString& ssid, const QString& password) {
 	wireless->setInitialized(true);
 	wireless->setSsid(ssid.toUtf8());
 	wireless->setMode(NetworkManager::WirelessSetting::Infrastructure);
-	if (isSecured(ap)) {
-		if (password.isEmpty()) {
-			return false;
-		}
+	const auto type = securityOf(device_, ap);
+	if (isEnterprise(type)) {
+		// plasma-nm opens its connection editor here; Pane has none yet.
+		// Nothing was tried, so no failure is recorded; the panel tells
+		// the user instead (WifiPage.qml).
+		return false;
+	}
+	if (type != NetworkManager::NoneSecurity && type != NetworkManager::UnknownSecurity) {
 		const auto security =
 			settings.setting(NetworkManager::Setting::WirelessSecurity)
 				.dynamicCast<NetworkManager::WirelessSecuritySetting>();
 		security->setInitialized(true);
-		// WPA3-only access points advertise SAE without PSK in RSN.
-		const auto rsn = ap->rsnFlags();
-		const bool saeOnly =
-			rsn.testFlag(NetworkManager::AccessPoint::KeyMgmtSAE) &&
-			!rsn.testFlag(NetworkManager::AccessPoint::KeyMgmtPsk);
-		security->setKeyMgmt(saeOnly
-				? NetworkManager::WirelessSecuritySetting::SAE
-				: NetworkManager::WirelessSecuritySetting::WpaPsk);
-		security->setPsk(password);
+		wireless->setSecurity(QStringLiteral("802-11-wireless-security"));
+		if (type == NetworkManager::OWE) {
+			security->setKeyMgmt(NetworkManager::WirelessSecuritySetting::OWE);
+		} else {
+			if (password.isEmpty()) {
+				return false;
+			}
+			if (type == NetworkManager::StaticWep) {
+				security->setKeyMgmt(NetworkManager::WirelessSecuritySetting::Wep);
+				security->setWepKeyType(wepKeyType(password));
+				security->setWepKey0(password);
+			} else {
+				// findBestWirelessSecurity prefers SAE also for WPA2/WPA3
+				// transition networks. NetworkManager's "wpa-psk" covers
+				// both there and also works with drivers without SAE, so
+				// "sae" is kept for WPA3-only networks.
+				const bool pskOffered =
+					((ap->wpaFlags() | ap->rsnFlags()) & NetworkManager::AccessPoint::KeyMgmtPsk) != 0;
+				security->setKeyMgmt(ap->mode() == NetworkManager::AccessPoint::Adhoc
+						? NetworkManager::WirelessSecuritySetting::WpaNone
+						: type == NetworkManager::SAE && !pskOffered
+						? NetworkManager::WirelessSecuritySetting::SAE
+						: NetworkManager::WirelessSecuritySetting::WpaPsk);
+				security->setPsk(password);
+			}
+		}
 	}
 	watchCall(NetworkManager::addAndActivateConnection(
 				  settings.toMap(), device_->uni(), apPath),

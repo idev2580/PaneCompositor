@@ -2,6 +2,8 @@
 
 #include "pane/daemon/PulseAudioClient.hpp"
 
+#include <algorithm>
+
 namespace pane::daemon {
 
 AudioService::AudioService(QObject* parent)
@@ -43,7 +45,8 @@ QString AudioService::GetDefaultDevice() {
 double AudioService::GetVolume(const QString& device) {
 	for (const PulseAudioClient::Sink& sink : client_->sinks()) {
 		if (sink.name == device) {
-			return sink.volume;
+			// The slider ends at 100%; a sink set louder elsewhere shows full.
+			return std::min(sink.volume, 1.0);
 		}
 	}
 	return -1.0;
@@ -53,7 +56,13 @@ bool AudioService::SetVolume(const QString& device, double value) {
 	if (value < 0.0 || value > 1.0) {
 		return false;
 	}
-	return client_->setVolume(device, value);
+	if (!client_->setVolume(device, value)) {
+		return false;
+	}
+	// As plasma-pa's slider (ListItemBase.qml onMoved): moving to 0 mutes,
+	// any other value unmutes, so a muted sink is not silently "turned up".
+	client_->setMuted(device, value == 0.0);
+	return true;
 }
 
 bool AudioService::GetMuted(const QString& device) {

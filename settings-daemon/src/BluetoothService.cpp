@@ -31,8 +31,30 @@ BluetoothService::BluetoothService(QObject* parent)
 		&BluetoothService::PairingRequested);
 	connect(agent_, &PairingAgent::pairingCancelled, this,
 		&BluetoothService::PairingCancelled);
+	// A device the user agreed to pair with is trusted, as Pair() does for
+	// pairings Pane starts. Otherwise a device paired from its own side
+	// stays untrusted and authorizeService refuses its services silently.
+	connect(agent_, &PairingAgent::pairingAccepted, this, [this](const QString& address) {
+		if (const BluezQt::DevicePtr device = manager_->deviceForAddress(address)) {
+			device->setTrusted(true);
+		}
+	});
 	connect(manager_, &BluezQt::Manager::operationalChanged, this,
-		[this] { emit AvailableChanged(); });
+		[this](bool operational) {
+			// bluez-qt emits operationalChanged(true) each time it has loaded
+			// BlueZ's objects: once during init() and again after bluetoothd
+			// restarts (manager_p.cpp getManagedObjectsFinished). This is the
+			// only place the agent is registered, so it is registered once
+			// per BlueZ instance.
+			if (operational) {
+				registerAgent();
+			} else {
+				// Requests of the BlueZ instance that went away can no
+				// longer be answered; their prompts must close.
+				agent_->release();
+			}
+			emit AvailableChanged();
+		});
 	connect(manager_, &BluezQt::Manager::adapterAdded, this,
 		[this](BluezQt::AdapterPtr added) {
 			watchAdapter(added);
@@ -68,8 +90,6 @@ void BluetoothService::start() {
 			for (const BluezQt::DevicePtr& each : manager_->devices()) {
 				watchDevice(each);
 			}
-			manager_->registerAgent(agent_);
-			manager_->requestDefaultAgent(agent_);
 			qInfo() << "Bluetooth: ready, adapters:"
 					<< manager_->adapters().size();
 			emit AvailableChanged();
@@ -257,6 +277,42 @@ bool BluetoothService::Forget(const QString& address) {
 
 bool BluetoothService::ReplyPairing(const QString& address, bool accept) {
 	return agent_->reply(address, accept);
+}
+
+bool BluetoothService::ProvidePairingCode(const QString& address, const QString& code) {
+	return agent_->provideCode(address, code);
+}
+
+bool BluetoothService::CancelPairing(const QString& address) {
+	agent_->reply(address, false);
+	const BluezQt::DevicePtr device = manager_->deviceForAddress(address);
+	if (!device) {
+		return false;
+	}
+	device->cancelPairing();
+	return true;
+}
+
+void BluetoothService::registerAgent() {
+	// BlueZ forgets agents when bluetoothd restarts, and BluezQt does not
+	// register them again; this runs on every start of BlueZ.
+	auto* registered = manager_->registerAgent(agent_);
+	connect(registered, &BluezQt::PendingCall::finished, this,
+		[this](BluezQt::PendingCall* done) {
+			if (done->error()) {
+				qWarning() << "Bluetooth: registering the pairing agent failed:"
+						   << done->errorText();
+				return;
+			}
+			auto* made = manager_->requestDefaultAgent(agent_);
+			connect(made, &BluezQt::PendingCall::finished, this,
+				[](BluezQt::PendingCall* result) {
+					if (result->error()) {
+						qWarning() << "Bluetooth: making the pairing agent default failed:"
+								   << result->errorText();
+					}
+				});
+		});
 }
 
 } // namespace pane::daemon

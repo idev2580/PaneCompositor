@@ -53,6 +53,10 @@ public slots:
 	bool Forget(const QString& address);
 	// Answers a PairingRequested of kind "confirm" or "authorize".
 	bool ReplyPairing(const QString& address, bool accept);
+	// Answers a "pin"/"passkey" pairing request with what the user typed.
+	bool ProvidePairingCode(const QString& address, const QString& code);
+	// Stops a pairing in progress (e.g. while a passkey is displayed).
+	bool CancelPairing(const QString& address);
 
 signals:
 	void AvailableChanged();
@@ -71,6 +75,8 @@ private:
 	void watchDevice(BluezQt::DevicePtr device);
 	// Emits DevicesChanged once, devicesDelayMs after the first change.
 	void scheduleDevicesChanged();
+	// Registers the pairing agent with BlueZ and makes it the default.
+	void registerAgent();
 	// Shows state ("pairing", "connecting" or "" for none) for address
 	// until call finishes; logs and records its error, if any.
 	void watchCall(BluezQt::PendingCall* call, const QString& what,

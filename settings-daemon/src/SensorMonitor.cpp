@@ -4,6 +4,7 @@
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
+#include <QDBusServiceWatcher>
 #include <QDebug>
 #include <QVariantMap>
 
@@ -33,7 +34,16 @@ std::optional<unsigned> SensorMonitor::orientationToTransform(
 	return std::nullopt;
 }
 
-SensorMonitor::SensorMonitor(QObject* parent) : QObject{parent} {}
+SensorMonitor::SensorMonitor(QObject* parent) : QObject{parent} {
+	// iio-sensor-proxy forgets claims when it restarts, and may also start
+	// after the daemon: claim again whenever it (re)appears.
+	auto* watcher = new QDBusServiceWatcher{QString::fromLatin1(serviceName),
+		QDBusConnection::systemBus(), QDBusServiceWatcher::WatchForRegistration, this};
+	connect(watcher, &QDBusServiceWatcher::serviceRegistered, this, [this] {
+		qInfo() << "Sensor proxy appeared, claiming the accelerometer";
+		start();
+	});
+}
 
 bool SensorMonitor::start() {
 	QDBusConnectionInterface* bus = QDBusConnection::systemBus().interface();
@@ -41,6 +51,7 @@ bool SensorMonitor::start() {
 		qInfo() << "Sensor proxy not available, auto-rotate disabled";
 		return false;
 	}
+	delete proxy_;
 	proxy_ = new QDBusInterface{QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(serviceName),
 		QDBusConnection::systemBus(), this};
@@ -55,12 +66,15 @@ bool SensorMonitor::start() {
 		qWarning() << "ClaimAccelerometer failed:"
 				   << claimed.error().message();
 	}
-	if (!QDBusConnection::systemBus().connect(QString::fromLatin1(serviceName),
-			QString::fromLatin1(objectPath), QString::fromLatin1(propertiesInterface),
-			QStringLiteral("PropertiesChanged"), this,
-			SLOT(onPropertiesChanged(QString, QVariantMap, QStringList)))) {
-		qWarning() << "Failed to watch sensor properties";
-		return false;
+	if (!watchingProperties_) {
+		if (!QDBusConnection::systemBus().connect(QString::fromLatin1(serviceName),
+				QString::fromLatin1(objectPath), QString::fromLatin1(propertiesInterface),
+				QStringLiteral("PropertiesChanged"), this,
+				SLOT(onPropertiesChanged(QString, QVariantMap, QStringList)))) {
+			qWarning() << "Failed to watch sensor properties";
+			return false;
+		}
+		watchingProperties_ = true;
 	}
 	const QVariant orientation = proxy_->property("AccelerometerOrientation");
 	if (orientation.isValid()) {

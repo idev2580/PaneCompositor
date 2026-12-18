@@ -68,21 +68,55 @@ ColumnLayout {
         readonly property var request: bluetoothPage.bluetooth.pairingRequest
         visible: request.address !== undefined
         Layout.fillWidth: true
+        // A new request starts with an empty field that has the focus.
+        Component.onCompleted: if (request.kind === "pin" || request.kind === "passkey")
+            Qt.callLater(() => pairingCode.forceActiveFocus())
+        onRequestChanged: {
+            pairingCode.text = ""
+            // After the field's visible binding has caught up.
+            if (request.kind === "pin" || request.kind === "passkey")
+                Qt.callLater(() => pairingCode.forceActiveFocus())
+        }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: pairingBox.request.kind === "confirm"
                 ? qsTr("Pair with %1? Check that it shows %2.").arg(pairingBox.request.name).arg(pairingBox.request.passkey)
                 : pairingBox.request.kind === "display"
-                ? qsTr("Enter %2 on %1.").arg(pairingBox.request.name).arg(pairingBox.request.passkey)
-                : qsTr("Allow %1 to pair?").arg(pairingBox.request.name)
+                ? qsTr("Type %2 on %1, then press Enter.").arg(pairingBox.request.name).arg(pairingBox.request.passkey)
+                : pairingBox.request.kind === "pin"
+                ? qsTr("Enter the PIN code of %1.").arg(pairingBox.request.name)
+                : pairingBox.request.kind === "passkey"
+                ? qsTr("Enter the passkey shown on %1.").arg(pairingBox.request.name)
+                : pairingBox.request.kind === "service"
+                ? qsTr("Allow %1 to connect?").arg(pairingBox.request.name)
+                : qsTr("Pair with %1?").arg(pairingBox.request.name)
+        }
+        TextField {
+            id: pairingCode
+            objectName: "pairingCode"
+            readonly property bool wanted: pairingBox.request.kind === "pin"
+                || pairingBox.request.kind === "passkey"
+            visible: wanted
+            Layout.fillWidth: true
+            inputMethodHints: pairingBox.request.kind === "passkey" ? Qt.ImhDigitsOnly : Qt.ImhNone
+            validator: RegularExpressionValidator {
+                regularExpression: pairingBox.request.kind === "passkey" ? /[0-9]{1,6}/ : /[A-Za-z0-9]{1,16}/
+            }
+            onAccepted: pairButton.clicked()
         }
         RowLayout {
-            Button { text: qsTr("Cancel"); onClicked: bluetoothPage.bluetooth.replyPairing(false) }
+            Button { objectName: "pairingCancel"; text: qsTr("Cancel"); onClicked: bluetoothPage.bluetooth.replyPairing(false) }
             Button {
+                id: pairButton
+                objectName: "pairButton"
                 visible: pairingBox.request.kind !== "display"
-                text: qsTr("Pair")
-                onClicked: bluetoothPage.bluetooth.replyPairing(true)
+                enabled: !pairingCode.wanted || pairingCode.acceptableInput
+                text: pairingBox.request.kind === "service" ? qsTr("Allow") : qsTr("Pair")
+                onClicked: {
+                    if (pairingCode.wanted) bluetoothPage.bluetooth.providePairingCode(pairingCode.text)
+                    else bluetoothPage.bluetooth.replyPairing(true)
+                }
             }
         }
     }

@@ -77,10 +77,26 @@ private slots:
 			pskConnection(), name, QStringLiteral(R"({"other":"x"})"), false));
 	}
 
-	void passwordField() {
-		QCOMPARE(secrets::passwordField(QStringLiteral("802-1x")), QStringLiteral("password"));
-		QCOMPARE(secrets::passwordField(QStringLiteral("802-11-wireless-security")),
+	void askableField() {
+		QCOMPARE(secrets::askableField(pskConnection(),
+					 QStringLiteral("802-11-wireless-security"), {}, false),
 			QStringLiteral("psk"));
+		QCOMPARE(secrets::askableField(peapConnection(), QStringLiteral("802-1x"), {}, false),
+			QStringLiteral("password"));
+		QCOMPARE(secrets::askableField(peapConnection(), QStringLiteral("802-1x"),
+					 {QStringLiteral("password")}, true),
+			QStringLiteral("password"));
+		// A secret the panel cannot ask for (certificate key password).
+		QCOMPARE(secrets::askableField(peapConnection(), QStringLiteral("802-1x"),
+					 {QStringLiteral("private-key-password")}, true),
+			QString{});
+	}
+
+	void flagsField() {
+		QCOMPARE(secrets::flagsField(QStringLiteral("psk")), QStringLiteral("psk-flags"));
+		QCOMPARE(secrets::flagsField(QStringLiteral("wep-key2")), QStringLiteral("wep-key-flags"));
+		QCOMPARE(secrets::flagsField(QStringLiteral("password")),
+			QStringLiteral("password-flags"));
 	}
 };
 

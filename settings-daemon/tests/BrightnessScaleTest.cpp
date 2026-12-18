@@ -11,6 +11,7 @@ private slots:
 	void toRaw();
 	void toFraction();
 	void roundTrip();
+	void withMinimum();
 };
 
 void BrightnessScaleTest::toRaw() {
@@ -34,6 +35,24 @@ void BrightnessScaleTest::roundTrip() {
 	for (unsigned raw = 0; raw <= 96000; raw += 1200) {
 		QCOMPARE(BrightnessScale::toRaw(
 					 BrightnessScale::toFraction(raw, 96000), 96000),
+			raw);
+	}
+}
+
+void BrightnessScaleTest::withMinimum() {
+	// A backlight whose lowest safe value is 1 (powerdevil's mapping).
+	QCOMPARE(BrightnessScale::toRaw(0.0, 7, 1), 1U);
+	QCOMPARE(BrightnessScale::toRaw(1.0, 7, 1), 7U);
+	QCOMPARE(BrightnessScale::toRaw(0.5, 7, 1), 4U);
+	QCOMPARE(BrightnessScale::toFraction(1, 7, 1), 0.0);
+	QCOMPARE(BrightnessScale::toFraction(0, 7, 1), 0.0);
+	QCOMPARE(BrightnessScale::toFraction(7, 7, 1), 1.0);
+	QCOMPARE(BrightnessScale::toFraction(4, 7, 1), 0.5);
+	QCOMPARE(BrightnessScale::toRaw(0.3, 1, 1), 1U);
+	QCOMPARE(BrightnessScale::toFraction(1, 1, 1), 0.0);
+	for (unsigned raw = 1; raw <= 1280; ++raw) {
+		QCOMPARE(BrightnessScale::toRaw(
+					 BrightnessScale::toFraction(raw, 1280, 1), 1280, 1),
 			raw);
 	}
 }
