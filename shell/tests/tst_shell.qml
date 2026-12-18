@@ -406,6 +406,14 @@ TestCase {
         tryVerify(function() { return shell.topBar !== null && !shell.topBar.positionTop })
         compare(barScreens.repositionedBars.length, 1)
         verify(barScreens.repositionedBars[0] === shell.topBar)
+        // The edge line stays one pixel high on the content side.
+        const line = findChild(shell.topBar, "barEdgeLine")
+        compare(line.height, 1)
+        compare(line.y, 0)
+        shellSettings.barPosition = "top"
+        tryVerify(function() { return shell.topBar.positionTop })
+        compare(line.height, 1)
+        compare(line.y, shell.topBar.height - 1)
     }
     function test_multipleBars() {
         barScreens.configuredBars = []
