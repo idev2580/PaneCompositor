@@ -32,6 +32,7 @@ struct wlr_scene_output_layout;
 struct wlr_scene_tree;
 struct wlr_seat;
 struct wlr_seat_client;
+struct wlr_session;
 struct wlr_subcompositor;
 struct wlr_surface;
 struct wlr_xdg_shell;
@@ -105,6 +106,11 @@ public:
 	// Asks the shell to toggle its launcher panel (Super key). The shell
 	// subscribes to the compositor's ToggleLauncher signal.
 	void toggleLauncher();
+	// Switches to virtual terminal `vt` (1-based) through the wlroots
+	// session (Ctrl+Alt+F<N>). Returns false when the compositor runs
+	// without a session (nested/headless backend), so the key can be
+	// delivered to clients instead.
+	bool changeVt(unsigned vt);
 
 	[[nodiscard]] std::vector<std::string> outputNames() const;
 	[[nodiscard]] Output* findOutput(std::string_view name) noexcept;
@@ -171,6 +177,8 @@ private:
 	wl_event_source* sigintSource_{};
 	wl_event_source* sigtermSource_{};
 	wlr_backend* backend_{};
+	// Owned by the backend; null for nested/headless backends.
+	wlr_session* session_{};
 	wlr_renderer* renderer_{};
 	wlr_allocator* allocator_{};
 
