@@ -10,6 +10,7 @@
 #include "pane/Output.hpp"
 #include "pane/Pointer.hpp"
 #include "pane/Popup.hpp"
+#include "pane/PolkitAgentProcess.hpp"
 #include "pane/SettingsDaemonProcess.hpp"
 #include "pane/ShellProcess.hpp"
 #include "pane/View.hpp"
@@ -115,7 +116,8 @@ bool Server::initialize() {
 	}
 	cursor_ = Cursor::create(*this);
 	shellProcess_ = ShellProcess::create(*this);
-	if (!cursor_ || !shellProcess_) {
+	polkitAgent_ = PolkitAgentProcess::create(*this);
+	if (!cursor_ || !shellProcess_ || !polkitAgent_) {
 		return false;
 	}
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
@@ -161,6 +163,7 @@ Server::~Server() {
 	terminate();
 	displayDbus_.reset();
 	inputDbus_.reset();
+	polkitAgent_.reset();
 	settingsDaemon_.reset();
 	shellProcess_.reset();
 	if (display_) {
@@ -306,6 +309,11 @@ bool Server::run() {
 	if (!shellProcess_->start()) {
 		return false;
 	}
+	if (!polkitAgent_->start()) {
+		wlr_log(WLR_ERROR,
+			"Failed to start the Pane Polkit Agent; actions that need "
+			"authentication will be refused");
+	}
 	wlr_log(WLR_INFO, "PaneCompositor is running on WAYLAND_DISPLAY=%s",
 		socket);
 	wl_display_run(display_);
@@ -405,6 +413,10 @@ void Server::focusSurface(wlr_surface* surface) {
 			return;
 		}
 	}
+	if (wlr_surface* exclusive = exclusiveKeyboardSurface();
+		exclusive && root != exclusive) {
+		return;
+	}
 
 	wlr_surface* previous = seat_->keyboard_state.focused_surface;
 	if (previous == surface) {
@@ -440,6 +452,22 @@ View* Server::viewForSurface(wlr_surface* surface) const noexcept {
 	return nullptr;
 }
 
+wlr_surface* Server::exclusiveKeyboardSurface() const noexcept {
+	for (const auto& item : layerSurfaces_) {
+		const wlr_layer_surface_v1* layer = item->surface();
+		if (!layer || !item->mapped()) {
+			continue;
+		}
+		if (layer->current.keyboard_interactive ==
+				ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE &&
+			(layer->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_TOP ||
+				layer->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY)) {
+			return layer->surface;
+		}
+	}
+	return nullptr;
+}
+
 void Server::focusNext(View* current) {
 	bool afterCurrent = current == nullptr;
 	for (const auto& view : views_) {
@@ -460,7 +488,9 @@ void Server::focusNext(View* current) {
 			return;
 		}
 	}
-	wlr_seat_keyboard_notify_clear_focus(seat_);
+	if (!exclusiveKeyboardSurface()) {
+		wlr_seat_keyboard_notify_clear_focus(seat_);
+	}
 }
 
 bool Server::centerWindow(std::string_view appId, std::string_view title) {

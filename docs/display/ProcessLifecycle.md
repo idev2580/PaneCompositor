@@ -10,6 +10,9 @@
 2. D-Bus 이름 `org.pane.Compositor` 선점. (서버 초기화 단계에서 미리 완료. daemon이 접속할 대상이 먼저 있어야 한다.)
 3. settings-daemon 시작.
 4. pane-shell 시작.
+5. pane-polkit-agent 시작 (`PolkitAgentProcess`, 바이너리 탐색은 같은 규칙, 재정의 변수
+   `PANE_POLKIT_AGENT_EXECUTABLE`). 시작에 실패하면 로그만 남기고 계속 실행한다.
+   자세한 내용: [설계 문서: polkit 인증 에이전트](../design/PolkitAgent.md).
 
 ## 바이너리 탐색
 
@@ -28,5 +31,6 @@
 |---|---|
 | `PANE_SETTINGS_DAEMON_EXECUTABLE` | daemon 바이너리 경로 재정의 |
 | `PANE_NO_SETTINGS_DAEMON=1` | daemon 자동 기동 끄기 (`true`/`yes`도 인정) |
+| `PANE_POLKIT_AGENT_EXECUTABLE` | pane-polkit-agent 바이너리 경로 재정의 |
 
 daemon 자동 기동에 실패해도(바이너리 없음 등) 컴포지터는 경고만 남기고 계속 실행된다.

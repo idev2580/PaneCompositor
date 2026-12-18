@@ -63,8 +63,13 @@ sudo zypper install gcc-c++ cmake pkgconf-pkg-config wlroots-devel \
     wayland-devel libxkbcommon-devel qt6-declarative-devel \
     qt6-waylandclient-devel layer-shell-qt6-devel glib2-devel \
     kf6-networkmanager-qt-devel kf6-bluez-qt-devel libpulse-devel \
-    kf6-kirigami-devel
+    kf6-kirigami-devel libpolkit-qt6-1-devel
 ```
+
+`pane-polkit-agent` is the session's polkit authentication agent: it shows
+the password dialog when an action needs authentication (for example
+adding a Wi-Fi connection for all users). The compositor starts it after the
+shell; see `docs/design/PolkitAgent.md`.
 
 Quick controls use NetworkManager, BlueZ, systemd-logind (built-in panel
 brightness), and a PulseAudio-compatible sound server at runtime. External

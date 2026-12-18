@@ -10,6 +10,7 @@ option(PANE_BUILD_COMPOSITOR "Build the wlroots compositor" ON)
 option(PANE_BUILD_SHELL "Build the Qt Quick Pane Shell" ON)
 option(PANE_BUILD_SETTINGS_DAEMON "Build the Pane settings daemon" ON)
 option(PANE_BUILD_SETTINGS_APPLICATION "Build the Pane settings application" ON)
+option(PANE_BUILD_POLKIT_AGENT "Build the Pane polkit authentication agent" ON)
 
 if(PANE_BUILD_COMPOSITOR)
     add_subdirectory(compositor)
@@ -25,4 +26,8 @@ endif()
 
 if(PANE_BUILD_SETTINGS_APPLICATION)
     add_subdirectory(settings-application)
+endif()
+
+if(PANE_BUILD_POLKIT_AGENT)
+    add_subdirectory(polkit-agent)
 endif()

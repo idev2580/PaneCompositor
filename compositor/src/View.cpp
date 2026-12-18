@@ -126,6 +126,11 @@ void View::focus(wlr_surface* surface) {
 	if (!mapped_) {
 		return;
 	}
+	// An exclusive layer surface (e.g. the polkit dialog) keeps the
+	// keyboard; windows cannot take it until that surface unmaps.
+	if (server_.exclusiveKeyboardSurface()) {
+		return;
+	}
 	wlr_surface* previous = server_.seat()->keyboard_state.focused_surface;
 	if (previous == surface) {
 		wlr_scene_node_raise_to_top(&sceneTree_->node);

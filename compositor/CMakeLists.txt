@@ -86,6 +86,7 @@ add_executable(pane-compositor
     src/ChildProcess.cpp
     src/ShellProcess.cpp
     src/SettingsDaemonProcess.cpp
+    src/PolkitAgentProcess.cpp
     src/DisplayDbus.cpp
     src/WindowsDbus.cpp
     src/BusWait.cpp

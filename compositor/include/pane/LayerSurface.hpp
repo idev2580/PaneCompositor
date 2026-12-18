@@ -27,6 +27,9 @@ public:
 		return layerSurface_;
 	}
 	[[nodiscard]] bool owns(wlr_surface* surface) const noexcept;
+	// True between the map and unmap events. Kept here so that it is
+	// already false while the unmap handler moves keyboard focus away.
+	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
 	void configure();
 
 private:
@@ -55,6 +58,7 @@ private:
 	Server& server_;
 	wlr_layer_surface_v1* layerSurface_{};
 	wlr_scene_layer_surface_v1* sceneLayerSurface_{};
+	bool mapped_{false};
 	// Inputs of the last configure already traced. Empty until the first
 	// configure, so the trace fires once at startup and then only on change.
 	std::optional<ConfigureSnapshot> lastTraced_{};

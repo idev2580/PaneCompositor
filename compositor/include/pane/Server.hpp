@@ -52,6 +52,7 @@ class Output;
 class Pointer;
 class Popup;
 class SettingsDaemonProcess;
+class PolkitAgentProcess;
 class ShellProcess;
 class View;
 class Touch;
@@ -97,6 +98,10 @@ public:
 	void refreshViewLayouts();
 	void updateSeatCapabilities() noexcept;
 	void focusSurface(wlr_surface* surface);
+	// A mapped top or overlay layer surface that asked for exclusive
+	// keyboard interactivity, or nullptr. While one exists, keyboard focus
+	// stays on it (wlr-layer-shell keyboard_interactivity "exclusive").
+	[[nodiscard]] wlr_surface* exclusiveKeyboardSurface() const noexcept;
 	void focusNext(View* current);
 	[[nodiscard]] View* viewForSurface(wlr_surface* surface) const noexcept;
 	// Moves one mapped view matching app_id (and title when non-empty) to
@@ -203,6 +208,7 @@ private:
 	std::unique_ptr<InputManager> inputManager_;
 	std::unique_ptr<ShellProcess> shellProcess_;
 	std::unique_ptr<SettingsDaemonProcess> settingsDaemon_;
+	std::unique_ptr<PolkitAgentProcess> polkitAgent_;
 	std::unique_ptr<DisplayDbus> displayDbus_;
 	std::unique_ptr<InputDbus> inputDbus_;
 	std::string primaryOutputName_;
