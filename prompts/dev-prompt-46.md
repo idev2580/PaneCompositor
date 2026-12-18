@@ -1,20 +1,40 @@
-# 개발 요청 46: 저장된 Wi-Fi 비밀번호 읽기 수정, 슬라이더 초기값 버그
+# 개발 요청 46: 런처 애니메이션 - 하단 바일 때 방향, 바 이동 후 색이 허옇게 뜨는 문제
 
 ## 사용자 요구 (원문)
 
-- "3번 빼고 5번 빼고 안먹혔어. 블루투스는 확인을 안했다 쳐도 와이파이는 구현이 그냥 틀렸어."
-- "그리고 볼륨하고 밝기도 구현 틀렸어. 왜 틀렸다고 하는지는 너가 원인을 찾아봐."
-- "밝기랑 볼륨 제어는 되는데 컨트롤 패널 UI가 틀렸다고"
-- "사소하다면 한없이 사소하고 중대하다면 한없이 중대한 이슈야."
-- "초기값"
-
-## 원인
-
-1. Wi-Fi: QtKeychain(0.18.0 `keychain_unix.cpp` `detectKeyringBackend`)은 `XDG_CURRENT_DESKTOP`이 KDE가 아니면 Secret Service(libsecret)를 먼저 고른다. Pane은 이 값을 설정하지 않는다. 태블릿에서 데몬이 gnome-keyring-daemon을 깨워(05:28:31 시작, `org.freedesktop.secrets` 소유) 거기서 찾았고, Plasma 비밀번호가 있는 KWallet(kwalletd6)은 실행되지 않았다.
-2. 슬라이더: `DeviceSlider.qml`의 `Binding on value { when: !slider.pressed }`가 기본 restoreMode(RestoreBindingOrValue)라, 누르는 순간 바인딩 이전 값(Slider 초기값 0)으로 되돌아간다. 테스트로 재현: 첫 터치 시 value 0.5 → 0.
+- "런처 애니메이션 여전히 이상한 부분 발견.
+  1. Topbar를 하단으로 옮겨도 애니메이션이 위에서 뜸
+  2. Topbar 위아래 위치 조절해버리고 나면 색상이 허옇게 뜸"
 
 ## 구현 계획
 
-1. 데몬 main에서 `QTKEYCHAIN_BACKEND`가 비어 있으면 `kwallet6`으로 지정.
-2. `Binding`에 `restoreMode: Binding.RestoreNone`. 회귀 테스트 `test_sliderKeepsLevelOnTouch`.
-3. 결정은 `docs/design/ControlPanel.md` D29, D30에 기록.
+1. 방향: `LauncherReveal`의 잘라 보이는 영역(clip viewport)이 항상 y=0에서 커진다.
+   `fromBottom` 속성을 추가해 바가 아래에 있으면 viewport를 아래쪽에 붙이고(`y = height - viewport 높이`),
+   내용은 `y: -parent.y`로 화면에 고정한다. `LauncherPanel.barOnTop` → `Main.qml`의 `shell.barOnTop`에서 받는다.
+2. 색: 미니PC에서 headless 백엔드로 컴포지터+셸을 띄우고, 바 위치 변경 전/후 화면(wlr-screencopy) 픽셀 값을 비교해
+   재현한 뒤 원인을 찾아 고친다. 추측으로 고치지 않는다.
+   - 재현 결과: 바를 아래로 옮기면 바 전체가 (24,26,32) → (67,69,74)로 밝아짐. 런처 자체 픽셀은 그대로.
+     (67,69,74)는 바의 1px 경계선(#30ffffff)을 바 배경 위에 그린 색과 같음.
+   - 원인: TopBar 경계선 Rectangle이 anchors.top/bottom을 바꿔 끼우는 동안 둘 다 잠깐 설정돼 높이가 바 높이로 늘어나고,
+     그 뒤에도 줄어들지 않음 → 반투명 흰 선이 바 전체를 덮음.
+   - 수정: 앵커 대신 `y`로 위치를 정한다.
+3. 셸 테스트 실행, 스크린샷으로 확인 후 qt 브랜치에 커밋·푸시(PR 없음), build.zip 갱신.
+
+## 추가 요청 1: 바가 아래에 있을 때 터치로 창 최대화 제스처
+
+- 원인: `Cursor::updateMaximizePreview`에서 위쪽에 예약된 TopBar가 없으면 트리거가 화면 맨 위 1픽셀뿐이라 터치로 닿기 어렵다.
+- 수정: 바가 위에 없어도 화면 위쪽 가장자리에 바 높이(44)만큼의 트리거 띠를 둔다. 바가 위에 있으면 기존 동작과 같다.
+
+## 추가 요청 2: 가로 모드에서 창이 여러 개인 앱 아이콘 클릭
+
+- 지금은 화면 가운데에 창 목록(WindowList)이 뜬다. 가운데 목록은 세로 모드 ActiveApps 전용이어야 한다.
+- 수정: 가로 모드에서는 아이콘 아래(왼쪽 끝 정렬)에 창 선택 Menu를 띄우고, 고르면 activate. 바가 아래면 메뉴가 화면 밖으로 나가지 않게 위로 연다.
+
+## 추가 요청 3: 터치로 창 위쪽을 끌면 최대화 대신 세로 길이만 늘어남
+
+- 원인: 클라이언트(CSD)가 손가락 위치를 상단 리사이즈 여백으로 보고 resize(TOP)를 요청한다.
+- 수정: 터치로 시작된 '상단 가장자리 단독' 리사이즈 요청은 이동(move)으로 처리한다. 마우스 리사이즈는 그대로.
+
+## 추가 요청 4: 창 목록 팝업(WindowList)에서 Maximize를 눌러도 팝업이 안 닫힘
+
+- 수정: Maximize를 누르면 창 목록을 닫는다.
