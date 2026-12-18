@@ -49,6 +49,7 @@ QtObject {
         barHeight: shell.barHeight
     }
     property LauncherPanel launcher: LauncherPanel {
+        barOnTop: shell.barOnTop
         applications: shell.applications
         windows: shell.windows
         session: shell.session

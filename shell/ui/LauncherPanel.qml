@@ -14,6 +14,7 @@ PanelWindow {
     color: "transparent"
     property int currentTab: 0
     property bool requestedOpen: false
+    property bool barOnTop: true
     function open() { requestedOpen = true; show() }
     function dismiss() { requestedOpen = false }
     function toggle() { if (requestedOpen) dismiss(); else open() }
@@ -27,6 +28,7 @@ PanelWindow {
         anchors.fill: parent
         shown: panel.visible && panel.requestedOpen
         backgroundColor: panel.shellBackground
+        fromBottom: !panel.barOnTop
         onClosed: { if (!panel.requestedOpen) panel.hide() }
         DismissArea {
             objectName: "launcherBackground"

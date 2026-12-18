@@ -693,6 +693,22 @@ TestCase {
         verify(reveal.progress < 1)
         tryCompare(reveal, "progress", 1)
     }
+    function test_revealGrowsFromBottomBar() {
+        shellSettings.barPosition = "bottom"
+        tryCompare(shell, "barOnTop", false)
+        shell.toggleLauncher()
+        const reveal = findChild(shell.launcher, "launcherReveal")
+        const clip = findChild(shell.launcher, "launcherRevealClip")
+        wait(40)
+        verify(reveal.progress > 0 && reveal.progress < 1)
+        // Anchored to the bottom-left corner, next to the bottom bar.
+        compare(clip.x, 0)
+        verify(clip.y > 0)
+        compare(clip.y + clip.height, shell.launcher.height)
+        tryCompare(reveal, "progress", 1)
+        compare(clip.y, 0)
+        shell.launcher.hide()
+    }
     function test_favoriteDrag_data() {
         return [{tag: "landscape", w: 1000, h: 700, touch: false},
                 {tag: "portrait", w: 420, h: 900, touch: false},
