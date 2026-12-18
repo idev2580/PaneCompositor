@@ -443,11 +443,11 @@ TestCase {
         compare(windows.maximizedCalls.length, 1)
         compare(windows.maximizedCalls[0].id, 7)
         verify(windows.maximizedCalls[0].value)
+        verify(!shell.tasks.visible)
         findChild(entry, "windowClose").clicked()
         compare(windows.closedIds, [7])
         findChild(entry, "windowCenter").clicked()
         compare(windows.centeredIds, [7])
-        verify(shell.tasks.visible)
     }
     function test_windowStateLabel_data() {
         return [

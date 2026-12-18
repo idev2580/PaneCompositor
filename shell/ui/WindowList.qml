@@ -39,6 +39,7 @@ PanelWindow {
                 applications: panel.applications
                 windows: panel.windows
                 onChosen: { panel.windows.activate(modelData.id); panel.hide() }
+                onDismissRequested: panel.hide()
             }
         }
     }

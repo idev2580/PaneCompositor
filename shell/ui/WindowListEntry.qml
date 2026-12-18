@@ -13,6 +13,8 @@ ItemDelegate {
     readonly property var app: applications.application(modelData.appId)
     readonly property string windowState: modelData.minimized ? qsTr("Minimized") : modelData.maximized ? qsTr("Maximized") : modelData.fullscreen ? qsTr("Fullscreen") : qsTr("None")
     signal chosen()
+    // A maximized window fills the screen, so the list closes after it.
+    signal dismissRequested()
     width: ListView.view.width
     highlighted: modelData.active
     onClicked: chosen()
@@ -53,7 +55,10 @@ ItemDelegate {
         Button {
             objectName: "windowMaximize"
             text: qsTr("Maximize")
-            onClicked: entry.windows.setMaximized(entry.modelData.id, !entry.modelData.maximized)
+            onClicked: {
+                entry.windows.setMaximized(entry.modelData.id, !entry.modelData.maximized)
+                entry.dismissRequested()
+            }
         }
         Button {
             objectName: "windowClose"
