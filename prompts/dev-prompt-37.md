@@ -73,19 +73,19 @@
   - 페어링 확인: 시그널 `PairingRequested(s address, s kind, u passkey)` + 메서드 `ReplyPairing(s address, b accept) → b`
   - 시그널: `PoweredChanged()`, `DiscoveringChanged()`, `DevicesChanged()`
 - `BrightnessService` → `/org/pane/Settings/Brightness`, 인터페이스 `org.pane.Settings.Brightness`
-  - `GetAvailable() → b` (backlight 장치 존재)
-  - `GetBrightness() → d` (0.0–1.0), `SetBrightness(d) → b`
-  - 시그널: `BrightnessChanged()`
+  - 모니터별 API (아래 "사용자 답변 반영" 참조): `GetMonitors()`,
+    `GetBrightness(s output)`, `SetBrightness(s output, d)`, `BrightnessChanged(s output)`
   - 백엔드 분리: `BacklightDevice` (sysfs 판독 + logind `SetBrightness` 호출).
-    0.0–1.0 ↔ raw 변환은 순수 함수로 분리해 단위 테스트.
+    외부 모니터용 `DdcDevice` 별도 파일. 0.0–1.0 ↔ raw 변환은 순수 함수로 분리해 단위 테스트.
+- `AudioService` (볼륨, 아래 "사용자 답변 반영" 참조).
 - 자동회전: 새 서비스 없음. 셸이 기존 `org.pane.Settings.Display`
   (`GetOutputs`, `GetOutput`의 `auto_rotate`, `ApplyOutput`, `OutputChanged`)를 그대로 사용.
-  적용 대상 모니터는 "결정 필요" 3번.
+  적용 대상은 내장 화면 (아래 "사용자 답변 반영" 참조).
 - `Daemon`: 위 서비스 생성·`registerObject` 추가. 시작 시 NetworkManager /
   BlueZ / backlight 부재는 fatal이 아님 (`SensorMonitor`처럼 로그 남기고
   해당 기능 `Available=false`).
 - 저장: Wi-Fi/Bluetooth 상태와 Wi-Fi 비밀번호는 NetworkManager/BlueZ가
-  스스로 보존하므로 JSON에 넣지 않음. 밝기 저장 여부는 "결정 필요" 5번.
+  스스로 보존하므로 JSON에 넣지 않음. 밝기는 모니터 ID 항목에 저장.
 - `settings-daemon/CMakeLists.txt`: 소스·테스트 추가, 선택한 라이브러리 링크.
 
 ### 2. 셸 연동 (`shell/`)
@@ -93,13 +93,14 @@
 - 데몬 클라이언트 3개 + 회전용 1개, `ShellSettings`와 같은 패턴
   (`QDBusInterface`, 변경 시그널 구독, `serviceOwnerChanged` 재조회),
   QML 프로퍼티/`Q_INVOKABLE`로 노출. 파일 분리:
-  `NetworkControl`, `BluetoothControl`, `BrightnessControl`, `RotationControl`.
+  `NetworkControl`, `BluetoothControl`, `BrightnessControl`, `RotationControl`, `AudioControl`.
 - `ControlPanel.qml`:
   - Wi-Fi / Bluetooth 버튼: `checked`를 클라이언트 값에 바인딩,
     클릭 시 `Set…` 호출. 사용 불가면 `enabled: false`.
   - 자동회전 버튼 추가 (`RotationControl`).
-  - 밝기 슬라이더: 클라이언트 값 바인딩, 드래그 중 호출 간격 제한.
-  - 볼륨 / Night Light / 방해 금지는 이번 범위 밖이라 그대로 둠 ("결정 필요" 6번).
+  - 밝기: 모니터 선택 + 슬라이더, 드래그 중 호출 간격 제한.
+  - 볼륨 슬라이더: `AudioControl` 바인딩.
+  - Night Light / 방해 금지는 이번 범위 밖이라 그대로 둠.
 - 목록 화면 (새 QML 파일로 분리): `WifiPage.qml` (네트워크 목록,
   비밀번호 입력), `BluetoothPage.qml` (장치 목록, 페어링 확인).
   제어 패널 안에서 `StackView`로 전환.
