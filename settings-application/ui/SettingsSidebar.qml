@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 
-// Left-hand section list for the Settings app. Each entry selects the
-// settings section shown on the right. A new section adds an entry to
-// `sections` and a matching right-hand page.
-ColumnLayout {
+// Category list (column 0 of the page row). Each entry selects the
+// settings page shown in column 1. A new section adds an entry to
+// `sections` and a matching page in Main.qml.
+Kirigami.ScrollablePage {
     id: root
 
     property string currentCategory: ""
@@ -17,25 +17,26 @@ ColumnLayout {
 
     signal selected(string id)
 
-    spacing: 4
+    title: qsTr("Settings")
 
-    Repeater {
+    // Wide mode: the list column is resizable by dragging its separator.
+    Kirigami.ColumnView.interactiveResizeEnabled: true
+    Kirigami.ColumnView.preferredWidth: 220
+    Kirigami.ColumnView.minimumWidth: 160
+    Kirigami.ColumnView.maximumWidth: 320
+    Kirigami.ColumnView.fillWidth: false
+
+    ListView {
         model: root.sections
 
-        delegate: Button {
+        delegate: ItemDelegate {
             required property var modelData
-            required property int index
 
             objectName: "categoryRow-" + modelData.id
-            Layout.fillWidth: true
+            width: ListView.view.width
             text: modelData.title
-            flat: true
             highlighted: root.currentCategory === modelData.id
             onClicked: root.selected(modelData.id)
         }
-    }
-
-    Item {
-        Layout.fillHeight: true
     }
 }

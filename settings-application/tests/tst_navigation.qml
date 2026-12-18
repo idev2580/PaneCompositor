@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import org.kde.kirigami as Kirigami
 import "../ui"
 
 TestCase {
@@ -86,8 +87,10 @@ TestCase {
         property var touchDevices: []
         property var lastConfig: ({})
         property string lastPrimary: ""
+        property int refreshCount: 0
 
         function refresh() {
+            refreshCount += 1
         }
         function selectOutput(name) {
             selectedOutput = name
@@ -162,18 +165,9 @@ TestCase {
     }
 
     function shoot(name) {
-        let target = null
-        const kids = appWin.contentItem.children
-        for (let i = 0; i < kids.length; i++) {
-            if (kids[i].visible) {
-                target = kids[i]
-                break
-            }
-        }
-        verify(target !== null, "visible shoot target")
+        const target = appWin.pageStack
         console.log("SHOOT", name, "win", appWin.width + "x" + appWin.height,
-                    "visible", appWin.visible, "visibility", appWin.visibility,
-                    "target", target.objectName, target.width + "x" + target.height)
+                    "visible", appWin.visible, "visibility", appWin.visibility)
         waitForRendering(target)
         let done = false
         let saved = false
@@ -187,42 +181,113 @@ TestCase {
         verify(saved, "screenshot saved: shots-" + name)
     }
 
+    // Depth-first search of visual children for a visible item whose
+    // `text` matches. Used for the button Kirigami.PlaceholderMessage
+    // creates for its helpfulAction (it has no objectName).
+    function findVisibleByText(item, text) {
+        if (!item)
+            return null
+        if (item.visible && item.text === text)
+            return item
+        const kids = item.children
+        for (let i = 0; i < kids.length; i++) {
+            const found = findVisibleByText(kids[i], text)
+            if (found)
+                return found
+        }
+        return null
+    }
+
+    function sidebar() {
+        return appWin.pageStack.get(0)
+    }
+
+    function detailPage() {
+        return appWin.pageStack.get(1)
+    }
+
+    function clickRow(id) {
+        const row = findChild(sidebar(), "categoryRow-" + id)
+        verify(row !== null, "category row " + id)
+        mouseClick(row, row.width / 2, row.height / 2)
+        compare(appWin.currentCategory, id)
+    }
+
+    // Narrow mode: the list column is the one shown.
+    function listShown() {
+        return !appWin.detailOpen && appWin.pageStack.currentIndex === 0
+    }
+
+    function goNarrow() {
+        appWin.width = 640
+        appWin.height = 480
+        tryCompare(appWin, "isNarrow", true)
+        tryVerify(listShown)
+    }
+
+    function findBack() {
+        let back = null
+        tryVerify(function () {
+            back = findChild(detailPage(), "backButton")
+            return back !== null && back.visible
+        })
+        // Let the page slide-in animation finish; ColumnView handles
+        // presses itself while it is moving.
+        tryVerify(function () {
+            return !appWin.pageStack.columnView.moving
+        })
+        return back
+    }
+
+    function pressBack() {
+        const back = findBack()
+        mouseClick(back, back.width / 2, back.height / 2)
+        tryVerify(listShown)
+    }
+
     function cleanup() {
         appWin.width = 960
         appWin.height = 640
-        appWin.currentCategory = ""
-        appWin.detailOpen = false
         fakeClient.available = true
         fakeClient.touchDevices = []
+        fakeClient.refreshCount = 0
         fakeInputClient.tapToClick = true
         fakeInputClient.available = true
         fakeShellClient.barPosition = "top"
         fakeShellClient.barMonitors = "primary"
         fakeShellClient.available = true
+        appWin.currentCategory = ""
+        appWin.rebuildPages()
         tryCompare(appWin, "width", 960)
+        tryCompare(appWin, "isNarrow", false)
     }
 
     function test_wideNothingSelected() {
         verify(!appWin.isNarrow)
-        const wide = findChild(appWin, "wideRow")
-        verify(wide.visible)
-        verify(findChild(wide, "detailPlaceholder").visible)
+        compare(appWin.pageStack.depth, 2)
+        compare(detailPage().objectName, "placeholderPage")
+        tryCompare(appWin.pageStack.visibleItems, "length", 2)
+        verify(findChild(detailPage(), "detailPlaceholder").visible)
         shoot("wide-none.png")
     }
 
+    function test_wideSidebarWidth() {
+        // Resizable list column: starts at its preferred width.
+        compare(appWin.pageStack.columnView.columnResizeMode, Kirigami.ColumnView.DynamicColumns)
+        tryCompare(sidebar(), "width", 220)
+        verify(sidebar().Kirigami.ColumnView.interactiveResizeEnabled)
+    }
+
     function test_selectDisplayWide() {
-        const wide = findChild(appWin, "wideRow")
-        const row = findChild(wide, "categoryRow-display")
-        verify(row !== null)
-        mouseClick(row, row.width / 2, row.height / 2)
-        compare(appWin.currentCategory, "display")
+        clickRow("display")
         tryVerify(function () {
-            return findChild(wide, "monitorCanvas") !== null
+            return findChild(detailPage(), "monitorCanvas") !== null
         })
-        verify(findChild(wide, "monitorForm") !== null)
-        tryVerify(function () {
-            return findChild(wide, "detailPlaceholder") === null
-        })
+        verify(findChild(detailPage(), "monitorForm") !== null)
+        compare(detailPage().objectName, "displayPage")
+        compare(appWin.pageStack.depth, 2)
+        verify(!findChild(detailPage(), "backButton").visible)
+        tryCompare(appWin.pageStack.visibleItems, "length", 2)
         shoot("wide-display.png")
     }
 
@@ -231,12 +296,10 @@ TestCase {
             { "name": "ELAN Touchscreen", "id": "touch:ELAN|04f3:AAAA|s1|p1" },
             { "name": "ELAN Touchscreen", "id": "touch:ELAN|04f3:BBBB|s2|p2" }
         ]
-        const wide = findChild(appWin, "wideRow")
-        const row = findChild(wide, "categoryRow-display")
-        mouseClick(row, row.width / 2, row.height / 2)
+        clickRow("display")
         let combo = null
         tryVerify(function () {
-            combo = findChild(wide, "touchCombo")
+            combo = findChild(detailPage(), "touchCombo")
             return combo !== null
         })
         compare(combo.count, 3)
@@ -245,14 +308,10 @@ TestCase {
     }
 
     function test_selectInputsWide() {
-        const wide = findChild(appWin, "wideRow")
-        const row = findChild(wide, "categoryRow-inputs")
-        verify(row !== null)
-        mouseClick(row, row.width / 2, row.height / 2)
-        compare(appWin.currentCategory, "inputs")
+        clickRow("inputs")
         let toggle = null
         tryVerify(function () {
-            toggle = findChild(wide, "tapToClickSwitch")
+            toggle = findChild(detailPage(), "tapToClickSwitch")
             return toggle !== null
         })
         verify(toggle.visible)
@@ -264,19 +323,16 @@ TestCase {
         })
         mouseClick(toggle, toggle.width / 2, toggle.height / 2)
         tryCompare(fakeInputClient, "tapToClick", true)
+        shoot("wide-inputs.png")
     }
 
     function test_selectShellWide() {
-        const wide = findChild(appWin, "wideRow")
-        const row = findChild(wide, "categoryRow-shell")
-        verify(row !== null)
-        mouseClick(row, row.width / 2, row.height / 2)
-        compare(appWin.currentCategory, "shell")
+        clickRow("shell")
         let position = null
         let monitors = null
         tryVerify(function () {
-            position = findChild(wide, "barPositionCombo")
-            monitors = findChild(wide, "barMonitorsCombo")
+            position = findChild(detailPage(), "barPositionCombo")
+            monitors = findChild(detailPage(), "barMonitorsCombo")
             return position !== null && monitors !== null
         })
         verify(position.visible)
@@ -288,114 +344,84 @@ TestCase {
         monitors.currentIndex = 1
         monitors.activated(monitors.currentIndex)
         tryCompare(fakeShellClient, "barMonitors", "all")
+        shoot("wide-shell.png")
     }
 
     function test_narrowShellDetail() {
-        appWin.width = 640
-        appWin.height = 480
-        tryCompare(appWin, "isNarrow", true)
-        const list = findChild(appWin, "narrowList")
+        goNarrow()
+        clickRow("shell")
         tryVerify(function () {
-            return list.visible
+            return appWin.detailOpen
         })
-        const row = findChild(list, "categoryRow-shell")
-        verify(row !== null)
-        mouseClick(row, row.width / 2, row.height / 2)
-        compare(appWin.currentCategory, "shell")
-        verify(appWin.detailOpen)
-        const detail = findChild(appWin, "narrowDetail")
         tryVerify(function () {
-            const combo = findChild(detail, "barPositionCombo")
-            return detail.visible && combo !== null && combo.visible
+            const combo = findChild(detailPage(), "barPositionCombo")
+            return combo !== null && combo.visible
         })
-        verify(findChild(detail, "barMonitorsCombo") !== null)
-        const back = findChild(detail, "backButton")
-        mouseClick(back, back.width / 2, back.height / 2)
-        tryVerify(function () {
-            return !appWin.detailOpen && list.visible
-        })
+        verify(findChild(detailPage(), "barMonitorsCombo") !== null)
+        pressBack()
     }
 
     function test_narrowInputsDetail() {
-        appWin.width = 640
-        appWin.height = 480
-        tryCompare(appWin, "isNarrow", true)
-        const list = findChild(appWin, "narrowList")
+        goNarrow()
+        clickRow("inputs")
         tryVerify(function () {
-            return list.visible
+            return appWin.detailOpen
         })
-        const row = findChild(list, "categoryRow-inputs")
-        verify(row !== null)
-        mouseClick(row, row.width / 2, row.height / 2)
-        compare(appWin.currentCategory, "inputs")
-        verify(appWin.detailOpen)
-        const detail = findChild(appWin, "narrowDetail")
         tryVerify(function () {
-            const toggle = findChild(detail, "tapToClickSwitch")
-            return detail.visible && toggle !== null && toggle.visible
+            const toggle = findChild(detailPage(), "tapToClickSwitch")
+            return toggle !== null && toggle.visible
         })
-        const back = findChild(detail, "backButton")
-        mouseClick(back, back.width / 2, back.height / 2)
-        tryVerify(function () {
-            return !appWin.detailOpen && list.visible
-        })
+        pressBack()
     }
 
     function test_narrowListAndDetail() {
+        goNarrow()
+        shoot("narrow-none.png")
+        clickRow("display")
+        tryVerify(function () {
+            return appWin.detailOpen && findChild(detailPage(), "monitorCanvas") !== null
+        })
+        findBack()
+        shoot("narrow-display.png")
+        pressBack()
+    }
+
+    function test_narrowingShowsList() {
+        clickRow("display")
         appWin.width = 640
         appWin.height = 480
         tryCompare(appWin, "isNarrow", true)
-        const list = findChild(appWin, "narrowList")
-        tryVerify(function () {
-            return list.visible
-        })
-        shoot("narrow-none.png")
-        const row = findChild(list, "categoryRow-display")
-        verify(row !== null)
-        mouseClick(row, row.width / 2, row.height / 2)
-        compare(appWin.currentCategory, "display")
-        verify(appWin.detailOpen)
-        const detail = findChild(appWin, "narrowDetail")
-        tryVerify(function () {
-            return detail.visible && findChild(detail, "monitorCanvas") !== null
-        })
-        const back = findChild(detail, "backButton")
-        verify(back.visible)
-        shoot("narrow-display.png")
-        mouseClick(back, back.width / 2, back.height / 2)
-        tryVerify(function () {
-            return !appWin.detailOpen && list.visible
-        })
+        tryVerify(listShown)
     }
 
     function test_wideningShowsDetailAgain() {
-        appWin.width = 640
-        appWin.height = 480
-        const list = findChild(appWin, "narrowList")
+        goNarrow()
+        clickRow("display")
         tryVerify(function () {
-            return list.visible
+            return appWin.detailOpen
         })
-        const row = findChild(list, "categoryRow-display")
-        mouseClick(row, row.width / 2, row.height / 2)
-        verify(appWin.detailOpen)
         appWin.width = 960
         appWin.height = 640
         tryCompare(appWin, "isNarrow", false)
-        const wide = findChild(appWin, "wideRow")
-        tryVerify(function () {
-            return wide.visible && findChild(wide, "monitorCanvas") !== null
-        })
+        tryCompare(appWin.pageStack.visibleItems, "length", 2)
+        verify(findChild(detailPage(), "monitorCanvas") !== null)
         compare(appWin.currentCategory, "display")
     }
 
     function test_unavailableCoversEverything() {
         fakeClient.available = false
+        tryCompare(appWin.pageStack, "depth", 1)
+        compare(appWin.pageStack.get(0).objectName, "noDaemonPage")
+        let retry = null
         tryVerify(function () {
-            return !findChild(appWin, "overviewPage").visible
+            retry = findVisibleByText(appWin.pageStack.get(0), "Retry")
+            return retry !== null
         })
-        verify(findChild(appWin, "noDaemonPage").visible)
-        const retry = findChild(appWin, "retryButton")
-        verify(retry.visible)
-        retry.clicked()
+        mouseClick(retry, retry.width / 2, retry.height / 2)
+        tryCompare(fakeClient, "refreshCount", 1)
+        shoot("no-daemon.png")
+        fakeClient.available = true
+        tryCompare(appWin.pageStack, "depth", 2)
+        compare(sidebar().objectName, "sidebarPage")
     }
 }

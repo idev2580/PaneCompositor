@@ -4,6 +4,9 @@ project(PaneSettingsApplication VERSION 0.1.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 DBus)
+# UI components (docs/design/SettingsAppKirigami.md S1). Used from QML only;
+# 6.16 adds ColumnView.interactiveResizeEnabled for the resizable sidebar.
+find_package(KF6Kirigami 6.16 REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(pane-settings
@@ -18,8 +21,8 @@ qt_add_executable(pane-settings
 qt_add_qml_module(pane-settings
     URI PaneSettings
     NO_IMPORT_SCAN
-    QML_FILES ui/Main.qml ui/SettingsSidebar.qml ui/OverviewPage.qml
-              ui/DisplayDetail.qml ui/NoDaemonPage.qml
+    QML_FILES ui/Main.qml ui/SettingsSidebar.qml ui/PlaceholderPage.qml
+              ui/DetailTitle.qml ui/DisplayDetail.qml ui/NoDaemonPage.qml
               ui/MonitorCanvas.qml ui/MonitorForm.qml
               ui/InputsDetail.qml ui/ShellDetail.qml
 )

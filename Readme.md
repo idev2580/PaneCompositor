@@ -62,7 +62,8 @@ On openSUSE Tumbleweed:
 sudo zypper install gcc-c++ cmake pkgconf-pkg-config wlroots-devel \
     wayland-devel libxkbcommon-devel qt6-declarative-devel \
     qt6-waylandclient-devel layer-shell-qt6-devel glib2-devel \
-    kf6-networkmanager-qt-devel kf6-bluez-qt-devel libpulse-devel
+    kf6-networkmanager-qt-devel kf6-bluez-qt-devel libpulse-devel \
+    kf6-kirigami-devel
 ```
 
 Quick controls use NetworkManager, BlueZ, systemd-logind (built-in panel

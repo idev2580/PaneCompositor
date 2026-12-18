@@ -1,7 +1,12 @@
 import QtQuick
-import QtQuick.Controls
+import org.kde.kirigami as Kirigami
 
-ApplicationWindow {
+// Settings window. Kirigami's page row holds two columns: the category
+// list (column 0) and the selected category's page (column 1, the
+// placeholder until a category is chosen). Wide windows show both
+// columns, narrow windows show one at a time and the category page
+// shows a back button.
+Kirigami.ApplicationWindow {
     id: root
 
     required property var displayClient
@@ -15,47 +20,127 @@ ApplicationWindow {
     visible: true
     title: qsTr("Settings")
 
-    readonly property bool isNarrow: width < 720
-    // Empty means no category selected (shows the placeholder in wide mode).
+    // PageRow.wideMode is width >= defaultColumnWidth * 2, so 360 keeps
+    // the 720 px narrow/wide breakpoint.
+    pageStack.defaultColumnWidth: 360
+    // Category pages draw their own text back button (DetailTitle.qml).
+    pageStack.globalToolBar.showNavigationButtons: Kirigami.ApplicationHeaderStyle.NoNavigationButtons
+
+    readonly property bool isNarrow: !pageStack.wideMode
+    // Empty means no category selected (shows the placeholder).
     property string currentCategory: ""
-    // Narrow-mode navigation: false shows the list, true the detail page.
-    property bool detailOpen: false
+    // Narrow mode: true while the category page is shown instead of the list.
+    readonly property bool detailOpen: isNarrow && pageStack.depth > 1 && pageStack.currentIndex > 0
+
+    // Wide mode lets the list column be resized by dragging the column
+    // separator; that needs DynamicColumns (PageRow's default is FixedColumns).
+    Binding {
+        target: root.pageStack.columnView
+        property: "columnResizeMode"
+        value: root.pageStack.wideMode ? Kirigami.ColumnView.DynamicColumns : Kirigami.ColumnView.SingleColumn
+    }
 
     onIsNarrowChanged: {
-        if (isNarrow)
-            detailOpen = false
+        if (isNarrow && displayClient.available)
+            pageStack.currentIndex = 0
+    }
+
+    Connections {
+        target: root.displayClient
+
+        function onAvailableChanged() {
+            root.rebuildPages()
+        }
+    }
+
+    Component.onCompleted: rebuildPages()
+
+    function categoryPage(id) {
+        if (id === "display")
+            return displayPage
+        if (id === "inputs")
+            return inputsPage
+        if (id === "shell")
+            return shellPage
+        return placeholderPage
+    }
+
+    function rebuildPages() {
+        pageStack.clear()
+        if (!displayClient.available) {
+            pageStack.push(noDaemonPage)
+            return
+        }
+        pageStack.push(sidebarPage)
+        pageStack.push(categoryPage(currentCategory))
+        if (isNarrow && currentCategory === "")
+            pageStack.currentIndex = 0
     }
 
     function selectCategory(id) {
         currentCategory = id
-        if (isNarrow)
-            detailOpen = true
+        // Replace column 1 so the list column always stays.
+        pageStack.currentIndex = pageStack.depth - 1
+        pageStack.replace(categoryPage(id))
     }
 
-    function goBack() {
-        detailOpen = false
+    Component {
+        id: sidebarPage
+
+        SettingsSidebar {
+            objectName: "sidebarPage"
+            currentCategory: root.currentCategory
+            onSelected: function (id) { root.selectCategory(id) }
+        }
     }
 
-    NoDaemonPage {
-        objectName: "noDaemonPage"
-        anchors.fill: parent
-        visible: !displayClient.available
-        displayClient: root.displayClient
+    Component {
+        id: placeholderPage
+
+        PlaceholderPage {
+            objectName: "placeholderPage"
+        }
     }
 
-    OverviewPage {
-        id: overview
+    Component {
+        id: displayPage
 
-        objectName: "overviewPage"
-        anchors.fill: parent
-        visible: displayClient.available
-        displayClient: root.displayClient
-        inputClient: root.inputClient
-        shellClient: root.shellClient
-        isNarrow: root.isNarrow
-        currentCategory: root.currentCategory
-        detailOpen: root.detailOpen
-        onCategorySelected: function (id) { root.selectCategory(id) }
-        onBackRequested: root.goBack()
+        DisplayDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "displayPage"
+            displayClient: root.displayClient
+        }
+    }
+
+    Component {
+        id: inputsPage
+
+        InputsDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "inputsPage"
+            inputClient: root.inputClient
+        }
+    }
+
+    Component {
+        id: shellPage
+
+        ShellDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "shellPage"
+            shellClient: root.shellClient
+        }
+    }
+
+    Component {
+        id: noDaemonPage
+
+        NoDaemonPage {
+            objectName: "noDaemonPage"
+            displayClient: root.displayClient
+        }
     }
 }
