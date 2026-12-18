@@ -47,7 +47,7 @@
 | 밝기 쓰기 | systemd-logind | 시스템 버스 `org.freedesktop.login1.Session.SetBrightness(s subsystem="backlight", s name, u brightness)` — 비특권 프로세스용 | man7 `org.freedesktop.login1(5)` |
 | 자동회전 | 기존 데몬 | 기존 `auto_rotate` 경로 재사용 | `docs/display/AutoRotate.md` |
 
-괄호 안 라이브러리 사용 여부는 아래 "결정 필요" 1, 2번. 사용하지 않으면
+괄호 안 라이브러리 사용 여부는 아래 "결정 필요" A, B. 사용하지 않으면
 같은 일을 QtDBus로 NetworkManager / BlueZ D-Bus API에 직접 호출한다.
 
 ## 구현 계획
