@@ -2,11 +2,13 @@
 #include <QDBusConnection>
 #include <QDBusInterface>
 namespace pane::shell {
-BluetoothControl::BluetoothControl(QObject* parent) : SettingsClient{QStringLiteral("Bluetooth"), parent} {
-    watch("AvailableChanged");
-    watch("PoweredChanged");
-    watch("DiscoveringChanged");
-    watch("DevicesChanged");
+BluetoothControl::BluetoothControl(QObject* parent)
+    : SettingsClient{QStringLiteral("Bluetooth"), parent},
+      devices_{new KeyedListModel{QStringLiteral("address"), this}} {
+    watch("AvailableChanged", SLOT(reloadState()));
+    watch("PoweredChanged", SLOT(reloadState()));
+    watch("DiscoveringChanged", SLOT(reloadState()));
+    watch("DevicesChanged", SLOT(reloadDevices()));
     QDBusConnection::sessionBus().connect(iface()->service(), path(), iface()->interface(),
         QStringLiteral("PairingRequested"), this,
         SLOT(onPairingRequested(QString, QString, QString, QString)));
@@ -15,12 +17,17 @@ BluetoothControl::BluetoothControl(QObject* parent) : SettingsClient{QStringLite
     reload();
 }
 void BluetoothControl::reload() {
+    reloadState();
+    reloadDevices();
+}
+void BluetoothControl::reloadState() {
     available_ = call("GetAvailable").toBool();
     powered_ = call("GetPowered").toBool();
     discovering_ = call("GetDiscovering").toBool();
     Q_EMIT stateChanged();
-    devices_ = callMapList("GetDevices");
-    Q_EMIT devicesChanged();
+}
+void BluetoothControl::reloadDevices() {
+    devices_->setRows(callMapList("GetDevices"));
 }
 void BluetoothControl::setPowered(bool powered) { call("SetPowered", {powered}); }
 void BluetoothControl::startDiscovery() { call("StartDiscovery"); }

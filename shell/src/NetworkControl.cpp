@@ -2,14 +2,20 @@
 #include <QDBusArgument>
 #include <QVariantMap>
 namespace pane::shell {
-NetworkControl::NetworkControl(QObject* parent) : SettingsClient{QStringLiteral("Network"), parent} {
-    watch("WifiAvailableChanged");
-    watch("WifiEnabledChanged");
-    watch("ActiveNetworkChanged");
-    watch("NetworksChanged");
+NetworkControl::NetworkControl(QObject* parent)
+    : SettingsClient{QStringLiteral("Network"), parent},
+      networks_{new KeyedListModel{QStringLiteral("ssid"), this}} {
+    watch("WifiAvailableChanged", SLOT(reloadState()));
+    watch("WifiEnabledChanged", SLOT(reloadState()));
+    watch("ActiveNetworkChanged", SLOT(reloadState()));
+    watch("NetworksChanged", SLOT(reloadNetworks()));
     reload();
 }
 void NetworkControl::reload() {
+    reloadState();
+    reloadNetworks();
+}
+void NetworkControl::reloadState() {
     available_ = call("GetWifiAvailable").toBool();
     enabled_ = call("GetWifiEnabled").toBool();
     const QVariant active = call("GetActiveNetwork");
@@ -17,8 +23,9 @@ void NetworkControl::reload() {
     activeSsid_ = map.value(QStringLiteral("ssid")).toString();
     activeState_ = map.value(QStringLiteral("state"), QStringLiteral("disconnected")).toString();
     Q_EMIT stateChanged();
-    networks_ = callMapList("GetNetworks");
-    Q_EMIT networksChanged();
+}
+void NetworkControl::reloadNetworks() {
+    networks_->setRows(callMapList("GetNetworks"));
 }
 void NetworkControl::setEnabled(bool enabled) {
     call("SetWifiEnabled", {enabled});

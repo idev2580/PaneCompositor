@@ -11,7 +11,9 @@
 #include <NetworkManagerQt/WirelessSecuritySetting>
 #include <NetworkManagerQt/WirelessSetting>
 
+#include <QDBusPendingCallWatcher>
 #include <QDebug>
+#include <QTimer>
 
 namespace pane::daemon {
 namespace {
@@ -43,9 +45,16 @@ QString ssidOf(const NetworkManager::Connection::Ptr& connection) {
 	return wireless ? QString::fromUtf8(wireless->ssid()) : QString{};
 }
 
+constexpr int networksDelayMs = 300;
+
 } // namespace
 
-NetworkService::NetworkService(QObject* parent) : QObject{parent} {
+NetworkService::NetworkService(QObject* parent)
+	: QObject{parent}, networksTimer_{new QTimer{this}} {
+	networksTimer_->setSingleShot(true);
+	networksTimer_->setInterval(networksDelayMs);
+	connect(networksTimer_, &QTimer::timeout, this,
+		&NetworkService::NetworksChanged);
 	auto* notifier = NetworkManager::notifier();
 	connect(notifier, &NetworkManager::Notifier::wirelessEnabledChanged, this,
 		[this] {
@@ -86,25 +95,64 @@ void NetworkService::attachDevice() {
 		qInfo() << "Network: no Wi-Fi device";
 	}
 	emit WifiAvailableChanged();
-	emit ActiveNetworkChanged();
-	emit NetworksChanged();
+	updateActiveNetwork();
+	scheduleNetworksChanged();
 }
 
 void NetworkService::watchDevice() {
 	auto* device = device_.data();
+	const auto scheduleNetworks = [this] { scheduleNetworksChanged(); };
 	connect(device, &NetworkManager::WirelessDevice::networkAppeared, this,
-		&NetworkService::NetworksChanged);
+		scheduleNetworks);
 	connect(device, &NetworkManager::WirelessDevice::networkDisappeared, this,
-		&NetworkService::NetworksChanged);
+		scheduleNetworks);
 	connect(device, &NetworkManager::WirelessDevice::activeAccessPointChanged,
 		this, [this] {
-			emit ActiveNetworkChanged();
-			emit NetworksChanged();
+			updateActiveNetwork();
+			scheduleNetworksChanged();
 		});
 	connect(device, &NetworkManager::Device::stateChanged, this,
-		[this] { emit ActiveNetworkChanged(); });
+		[this](NetworkManager::Device::State newState,
+			NetworkManager::Device::State,
+			NetworkManager::Device::StateChangeReason reason) {
+			if (newState == NetworkManager::Device::Failed) {
+				qWarning() << "Network: activation failed:" << reason;
+			}
+			updateActiveNetwork();
+		});
 	connect(device, &NetworkManager::Device::availableConnectionChanged, this,
-		&NetworkService::NetworksChanged);
+		scheduleNetworks);
+}
+
+void NetworkService::scheduleNetworksChanged() {
+	// Not restarted while running: a long scan still reports every
+	// networksDelayMs instead of only after it ends.
+	if (!networksTimer_->isActive()) {
+		networksTimer_->start();
+	}
+}
+
+void NetworkService::updateActiveNetwork() {
+	const QVariantMap current = GetActiveNetwork();
+	if (current == lastActive_) {
+		return;
+	}
+	lastActive_ = current;
+	emit ActiveNetworkChanged();
+}
+
+void NetworkService::logFailure(
+	const QDBusPendingCall& call, const QString& what) {
+	auto* watcher = new QDBusPendingCallWatcher{call, this};
+	connect(watcher, &QDBusPendingCallWatcher::finished, this,
+		[what](QDBusPendingCallWatcher* finished) {
+			if (finished->isError()) {
+				qWarning() << "Network:" << what
+						   << "failed:" << finished->error().name()
+						   << finished->error().message();
+			}
+			finished->deleteLater();
+		});
 }
 
 bool NetworkService::GetWifiAvailable() {
@@ -201,7 +249,9 @@ bool NetworkService::Connect(const QString& ssid, const QString& password) {
 	const QString apPath = ap ? ap->uni() : QString{};
 	const QString saved = savedConnectionPath(ssid);
 	if (!saved.isEmpty()) {
-		NetworkManager::activateConnection(saved, device_->uni(), apPath);
+		logFailure(
+			NetworkManager::activateConnection(saved, device_->uni(), apPath),
+			QStringLiteral("activating saved connection for ") + ssid);
 		return true;
 	}
 	NetworkManager::ConnectionSettings settings{
@@ -232,8 +282,9 @@ bool NetworkService::Connect(const QString& ssid, const QString& password) {
 				: NetworkManager::WirelessSecuritySetting::WpaPsk);
 		security->setPsk(password);
 	}
-	NetworkManager::addAndActivateConnection(
-		settings.toMap(), device_->uni(), apPath);
+	logFailure(NetworkManager::addAndActivateConnection(
+				   settings.toMap(), device_->uni(), apPath),
+		QStringLiteral("adding connection for ") + ssid);
 	return true;
 }
 
@@ -246,7 +297,8 @@ bool NetworkService::Disconnect() {
 	if (!active) {
 		return false;
 	}
-	NetworkManager::deactivateConnection(active->path());
+	logFailure(NetworkManager::deactivateConnection(active->path()),
+		QStringLiteral("disconnecting"));
 	return true;
 }
 

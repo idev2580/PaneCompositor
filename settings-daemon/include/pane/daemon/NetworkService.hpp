@@ -1,10 +1,13 @@
 #pragma once
 
+#include <QDBusPendingCall>
 #include <QList>
 #include <QObject>
 #include <QSharedPointer>
 #include <QString>
 #include <QVariantMap>
+
+class QTimer;
 
 namespace NetworkManager {
 class WirelessDevice;
@@ -52,8 +55,19 @@ private:
 	void attachDevice();
 	void watchDevice();
 	QString savedConnectionPath(const QString& ssid) const;
+	// Emits NetworksChanged once, networksDelayMs after the first change.
+	void scheduleNetworksChanged();
+	// Emits ActiveNetworkChanged only when GetActiveNetwork() differs from
+	// the last emitted value.
+	void updateActiveNetwork();
+	// Logs the error of an asynchronous NetworkManager call, if any.
+	void logFailure(const QDBusPendingCall& call, const QString& what);
 
 	QSharedPointer<NetworkManager::WirelessDevice> device_;
+	// Collects bursts of list changes (a scan reports each access point
+	// separately) into one NetworksChanged.
+	QTimer* networksTimer_;
+	QVariantMap lastActive_;
 };
 
 } // namespace pane::daemon

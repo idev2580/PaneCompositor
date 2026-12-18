@@ -181,6 +181,48 @@
 - 이유: 가정·일반 AP 대부분을 덮는 최소 구성이다.
 - 결정일: 2026-12-18
 
+### D17. 셸 목록은 키 기준으로 바뀐 행만 갱신한다
+
+- 결정: Wi-Fi 목록과 Bluetooth 기기 목록을 `QVariantList` 속성 대신 `KeyedListModel`
+  (`QAbstractListModel`, Wi-Fi는 `ssid`, Bluetooth는 `address`가 키)로 노출한다. 새 목록이 오면
+  없어진 행 삭제, 새 행 삽입, 순서 이동, 값이 바뀐 행만 `dataChanged`를 보낸다.
+  역할은 `row` 하나이고, Qt 문서("If the model has only one named role, the modelData role contains
+  the same data as the named role")에 따라 델리게이트는 기존처럼 `modelData`를 쓴다.
+- 이유: Qt 문서상 QVariantList 모델은 내용 변경을 뷰가 알 수 없어 통째로 다시 설정해야 하고, 그러면
+  모든 행이 다시 만들어진다. 사용자가 행을 누르는 사이 행이 삭제되면 `clicked`가 발생하지 않아
+  연결 요청이 사라진다. 바뀌지 않은 행 객체가 유지되면 이 문제가 없다.
+  (사용자 보고: "새로고침이 너무 잦고, 연결도 못하고 있어", 2026-12-18)
+- 결정일: 2026-12-18
+
+### D18. 셸은 상태 신호에는 상태만, 목록 신호에는 목록만 다시 읽는다
+
+- 결정: `SettingsClient::watch(signal, slot)`를 추가해 `NetworkControl`은 `NetworksChanged`에만
+  `GetNetworks`, `BluetoothControl`은 `DevicesChanged`에만 `GetDevices`를 부른다. 다른 신호는 상태만 다시 읽는다.
+  데몬이 다시 뜨면 전부 다시 읽는다. (D12의 "시그널이 오면 다시 읽기"를 나눈 것)
+- 이유: 연결 중 상태 변화마다 목록까지 다시 받을 이유가 없다.
+- 결정일: 2026-12-18
+
+### D19. 데몬 목록 신호는 보이는 값이 바뀔 때만, 300ms로 모아 보낸다
+
+- 결정: Bluetooth는 `BluezQt::Manager::deviceChanged`를 쓰지 않고 기기별 `nameChanged`,
+  `friendlyNameChanged`, `iconChanged`, `pairedChanged`, `connectedChanged`와 기기 추가·삭제만
+  `DevicesChanged`로 잇는다. Wi-Fi는 AP 등장·사라짐, 활성 AP 변경, 사용 가능 프로필 변경을
+  `NetworksChanged`로 잇는다. 둘 다 첫 변경 후 300ms 뒤 한 번 보낸다(타이머를 다시 시작하지 않아
+  긴 검색 중에도 300ms마다 갱신된다). `ActiveNetworkChanged`는 `GetActiveNetwork()` 값이 바뀔 때만 보낸다.
+- 이유: BluezQt 문서상 `deviceChanged`는 기기 속성이 하나라도 바뀌면 발생하고, 검색 중에는 화면에
+  보이지 않는 RSSI가 계속 바뀐다. 스캔은 AP를 하나씩 알려와서 그대로 보내면 짧은 시간에 신호가 몰린다.
+  300ms는 목록이 늦게 보인다고 느끼지 않을 정도이면서 몰린 신호를 한 번으로 줄이는 값으로 정했다.
+- 결정일: 2026-12-18
+
+### D20. 연결 실패는 데몬 로그에만 남긴다
+
+- 결정: NetworkManager `activateConnection`/`addAndActivateConnection`/`deactivateConnection`,
+  BlueZ `connectToDevice`/`disconnectFromDevice`/`removeDevice`의 오류 응답과 Wi-Fi 장치의
+  `Failed` 상태(NetworkManager가 알려주는 이유 포함)를 `qWarning`으로 남긴다. 셸에 결과를 알리는
+  API는 추가하지 않는다.
+- 이유: 이전에는 오류 응답을 버려서 연결 실패 원인을 알 수 없었다. 셸 표시는 요청 범위 밖이다.
+- 결정일: 2026-12-18
+
 ## 미결 사항
 
 - 없음 (2026-12-18 기준).

@@ -22,8 +22,11 @@ QString SettingsClient::path() const {
     return QStringLiteral("/org/pane/Settings/") + objectName_;
 }
 void SettingsClient::watch(const char* signal) {
+    watch(signal, SLOT(onWatchedSignal()));
+}
+void SettingsClient::watch(const char* signal, const char* slot) {
     QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName), path(),
-        iface_->interface(), QString::fromLatin1(signal), this, SLOT(onWatchedSignal()));
+        iface_->interface(), QString::fromLatin1(signal), this, slot);
 }
 QVariant SettingsClient::call(const char* method, const QVariantList& args) {
     const QDBusMessage reply = iface_->callWithArgumentList(

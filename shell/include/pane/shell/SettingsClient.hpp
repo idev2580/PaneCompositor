@@ -7,9 +7,8 @@ class QDBusInterface;
 namespace pane::shell {
 // Shared base of the quick-control clients. Each subclass talks to one
 // org.pane.Settings.<Name> object of the settings daemon on the session
-// bus, re-reads everything it shows whenever one of the watched daemon
-// signals fires or the daemon (re)appears, and exposes the result to
-// QML. Same approach as ShellSettings, which predates this base.
+// bus, re-reads what it shows when a watched daemon signal fires (all of
+// it when the daemon (re)appears), and exposes the result to QML. Same approach as ShellSettings, which predates this base.
 class SettingsClient : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool daemonAvailable READ daemonAvailable NOTIFY daemonAvailableChanged)
@@ -23,6 +22,9 @@ protected:
     virtual void reload() = 0;
     // Subscribes a daemon signal so that it triggers reload().
     void watch(const char* signal);
+    // Subscribes a daemon signal to a no-argument slot of this object,
+    // given with SLOT(), for clients that re-read only part of their state.
+    void watch(const char* signal, const char* slot);
     // Calls a method and returns its first reply argument (invalid on error).
     QVariant call(const char* method, const QVariantList& args = {});
     // Calls a method returning aa{sv} and converts it to a QML list of maps.

@@ -20,7 +20,7 @@ qt_add_executable(pane-shell
     src/WindowModel.cpp src/WindowConnection.cpp src/SessionController.cpp
     src/ShellSettings.cpp src/BarScreens.cpp src/CompositorWindows.cpp
     src/CompositorEvents.cpp
-    src/SettingsClient.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
+    src/SettingsClient.cpp src/KeyedListModel.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
     src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp
     include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
@@ -28,7 +28,8 @@ qt_add_executable(pane-shell
     include/pane/shell/ApplicationModel.hpp
     include/pane/shell/ShellSettings.hpp include/pane/shell/BarScreens.hpp
     include/pane/shell/CompositorWindows.hpp include/pane/shell/CompositorEvents.hpp
-    include/pane/shell/SettingsClient.hpp include/pane/shell/NetworkControl.hpp
+    include/pane/shell/SettingsClient.hpp include/pane/shell/KeyedListModel.hpp
+    include/pane/shell/NetworkControl.hpp
     include/pane/shell/BluetoothControl.hpp include/pane/shell/RotationControl.hpp
     include/pane/shell/BrightnessControl.hpp include/pane/shell/AudioControl.hpp
 )
@@ -67,6 +68,13 @@ if(BUILD_TESTING)
     target_compile_definitions(pane-shell-model-test PRIVATE QT_NO_KEYWORDS)
     target_link_libraries(pane-shell-model-test PRIVATE Qt6::Test PkgConfig::GIO)
     add_test(NAME pane-shell-model COMMAND pane-shell-model-test)
+    qt_add_executable(pane-shell-keyed-list-test tests/KeyedListModelTest.cpp
+        src/KeyedListModel.cpp include/pane/shell/KeyedListModel.hpp)
+    target_include_directories(pane-shell-keyed-list-test PRIVATE include)
+    target_compile_definitions(pane-shell-keyed-list-test PRIVATE QT_NO_KEYWORDS)
+    target_compile_options(pane-shell-keyed-list-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    target_link_libraries(pane-shell-keyed-list-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-shell-keyed-list COMMAND pane-shell-keyed-list-test)
     add_test(NAME pane-shell-ui COMMAND pane-shell-ui-test -platform offscreen)
     set_tests_properties(pane-shell-ui PROPERTIES ENVIRONMENT "QT_QUICK_BACKEND=software")
     qt_add_executable(pane-shell-bar-screens-test tests/BarScreensTest.cpp

@@ -7,8 +7,11 @@
 #include <QString>
 #include <QVariantMap>
 
+class QTimer;
+
 namespace BluezQt {
 class Manager;
+class PendingCall;
 }
 
 namespace pane::daemon {
@@ -59,10 +62,19 @@ signals:
 
 private:
 	void watchAdapter(BluezQt::AdapterPtr adapter);
+	// Connects only the device signals of values GetDevices() returns.
+	// Manager::deviceChanged is not used: it fires for every property,
+	// including the RSSI that changes constantly during discovery.
+	void watchDevice(BluezQt::DevicePtr device);
+	// Emits DevicesChanged once, devicesDelayMs after the first change.
+	void scheduleDevicesChanged();
+	// Logs the error of an asynchronous BlueZ call, if any.
+	void logFailure(BluezQt::PendingCall* call, const QString& what);
 	[[nodiscard]] BluezQt::AdapterPtr adapter() const;
 
 	BluezQt::Manager* manager_;
 	PairingAgent* agent_;
+	QTimer* devicesTimer_;
 };
 
 } // namespace pane::daemon

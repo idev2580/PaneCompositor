@@ -24,6 +24,11 @@ NetworkManagerQt로 NetworkManager를 제어한다. 첫 번째 Wi-Fi 장치만 �
 
 시그널: `WifiAvailableChanged()`, `WifiEnabledChanged()`, `ActiveNetworkChanged()`, `NetworksChanged()`
 
+- `ActiveNetworkChanged`는 `GetActiveNetwork()` 값이 실제로 바뀌었을 때만 보낸다.
+- `NetworksChanged`는 첫 변경 후 300ms 동안의 변경을 모아 한 번 보낸다 (스캔은 AP마다 따로 알려온다).
+- 연결 실패는 데몬 로그에 `Network: ... failed:`(D-Bus 호출 오류) 또는
+  `Network: activation failed: <이유>`(장치가 Failed 상태가 됨)로 남는다.
+
 ## org.pane.Settings.Bluetooth — `/org/pane/Settings/Bluetooth`
 
 BluezQt로 BlueZ를 제어한다. 첫 번째 어댑터를 다룬다. 데몬은 페어링 Agent
@@ -41,6 +46,10 @@ BluezQt로 BlueZ를 제어한다. 첫 번째 어댑터를 다룬다. 데몬은 �
 
 시그널: `AvailableChanged()`, `PoweredChanged()`, `DiscoveringChanged()`, `DevicesChanged()`,
 `PairingRequested(s address, s name, s kind, s passkey)`, `PairingCancelled()`
+
+- `DevicesChanged`는 `GetDevices()`에 들어가는 값(이름, 아이콘, 페어링, 연결)이 바뀌거나 기기가
+  추가·삭제될 때만, 첫 변경 후 300ms 동안의 변경을 모아 한 번 보낸다. 신호 세기(RSSI) 변화로는 보내지 않는다.
+- 연결·해제·삭제 실패는 데몬 로그에 `Bluetooth: ... failed:`로 남는다.
 
 - `kind`: `confirm`(양쪽에 같은 숫자가 보이는지 확인), `authorize`(상대가 페어링 요청),
   `display`(상대 장치에 입력할 숫자 표시. 답 불필요)

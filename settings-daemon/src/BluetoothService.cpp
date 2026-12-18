@@ -9,13 +9,24 @@
 #include <BluezQt/PendingCall>
 
 #include <QDebug>
+#include <QTimer>
 
 namespace pane::daemon {
+namespace {
+
+constexpr int devicesDelayMs = 300;
+
+} // namespace
 
 BluetoothService::BluetoothService(QObject* parent)
 	: QObject{parent},
 	  manager_{new BluezQt::Manager{this}},
-	  agent_{new PairingAgent{this}} {
+	  agent_{new PairingAgent{this}},
+	  devicesTimer_{new QTimer{this}} {
+	devicesTimer_->setSingleShot(true);
+	devicesTimer_->setInterval(devicesDelayMs);
+	connect(devicesTimer_, &QTimer::timeout, this,
+		&BluetoothService::DevicesChanged);
 	connect(agent_, &PairingAgent::pairingRequested, this,
 		&BluetoothService::PairingRequested);
 	connect(agent_, &PairingAgent::pairingCancelled, this,
@@ -31,14 +42,15 @@ BluetoothService::BluetoothService(QObject* parent)
 	connect(manager_, &BluezQt::Manager::adapterRemoved, this, [this] {
 		emit AvailableChanged();
 		emit PoweredChanged();
-		emit DevicesChanged();
+		scheduleDevicesChanged();
 	});
 	connect(manager_, &BluezQt::Manager::deviceAdded, this,
-		&BluetoothService::DevicesChanged);
+		[this](BluezQt::DevicePtr added) {
+			watchDevice(added);
+			scheduleDevicesChanged();
+		});
 	connect(manager_, &BluezQt::Manager::deviceRemoved, this,
-		&BluetoothService::DevicesChanged);
-	connect(manager_, &BluezQt::Manager::deviceChanged, this,
-		&BluetoothService::DevicesChanged);
+		[this] { scheduleDevicesChanged(); });
 }
 
 void BluetoothService::start() {
@@ -52,6 +64,9 @@ void BluetoothService::start() {
 			}
 			for (const BluezQt::AdapterPtr& each : manager_->adapters()) {
 				watchAdapter(each);
+			}
+			for (const BluezQt::DevicePtr& each : manager_->devices()) {
+				watchDevice(each);
 			}
 			manager_->registerAgent(agent_);
 			manager_->requestDefaultAgent(agent_);
@@ -70,6 +85,34 @@ void BluetoothService::watchAdapter(BluezQt::AdapterPtr watched) {
 		&BluetoothService::PoweredChanged);
 	connect(watched.data(), &BluezQt::Adapter::discoveringChanged, this,
 		&BluetoothService::DiscoveringChanged);
+}
+
+void BluetoothService::watchDevice(BluezQt::DevicePtr watched) {
+	auto* device = watched.data();
+	const auto schedule = [this] { scheduleDevicesChanged(); };
+	connect(device, &BluezQt::Device::nameChanged, this, schedule);
+	connect(device, &BluezQt::Device::friendlyNameChanged, this, schedule);
+	connect(device, &BluezQt::Device::iconChanged, this, schedule);
+	connect(device, &BluezQt::Device::pairedChanged, this, schedule);
+	connect(device, &BluezQt::Device::connectedChanged, this, schedule);
+}
+
+void BluetoothService::scheduleDevicesChanged() {
+	// Not restarted while running: discovery keeps adding devices, and
+	// the list still updates every devicesDelayMs meanwhile.
+	if (!devicesTimer_->isActive()) {
+		devicesTimer_->start();
+	}
+}
+
+void BluetoothService::logFailure(BluezQt::PendingCall* call, const QString& what) {
+	connect(call, &BluezQt::PendingCall::finished, this,
+		[what](BluezQt::PendingCall* done) {
+			if (done->error()) {
+				qWarning() << "Bluetooth:" << what
+						   << "failed:" << done->errorText();
+			}
+		});
 }
 
 BluezQt::AdapterPtr BluetoothService::adapter() const {
@@ -147,7 +190,7 @@ bool BluetoothService::Pair(const QString& address) {
 	}
 	BluezQt::PendingCall* call = device->pair();
 	connect(call, &BluezQt::PendingCall::finished, this,
-		[device](BluezQt::PendingCall* done) {
+		[this, device](BluezQt::PendingCall* done) {
 			if (done->error()) {
 				qWarning() << "Bluetooth: pairing failed for"
 						   << device->address() << done->errorText();
@@ -155,7 +198,8 @@ bool BluetoothService::Pair(const QString& address) {
 			}
 			// A device the user chose to pair reconnects without asking.
 			device->setTrusted(true);
-			device->connectToDevice();
+			logFailure(device->connectToDevice(),
+				QStringLiteral("connecting ") + device->address());
 		});
 	return true;
 }
@@ -165,7 +209,8 @@ bool BluetoothService::Connect(const QString& address) {
 	if (!device) {
 		return false;
 	}
-	device->connectToDevice();
+	logFailure(device->connectToDevice(),
+		QStringLiteral("connecting ") + address);
 	return true;
 }
 
@@ -174,7 +219,8 @@ bool BluetoothService::Disconnect(const QString& address) {
 	if (!device) {
 		return false;
 	}
-	device->disconnectFromDevice();
+	logFailure(device->disconnectFromDevice(),
+		QStringLiteral("disconnecting ") + address);
 	return true;
 }
 
@@ -183,7 +229,8 @@ bool BluetoothService::Forget(const QString& address) {
 	if (!device || !device->adapter()) {
 		return false;
 	}
-	device->adapter()->removeDevice(device);
+	logFailure(device->adapter()->removeDevice(device),
+		QStringLiteral("forgetting ") + address);
 	return true;
 }
 
