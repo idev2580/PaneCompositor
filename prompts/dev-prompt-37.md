@@ -172,3 +172,4 @@ D. 볼륨 백엔드: PulseAudio 클라이언트 라이브러리 `libpulse`(PipeW
 - Wi-Fi/Bluetooth 라이브러리: LXQt가 KDE 의존성을 갖는지 확인 후 결정.
 - 모든 결정 사항(앞으로도)은 `docs/design/ControlPanel.md`에 이유와 함께 기록한다.
 - 결정: Wi-Fi = NetworkManagerQt, Bluetooth = BluezQt (KDE Frameworks 의존 허용).
+- 결정: 외부 모니터 밝기 = ddcutil-service (D-Bus), 볼륨 = libpulse.

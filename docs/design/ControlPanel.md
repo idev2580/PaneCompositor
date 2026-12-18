@@ -110,10 +110,32 @@
   Bluetooth 관리자(Bluejay)는 `KF6 BluezQt`를 쓴다. D8과 같은 이유로 사용자가 채택을 결정했다.
 - 결정일: 2026-12-18
 
+### D10. 외부 모니터 밝기는 `ddcutil-service`를 D-Bus로 호출한다
+
+- 결정: `BrightnessService`의 외부 모니터 경로는 세션 버스
+  `com.ddcutil.DdcutilService` (`/com/ddcutil/DdcutilObject`, `com.ddcutil.DdcutilInterface`)를
+  QtDBus로 호출한다. `Detect`/`ListDetected`의 EDID로 모니터를 식별하고,
+  `GetVcp`/`SetVcp`로 VCP 0x10(밝기)을 읽고 쓰며, `VcpValueChanged` 시그널을 구독한다.
+- 이유: 프로젝트의 모든 프로세스 간 통신이 D-Bus라는 기존 원칙(`docs/Dbus.md`)과 맞고,
+  데몬에 C 라이브러리를 링크하지 않아도 된다. D-Bus 활성화로 필요할 때 자동 기동된다.
+  Tumbleweed 패키지가 있다. 사용자 선택.
+- 전제: `i2c-dev` 모듈 로드와 `/dev/i2c-*` 접근 권한이 필요하다. 없으면 서비스가
+  `I2cDevNoModule`/`I2cDevNoPermissions` 오류를 돌려주므로 외부 모니터 밝기를 사용 불가로 표시한다.
+- 결정일: 2026-12-18
+
+### D11. 볼륨은 `libpulse`로 구현한다
+
+- 결정: `AudioService`는 PulseAudio 클라이언트 라이브러리 `libpulse`를 사용한다.
+  기본 출력 장치와 출력 장치 목록(D4의 햄버거 목록)을 다룬다.
+- 이유: PipeWire 환경에서도 pipewire-pulse를 통해 같은 API로 동작하고,
+  lxqt-panel 볼륨 플러그인도 같은 방식(`VOLUME_USE_PULSEAUDIO`)이다. 사용자 선택.
+- 구현 시 확인할 것: libpulse 메인 루프를 Qt 이벤트 루프와 함께 돌리는 방법은
+  구현 전에 PulseAudio 공식 API 문서로 확인한다.
+- 결정일: 2026-12-18
+
 ## 미결 사항
 
-- D10. 외부 모니터 밝기: `ddcutil-service`(D-Bus) 호출 / `libddcutil` 링크.
-- D11. 볼륨 백엔드: `libpulse` / `PulseAudioQt` / `libpipewire`.
+- 없음 (2026-12-18 기준).
 
 ## 참고 문서
 
