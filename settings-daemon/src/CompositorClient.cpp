@@ -1,4 +1,5 @@
 #include "pane/daemon/CompositorClient.hpp"
+#include "pane/daemon/CompositorConfigKeys.hpp"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -99,8 +100,16 @@ QList<QVariantMap> CompositorClient::modes(const QString& name, bool* ok) {
 }
 
 bool CompositorClient::applyOutput(const QString& name, const QVariantMap& config) {
+	// Every path that sends a config to the compositor passes through here,
+	// so the daemon's own keys are removed in this one place.
+	QStringList dropped;
+	const QVariantMap compositorConfig =
+		CompositorConfigKeys::filter(config, &dropped);
+	if (!dropped.isEmpty()) {
+		qDebug() << "ApplyOutput" << name << "not sending daemon keys" << dropped;
+	}
 	const QDBusReply<bool> reply =
-		iface_->call(QStringLiteral("ApplyOutput"), name, config);
+		iface_->call(QStringLiteral("ApplyOutput"), name, compositorConfig);
 	if (!reply.isValid()) {
 		qWarning() << "ApplyOutput failed:" << reply.error().message();
 		return false;

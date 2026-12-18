@@ -67,8 +67,8 @@ bool applyConfigEntry(DisplayConfigBuilder& builder, const ConfigEntry& entry,
 		builder.config.hasEnabled = true;
 		return true;
 	}
-	detail = "Unknown config key";
-	return false;
+	builder.ignoredKeys.push_back(key);
+	return true;
 }
 
 bool finalizeConfig(DisplayConfigBuilder& builder, const char*& detail) {
@@ -101,7 +101,7 @@ bool finalizeConfig(DisplayConfigBuilder& builder, const char*& detail) {
 }
 
 int parseDisplayConfig(sd_bus_message* message, DisplayConfig& config,
-	const char*& detail) {
+	std::vector<std::string>& ignoredKeys, const char*& detail) {
 	DisplayConfigBuilder builder;
 	if (sd_bus_message_enter_container(message, 'a', "{sv}") < 0) {
 		detail = "Malformed config dict";
@@ -142,7 +142,10 @@ int parseDisplayConfig(sd_bus_message* message, DisplayConfig& config,
 				break;
 			}
 			default:
-				entryOk = false;
+				// Any other type: skip the value. applyConfigEntry ignores
+				// it for an unknown key and rejects it for a known one.
+				entry.type = 0;
+				entryOk = sd_bus_message_skip(message, nullptr) >= 0;
 				break;
 			}
 		}
@@ -165,6 +168,7 @@ int parseDisplayConfig(sd_bus_message* message, DisplayConfig& config,
 		return -1;
 	}
 	config = builder.config;
+	ignoredKeys = std::move(builder.ignoredKeys);
 	return 0;
 }
 

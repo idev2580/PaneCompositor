@@ -15,7 +15,9 @@
 #include <cstring>
 #include <memory>
 #include <poll.h>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace pane {
 namespace {
@@ -419,9 +421,14 @@ int DisplayDbus::methodApplyOutput(sd_bus_message* message, void* userdata,
 		return failInvalidArgs(retError, "Expected an output name");
 	}
 	DisplayConfig config;
+	std::vector<std::string> ignoredKeys;
 	const char* detail{};
-	if (parseDisplayConfig(message, config, detail) != 0) {
+	if (parseDisplayConfig(message, config, ignoredKeys, detail) != 0) {
 		return failInvalidArgs(retError, detail ? detail : "Invalid config");
+	}
+	for (const auto& key : ignoredKeys) {
+		wlr_log(WLR_INFO, "ApplyOutput %s: ignoring unknown config key '%s'",
+			name, key.c_str());
 	}
 	if (!self.server_.findOutput(name)) {
 		return failUnknownOutput(retError, name);

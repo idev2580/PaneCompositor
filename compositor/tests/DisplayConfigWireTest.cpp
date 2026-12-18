@@ -114,12 +114,46 @@ void checkAccepted() {
 	}
 }
 
-void checkRejected() {
-	// Unknown key.
+pane::ConfigEntry unsupportedEntry(const char* key) {
+	pane::ConfigEntry entry;
+	entry.key = key;
+	entry.type = 0;
+	return entry;
+}
+
+void checkIgnored() {
+	// An unknown key is recorded and the known keys still apply.
 	{
 		pane::DisplayConfigBuilder builder;
 		const char* detail{};
-		assert(!runEntries(builder, {intEntry("bogus", 1)}, detail));
+		assert(runEntries(builder,
+			{intEntry("bogus", 1), uintEntry("transform", 1),
+				doubleEntry("scale", 2.0)},
+			detail));
+		assert(builder.ignoredKeys.size() == 1 &&
+			builder.ignoredKeys[0] == "bogus");
+		assert(builder.config.hasTransform && builder.config.transform == 1);
+		assert(builder.config.hasScale && builder.config.scale == 2.0);
+	}
+	// An unknown key whose value had an unsupported type is ignored too.
+	{
+		pane::DisplayConfigBuilder builder;
+		const char* detail{};
+		assert(runEntries(builder,
+			{unsupportedEntry("rotation_offset"), boolEntry("enabled", true)},
+			detail));
+		assert(builder.ignoredKeys.size() == 1 &&
+			builder.ignoredKeys[0] == "rotation_offset");
+		assert(builder.config.hasEnabled && builder.config.enabled);
+	}
+}
+
+void checkRejected() {
+	// A known key with an unsupported value type is still rejected.
+	{
+		pane::DisplayConfigBuilder builder;
+		const char* detail{};
+		assert(!runEntries(builder, {unsupportedEntry("scale")}, detail));
 		assert(detail != nullptr);
 	}
 	// Unpaired companions.
@@ -219,6 +253,7 @@ void checkRejected() {
 
 int main() {
 	checkAccepted();
+	checkIgnored();
 	checkRejected();
 	std::puts("pane-display-config-wire: all checks passed");
 	return 0;

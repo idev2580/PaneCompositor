@@ -71,7 +71,8 @@
 - 모드 선택: `(width, height, refresh)` 완전 일치가 있으면 사용. `refresh`가 0이면 같은 해상도 중 현재 모드 → 권장 모드 → 첫 번째 순으로 선택. 일치 모드가 없으면 custom mode로 시도한다.
 - 적용 순서: 출력 상태 commit 먼저, 성공 시에만 레이아웃 위치 이동.
 - 반환: 백엔드 적용 성공 시 `true`, 백엔드가 거부하면 `false`.
-- 모르는 이름 → `UnknownOutput` 에러. 모르는 키·타입 불일치·짝 깨짐(width만, x만 등)·범위 위반 → `InvalidArgs` 에러.
+- 모르는 이름 → `UnknownOutput` 에러. 위 표에 있는 키의 타입 불일치·짝 깨짐(width만, x만 등)·범위 위반 → `InvalidArgs` 에러.
+- 위 표에 없는 키는 값의 타입과 상관없이 무시하고 나머지 키는 그대로 적용한다. 무시한 키는 컴포지터 로그에 `ApplyOutput <출력>: ignoring unknown config key '<키>'`로 남는다. 이유: [설계 문서: 디스플레이 설정 키](../design/DisplayConfigKeys.md).
 
 ### SetPrimary / GetPrimary
 

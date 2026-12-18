@@ -16,6 +16,7 @@ qt_add_executable(pane-settings-daemon
     src/Daemon.cpp
     src/DisplayService.cpp
     src/CompositorClient.cpp
+    src/CompositorConfigKeys.cpp
     src/SensorMonitor.cpp
     src/SettingsStore.cpp
     src/MonitorId.cpp
@@ -46,6 +47,7 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/InputService.hpp
     include/pane/daemon/ShellService.hpp
     include/pane/daemon/OutputKind.hpp
+    include/pane/daemon/CompositorConfigKeys.hpp
     include/pane/daemon/NetworkService.hpp
     include/pane/daemon/BluetoothService.hpp
     include/pane/daemon/PairingAgent.hpp
@@ -153,4 +155,13 @@ if(BUILD_TESTING)
     target_include_directories(pane-brightness-scale-test PRIVATE include)
     target_link_libraries(pane-brightness-scale-test PRIVATE Qt6::Test Qt6::Core)
     add_test(NAME pane-brightness-scale COMMAND pane-brightness-scale-test)
+
+    qt_add_executable(pane-compositor-config-keys-test
+        tests/CompositorConfigKeysTest.cpp
+        src/CompositorConfigKeys.cpp
+        include/pane/daemon/CompositorConfigKeys.hpp
+    )
+    target_include_directories(pane-compositor-config-keys-test PRIVATE include)
+    target_link_libraries(pane-compositor-config-keys-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-compositor-config-keys COMMAND pane-compositor-config-keys-test)
 endif()
