@@ -465,6 +465,51 @@ TestCase {
         tryVerify(function() { return list.itemAtIndex(0) !== null })
         compare(findChild(list.itemAtIndex(0), "windowState").text, data.state)
     }
+    function test_landscapeWindowPickerAtIcon() {
+        const a = {id: 7, title: "Terminal A", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}
+        const b = {id: 8, title: "Terminal B", appId: "terminal.desktop", active: false, maximized: false, minimized: false, fullscreen: false}
+        windows.windows = [a, b]
+        windows.groups = [{key: "terminal", appId: "terminal.desktop", active: true, windows: [a, b]}]
+        const taskbar = findChild(shell.topBar, "taskbar")
+        verify(!taskbar.portrait)
+        const button = findChild(taskbar, "taskbarApp-terminal.desktop")
+        verify(button !== null)
+        shell.topBar.show()
+        tryVerify(function() { return shell.topBar.visible })
+        waitForRendering(button)
+        const menu = findChild(button, "taskbarWindowMenu")
+        verify(menu !== null)
+        mouseClick(button, button.width / 2, button.height / 2)
+        tryCompare(menu, "visible", true)
+        verify(!shell.tasks.visible)
+        compare(menu.x, 0)
+        compare(taskbar.menuY(button.height, menu.height), button.height)
+        findChild(menu, "windowMenuItem-8").triggered()
+        compare(windows.activated, 8)
+        tryCompare(menu, "visible", false)
+    }
+    function test_taskbarMenusOpenUpwardForBottomBar() {
+        const a = {id: 7, title: "Terminal A", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}
+        const b = {id: 8, title: "Terminal B", appId: "terminal.desktop", active: false, maximized: false, minimized: false, fullscreen: false}
+        windows.windows = [a, b]
+        windows.groups = [{key: "terminal", appId: "terminal.desktop", active: true, windows: [a, b]}]
+        shellSettings.barPosition = "bottom"
+        tryVerify(function() { return shell.topBar !== null && !shell.topBar.positionTop })
+        const taskbar = findChild(shell.topBar, "taskbar")
+        const button = findChild(taskbar, "taskbarApp-terminal.desktop")
+        shell.topBar.show()
+        tryVerify(function() { return shell.topBar.visible })
+        waitForRendering(button)
+        const menu = findChild(button, "taskbarWindowMenu")
+        mouseClick(button, button.width / 2, button.height / 2)
+        tryCompare(menu, "visible", true)
+        verify(menu.height > 0)
+        // Offscreen tests have no popup windows, so read the requested
+        // position (the bar-sized test window clamps the actual one).
+        compare(taskbar.menuY(button.height, menu.height), -menu.height)
+        menu.close()
+        tryCompare(menu, "visible", false)
+    }
     function test_iconMenuSingle() {
         const win = {id: 7, title: "Terminal window", appId: "terminal.desktop", active: true, maximized: false, minimized: false, fullscreen: false}
         windows.windows = [win]

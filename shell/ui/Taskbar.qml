@@ -8,6 +8,10 @@ Item {
     required property var applications
     required property var windows
     required property bool portrait
+    // Menus open away from the screen edge the bar sits on.
+    property bool positionTop: true
+    // Below the icon for a top bar, above it for a bottom bar.
+    function menuY(buttonHeight, menuHeight) { return positionTop ? buttonHeight : -menuHeight }
     signal windowsRequested(string appId)
     Button {
         objectName: "activeAppsButton"
@@ -42,9 +46,11 @@ Item {
             Accessible.name: app.name
             ToolTip.visible: hovered
             ToolTip.text: app.name + " · " + modelData.windows.length
+            // In landscape, pick among several windows from a menu at the icon;
+            // the centered window list is the portrait ActiveApps view.
             onClicked: {
                 if (modelData.windows.length === 1) taskbar.windows.activate(modelData.windows[0].id)
-                else taskbar.windowsRequested(modelData.appId)
+                else windowMenu.open()
             }
             TapHandler {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -53,12 +59,31 @@ Item {
                 }
             }
             Menu {
-                id: iconMenu
-                objectName: "taskbarIconMenu"
-                // Window-backed so the menu shows below the 44px bar instead of clipping inside it.
+                id: windowMenu
+                objectName: "taskbarWindowMenu"
                 popupType: Popup.Window
                 x: 0
-                y: appButton.height
+                y: taskbar.menuY(appButton.height, height)
+                margins: -1
+                Instantiator {
+                    model: appButton.singleWindow ? [] : appButton.modelData.windows
+                    delegate: MenuItem {
+                        required property var modelData
+                        objectName: "windowMenuItem-" + modelData.id
+                        text: modelData.title || appButton.app.name
+                        onTriggered: taskbar.windows.activate(modelData.id)
+                    }
+                    onObjectAdded: function(index, object) { windowMenu.insertItem(index, object) }
+                    onObjectRemoved: function(index, object) { windowMenu.removeItem(object) }
+                }
+            }
+            Menu {
+                id: iconMenu
+                objectName: "taskbarIconMenu"
+                // Window-backed so the menu shows outside the 44px bar instead of clipping inside it.
+                popupType: Popup.Window
+                x: 0
+                y: taskbar.menuY(appButton.height, height)
                 margins: -1
                 MenuItem {
                     objectName: "menuMinimize"

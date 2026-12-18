@@ -35,6 +35,7 @@ PanelWindow {
             applications: bar.applications
             windows: bar.windows
             portrait: bar.portrait
+            positionTop: bar.positionTop
             onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
         }
         ClockWidget { visible: !bar.portrait }
