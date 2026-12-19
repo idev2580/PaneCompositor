@@ -14,7 +14,8 @@ PanelWindow {
     required property var bluetooth
     required property var audio
     required property var battery
-    // Number of notifications; nothing counts them yet (D44).
+    // Number of notifications held by NotificationServer (D44,
+    // docs/design/Notifications.md).
     property int notificationCount: 0
     // Driven by BarScreens per target screen: orientation and width follow
     // the compositor output data, so rotation updates live.

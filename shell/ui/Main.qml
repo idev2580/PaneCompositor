@@ -14,6 +14,8 @@ QtObject {
     required property var brightness
     required property var audio
     required property var battery
+    // NotificationServer: count of received notifications.
+    required property var notifications
     readonly property int barHeight: 44
     readonly property bool barOnTop: shellSettings.barPosition !== "bottom"
     onBarOnTopChanged: {
@@ -38,6 +40,7 @@ QtObject {
             bluetooth: shell.bluetooth
             audio: shell.audio
             battery: shell.battery
+            notificationCount: shell.notifications.count
             portrait: modelData.portrait
             positionTop: shell.barOnTop
             targetWidth: modelData.width

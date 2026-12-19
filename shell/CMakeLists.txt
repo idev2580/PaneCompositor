@@ -22,6 +22,7 @@ qt_add_executable(pane-shell
     src/CompositorEvents.cpp
     src/SettingsClient.cpp src/KeyedListModel.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
     src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp src/BatteryControl.cpp
+    src/NotificationServer.cpp
     include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
@@ -32,7 +33,7 @@ qt_add_executable(pane-shell
     include/pane/shell/NetworkControl.hpp
     include/pane/shell/BluetoothControl.hpp include/pane/shell/RotationControl.hpp
     include/pane/shell/BrightnessControl.hpp include/pane/shell/AudioControl.hpp
-    include/pane/shell/BatteryControl.hpp
+    include/pane/shell/BatteryControl.hpp include/pane/shell/NotificationServer.hpp
 )
 qt_add_qml_module(pane-shell
     URI PaneShell
@@ -47,7 +48,7 @@ qt_add_qml_module(pane-shell
               ui/MuteIcon.qml ui/BluetoothStatusIcon.qml ui/BatteryIcon.qml
               ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml
 )
-target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS)
+target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS PANE_SHELL_VERSION="${PROJECT_VERSION}")
 target_compile_features(pane-shell PRIVATE cxx_std_20)
 set_target_properties(pane-shell PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(pane-shell PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
@@ -78,6 +79,14 @@ if(BUILD_TESTING)
     target_compile_options(pane-shell-keyed-list-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
     target_link_libraries(pane-shell-keyed-list-test PRIVATE Qt6::Test Qt6::Core)
     add_test(NAME pane-shell-keyed-list COMMAND pane-shell-keyed-list-test)
+    qt_add_executable(pane-shell-notification-server-test tests/NotificationServerTest.cpp
+        src/NotificationServer.cpp include/pane/shell/NotificationServer.hpp)
+    target_include_directories(pane-shell-notification-server-test PRIVATE include)
+    target_compile_definitions(pane-shell-notification-server-test PRIVATE QT_NO_KEYWORDS
+        PANE_SHELL_VERSION="${PROJECT_VERSION}")
+    target_compile_options(pane-shell-notification-server-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    target_link_libraries(pane-shell-notification-server-test PRIVATE Qt6::Test Qt6::DBus)
+    add_test(NAME pane-shell-notification-server COMMAND pane-shell-notification-server-test)
     add_test(NAME pane-shell-ui COMMAND pane-shell-ui-test -platform offscreen)
     set_tests_properties(pane-shell-ui PROPERTIES ENVIRONMENT "QT_QUICK_BACKEND=software")
     qt_add_executable(pane-shell-bar-screens-test tests/BarScreensTest.cpp
