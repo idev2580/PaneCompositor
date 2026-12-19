@@ -26,6 +26,8 @@ public:
 	[[nodiscard]] wlr_input_device* device() const noexcept {
 		return device_;
 	}
+	// Cancels every contact of this device (the session is locking).
+	void cancelAll();
 
 private:
 	Touch(Server& server, wlr_input_device* device) noexcept;

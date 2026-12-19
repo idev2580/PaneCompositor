@@ -60,6 +60,12 @@ endforeach()
 add_executable(pane-compositor
     src/main.cpp
     src/Server.cpp
+    src/SessionLock.cpp
+    src/SessionDbus.cpp
+    src/LockscreenProcess.cpp
+    src/ScreenOffLock.cpp
+    src/SleepLock.cpp
+    src/TestInput.cpp
     src/Output.cpp
     src/View.cpp
     src/Popup.cpp

@@ -145,8 +145,9 @@ void View::focus(wlr_surface* surface) {
 		return;
 	}
 	// An exclusive layer surface (e.g. the polkit dialog) keeps the
-	// keyboard; windows cannot take it until that surface unmaps.
-	if (server_.exclusiveKeyboardSurface()) {
+	// keyboard; windows cannot take it until that surface unmaps. While
+	// the session is locked, only the lock screen gets the keyboard.
+	if (server_.sessionLocked() || server_.exclusiveKeyboardSurface()) {
 		return;
 	}
 	wlr_surface* previous = server_.seat()->keyboard_state.focused_surface;

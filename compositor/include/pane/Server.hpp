@@ -13,7 +13,9 @@
 #include <vector>
 
 struct wlr_box;
+struct wl_client;
 struct wl_display;
+struct wl_global;
 struct wl_event_loop;
 struct wl_event_source;
 struct wlr_foreign_toplevel_manager_v1;
@@ -47,6 +49,11 @@ class DisplayDbus;
 class InputDbus;
 class InputManager;
 class Keyboard;
+class LockscreenProcess;
+class ScreenOffLock;
+class SessionLock;
+class SleepLock;
+class TestInput;
 class LayerSurface;
 class Output;
 class Pointer;
@@ -161,7 +168,34 @@ public:
 	[[nodiscard]] bool soleTouchPoint(std::int32_t& seatId,
 		wlr_seat_client*& client, double& lx, double& ly) const noexcept;
 	void removeKeyboard(Keyboard& keyboard);
+	// Sets up a keyboard, pointer or touch device (backend or test input).
+	void addInputDevice(wlr_input_device* device);
 	void removeLayerSurface(LayerSurface& surface);
+
+	// Session lock (docs/design/LockScreen.md). lockSession() blanks every
+	// output at once and starts pane-lockscreen; only pane-lockscreen can
+	// unlock. While locked, only lock surfaces get input and only the VT
+	// switch keys work.
+	void lockSession();
+	[[nodiscard]] bool sessionLocked() const noexcept;
+	// True once the lock covers every switched-on output.
+	[[nodiscard]] bool lockShown() const noexcept;
+	[[nodiscard]] wl_client* lockscreenClient() const noexcept;
+	void lockscreenExited();
+	void emitLockedChanged();
+	void emitLockShown();
+	void restoreFocusAfterUnlock(wlr_surface* previous);
+	void lockAfterScreenOff(bool& enabled, std::uint32_t& delaySeconds) const;
+	void setLockAfterScreenOff(bool enabled, std::uint32_t delaySeconds);
+	// Call when every screen was switched off or back on (power button,
+	// automatic screen off). Locks after the configured delay.
+	void screenOffChanged(bool off);
+	// Outputs currently in the output layout.
+	[[nodiscard]] std::vector<wlr_output*> layoutOutputs() const;
+	void scheduleFrames();
+	void outputFramed(wlr_output* output);
+	// Cancels every touch contact (sends wl_touch.cancel to its client).
+	void cancelAllTouches();
 
 private:
 	Server() noexcept;
@@ -176,6 +210,8 @@ private:
 	static void handleNewLayerSurface(wl_listener* listener, void* data);
 	static void handleRequestSelection(wl_listener* listener, void* data);
 	static int handleTerminateSignal(int signalNumber, void* data);
+	static bool filterGlobal(const wl_client* client, const wl_global* global,
+		void* data);
 
 	wl_display* display_{};
 	wl_event_loop* eventLoop_{};
@@ -211,6 +247,11 @@ private:
 	std::unique_ptr<PolkitAgentProcess> polkitAgent_;
 	std::unique_ptr<DisplayDbus> displayDbus_;
 	std::unique_ptr<InputDbus> inputDbus_;
+	std::unique_ptr<SessionLock> sessionLock_;
+	std::unique_ptr<LockscreenProcess> lockscreenProcess_;
+	std::unique_ptr<ScreenOffLock> screenOffLock_;
+	std::unique_ptr<SleepLock> sleepLock_;
+	std::unique_ptr<TestInput> testInput_;
 	std::string primaryOutputName_;
 
 	std::list<std::unique_ptr<Output>> outputs_;

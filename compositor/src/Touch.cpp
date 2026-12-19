@@ -75,6 +75,17 @@ Touch::~Touch() {
 	cancelPoints();
 }
 
+void Touch::cancelAll() {
+	for (const auto& [localId, seatId] : points_) {
+		static_cast<void>(localId);
+		if (server_.cursor().touchDriver() == seatId) {
+			server_.cursor().cancelTouchGrab();
+		}
+		server_.forgetTouchPoint(seatId);
+	}
+	cancelPoints();
+}
+
 void Touch::cancelPoints() {
 	for (const auto& [localId, seatId] : points_) {
 		static_cast<void>(localId);

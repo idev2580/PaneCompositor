@@ -48,7 +48,19 @@ bool Keyboard::initialize() {
 }
 
 bool Keyboard::handleShortcut(std::uint32_t keysym) {
-	if (keysym == XKB_KEY_Super_L || keysym == XKB_KEY_Super_R) {
+	// While locked, only the VT switch below works; every other key goes
+	// to the lock screen (Alt+Escape would end the session to a logged-in
+	// TTY, which is an unlock).
+	const bool locked = server_.sessionLocked();
+	const std::uint32_t pressed = wlr_keyboard_get_modifiers(keyboard_);
+	// Win+L locks the session. It moves to the shortcut table of
+	// requirement 16 (action session.lock) when that is merged.
+	if (!locked && (pressed & WLR_MODIFIER_LOGO) != 0U &&
+			(keysym == XKB_KEY_l || keysym == XKB_KEY_L)) {
+		server_.lockSession();
+		return true;
+	}
+	if (!locked && (keysym == XKB_KEY_Super_L || keysym == XKB_KEY_Super_R)) {
 		server_.toggleLauncher();
 		return true;
 	}
@@ -58,7 +70,10 @@ bool Keyboard::handleShortcut(std::uint32_t keysym) {
 			keysym <= XKB_KEY_XF86Switch_VT_12) {
 		return server_.changeVt(keysym - XKB_KEY_XF86Switch_VT_1 + 1);
 	}
-	const std::uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard_);
+	if (locked) {
+		return false;
+	}
+	const std::uint32_t modifiers = pressed;
 	if ((modifiers & WLR_MODIFIER_ALT) == 0U) {
 		return false;
 	}

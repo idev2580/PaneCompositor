@@ -177,6 +177,7 @@ void Output::handleFrame(wl_listener* listener, void* data) {
 	timespec now{};
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	wlr_scene_output_send_frame_done(output.sceneOutput_, &now);
+	output.server_.outputFramed(output.wlrOutput_);
 }
 
 void Output::handleRequestState(wl_listener* listener, void* data) {

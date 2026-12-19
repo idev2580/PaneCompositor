@@ -13,6 +13,7 @@ struct wl_event_source;
 namespace pane {
 
 class Server;
+class SessionDbus;
 class ShellDbus;
 class WindowsDbus;
 
@@ -38,6 +39,7 @@ public:
 	void emitOutputChanged(const std::string& name);
 	void emitTouchDevicesChanged();
 	void emitToggleLauncher();
+	void emitLockedChanged(bool locked);
 
 private:
 	explicit DisplayDbus(Server& server) noexcept;
@@ -73,6 +75,7 @@ private:
 	wl_event_source* ioSource_{};
 	wl_event_source* timerSource_{};
 	std::unique_ptr<ShellDbus> shellDbus_;
+	std::unique_ptr<SessionDbus> sessionDbus_;
 	std::unique_ptr<WindowsDbus> windowsDbus_;
 };
 

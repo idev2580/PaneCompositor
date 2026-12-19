@@ -177,6 +177,10 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 
 bool Cursor::beginInteractive(View& view, CursorMode mode,
 		std::uint32_t edges, std::uint32_t serial) {
+	// No window can be moved or resized behind the lock screen.
+	if (server_.sessionLocked()) {
+		return false;
+	}
 	if (view.toplevel()->scheduled.fullscreen) return false;
 	if (view.toplevel()->scheduled.maximized && mode != CursorMode::Move) {
 		return false;
