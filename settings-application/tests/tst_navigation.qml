@@ -159,6 +159,7 @@ TestCase {
 
         property string powerButtonAction: "system"
         property string lidCloseAction: "system"
+        property int screenOffTimeout: 0
         property bool available: true
 
         function refresh() {
@@ -169,6 +170,10 @@ TestCase {
         }
         function setLidCloseAction(action) {
             lidCloseAction = action
+            return true
+        }
+        function setScreenOffTimeout(seconds) {
+            screenOffTimeout = seconds
             return true
         }
     }
@@ -279,6 +284,7 @@ TestCase {
         fakeShellClient.available = true
         fakePowerClient.powerButtonAction = "system"
         fakePowerClient.lidCloseAction = "system"
+        fakePowerClient.screenOffTimeout = 0
         fakePowerClient.available = true
         appWin.currentCategory = ""
         appWin.rebuildPages()
@@ -395,6 +401,12 @@ TestCase {
         // A value changed elsewhere (daemon signal) shows up in the combo.
         fakePowerClient.lidCloseAction = "screen_off"
         tryCompare(lid, "currentValue", "screen_off")
+        const timeout = findChild(detailPage(), "screenOffTimeoutCombo")
+        verify(timeout !== null)
+        compare(timeout.currentValue, 0)
+        timeout.currentIndex = 3
+        timeout.activated(timeout.currentIndex)
+        tryCompare(fakePowerClient, "screenOffTimeout", 300)
         shoot("wide-power.png")
     }
 

@@ -24,7 +24,11 @@ bool PowerClient::setLidCloseAction(const QString& action) {
 	return call("SetLidCloseAction", action);
 }
 
-bool PowerClient::call(const char* method, const QString& action) {
+bool PowerClient::setScreenOffTimeout(uint seconds) {
+	return call("SetScreenOffTimeout", QVariant::fromValue(seconds));
+}
+
+bool PowerClient::call(const char* method, const QVariant& argument) {
 	// A plain method call, not QDBusInterface: that introspects the
 	// compositor synchronously, and the daemon is constructed while the
 	// compositor waits for it without serving its bus (see commit
@@ -32,7 +36,7 @@ bool PowerClient::call(const char* method, const QString& action) {
 	QDBusMessage message = QDBusMessage::createMethodCall(
 		QString::fromLatin1(serviceName), QString::fromLatin1(objectPath),
 		QString::fromLatin1(interfaceName), QString::fromLatin1(method));
-	message << action;
+	message << argument;
 	const QDBusReply<bool> reply =
 		QDBusConnection::sessionBus().call(message);
 	if (!reply.isValid()) {

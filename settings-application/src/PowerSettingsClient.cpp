@@ -26,6 +26,10 @@ PowerSettingsClient::PowerSettingsClient(QObject* parent) : QObject{parent} {
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("LidCloseActionChanged"), this,
 		SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("ScreenOffTimeoutChanged"), this,
+		SLOT(onDaemonChanged()));
 	connect(QDBusConnection::sessionBus().interface(),
 		&QDBusConnectionInterface::serviceOwnerChanged, this,
 		&PowerSettingsClient::onServiceOwnerChanged);
@@ -52,6 +56,14 @@ bool PowerSettingsClient::setLidCloseAction(const QString& action) {
 	return ok;
 }
 
+bool PowerSettingsClient::setScreenOffTimeout(uint seconds) {
+	const QDBusReply<bool> reply = iface_->call(
+		QStringLiteral("SetScreenOffTimeout"), QVariant::fromValue(seconds));
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
 void PowerSettingsClient::onDaemonChanged() {
 	refresh();
 }
@@ -70,8 +82,14 @@ bool PowerSettingsClient::queryDaemon() {
 		iface_->call(QStringLiteral("GetPowerButtonAction"));
 	const QDBusReply<QString> lid =
 		iface_->call(QStringLiteral("GetLidCloseAction"));
-	if (!button.isValid() || !lid.isValid()) {
+	const QDBusReply<uint> timeout =
+		iface_->call(QStringLiteral("GetScreenOffTimeout"));
+	if (!button.isValid() || !lid.isValid() || !timeout.isValid()) {
 		return false;
+	}
+	if (screenOffTimeout_ != timeout.value()) {
+		screenOffTimeout_ = timeout.value();
+		emit screenOffTimeoutChanged();
 	}
 	if (powerButtonAction_ != button.value()) {
 		powerButtonAction_ = button.value();

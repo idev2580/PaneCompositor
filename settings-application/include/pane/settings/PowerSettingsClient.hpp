@@ -16,6 +16,9 @@ class PowerSettingsClient : public QObject {
 			powerButtonActionChanged)
 	Q_PROPERTY(QString lidCloseAction READ lidCloseAction NOTIFY
 			lidCloseActionChanged)
+	// Seconds without input before every screen turns off; 0 = never.
+	Q_PROPERTY(uint screenOffTimeout READ screenOffTimeout NOTIFY
+			screenOffTimeoutChanged)
 	Q_PROPERTY(bool available READ available NOTIFY availableChanged)
 
 public:
@@ -25,15 +28,18 @@ public:
 		return powerButtonAction_;
 	}
 	[[nodiscard]] QString lidCloseAction() const { return lidCloseAction_; }
+	[[nodiscard]] uint screenOffTimeout() const { return screenOffTimeout_; }
 	[[nodiscard]] bool available() const { return available_; }
 
 	Q_INVOKABLE void refresh();
 	Q_INVOKABLE bool setPowerButtonAction(const QString& action);
 	Q_INVOKABLE bool setLidCloseAction(const QString& action);
+	Q_INVOKABLE bool setScreenOffTimeout(uint seconds);
 
 signals:
 	void powerButtonActionChanged();
 	void lidCloseActionChanged();
+	void screenOffTimeoutChanged();
 	void availableChanged();
 
 private slots:
@@ -48,6 +54,7 @@ private:
 	QDBusInterface* iface_{nullptr};
 	QString powerButtonAction_{QStringLiteral("system")};
 	QString lidCloseAction_{QStringLiteral("system")};
+	uint screenOffTimeout_{0};
 	bool available_{false};
 };
 

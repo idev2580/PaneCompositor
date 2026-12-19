@@ -20,6 +20,8 @@ void PowerSettingsClientTest::missingDaemon() {
 	QCOMPARE(client.lidCloseAction(), QStringLiteral("system"));
 	QVERIFY(!client.setPowerButtonAction(QStringLiteral("screen_off")));
 	QVERIFY(!client.setLidCloseAction(QStringLiteral("ignore")));
+	QVERIFY(!client.setScreenOffTimeout(300));
+	QCOMPARE(client.screenOffTimeout(), 0U);
 	client.refresh();
 	QVERIFY(!client.available());
 	QCOMPARE(client.powerButtonAction(), QStringLiteral("system"));

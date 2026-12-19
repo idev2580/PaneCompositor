@@ -18,7 +18,26 @@ private slots:
 	void roundTrip();
 	void rejectsInvalid();
 	void ignoresUnknownStoredValue();
+	void screenOffTimeout();
 };
+
+void PowerServiceTest::screenOffTimeout() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	PowerService service{nullptr, &store};
+	QCOMPARE(service.GetScreenOffTimeout(), 0U);
+	QSignalSpy spy{&service, &PowerService::ScreenOffTimeoutChanged};
+	QVERIFY(service.SetScreenOffTimeout(300));
+	QCOMPARE(spy.count(), 1);
+	QVERIFY(!service.SetScreenOffTimeout(24U * 60U * 60U + 1U));
+	QCOMPARE(service.GetScreenOffTimeout(), 300U);
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	PowerService again{nullptr, &reloaded};
+	QCOMPARE(again.GetScreenOffTimeout(), 300U);
+}
 
 void PowerServiceTest::defaults() {
 	const QTemporaryDir dir;

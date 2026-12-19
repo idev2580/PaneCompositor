@@ -38,10 +38,14 @@ public slots:
 	bool SetPowerButtonAction(const QString& action);
 	QString GetLidCloseAction();
 	bool SetLidCloseAction(const QString& action);
+	// Seconds without input before every screen turns off; 0 = never.
+	uint GetScreenOffTimeout();
+	bool SetScreenOffTimeout(uint seconds);
 
 signals:
 	void PowerButtonActionChanged();
 	void LidCloseActionChanged();
+	void ScreenOffTimeoutChanged();
 
 private:
 	PowerClient* client_;

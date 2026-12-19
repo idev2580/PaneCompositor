@@ -53,6 +53,10 @@ private:
 		sd_bus_error* retError);
 	static int methodSetScreenOff(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
+	static int methodGetScreenOffTimeout(sd_bus_message* message,
+		void* userdata, sd_bus_error* retError);
+	static int methodSetScreenOffTimeout(sd_bus_message* message,
+		void* userdata, sd_bus_error* retError);
 
 	Server& server_;
 	sd_bus* bus_{};

@@ -8,6 +8,46 @@ namespace pane {
 
 PowerManager::PowerManager(Server& server) noexcept : server_{server} {}
 
+PowerManager::~PowerManager() {
+	if (idleTimer_) {
+		wl_event_source_remove(idleTimer_);
+		idleTimer_ = nullptr;
+	}
+}
+
+void PowerManager::setScreenOffTimeout(std::uint32_t seconds) {
+	screenOffTimeout_ = seconds;
+	restartIdleTimer();
+}
+
+void PowerManager::restartIdleTimer() {
+	if (!idleTimer_) {
+		if (screenOffTimeout_ == 0) {
+			return;
+		}
+		idleTimer_ = wl_event_loop_add_timer(server_.eventLoop(),
+			&PowerManager::handleIdleTimer, this);
+		if (!idleTimer_) {
+			wlr_log(WLR_ERROR, "Could not create the screen-off timer");
+			return;
+		}
+	}
+	// 0 disarms; while dark there is nothing to time.
+	const std::uint32_t maxSeconds = 0x7fffffffU / 1000U;
+	const std::uint32_t seconds =
+		screenOffTimeout_ > maxSeconds ? maxSeconds : screenOffTimeout_;
+	wl_event_source_timer_update(idleTimer_,
+		powerButtonOff_ ? 0 : static_cast<int>(seconds * 1000U));
+}
+
+int PowerManager::handleIdleTimer(void* data) {
+	auto& self = *static_cast<PowerManager*>(data);
+	wlr_log(WLR_INFO, "No input for %u s: turning screens off",
+		self.screenOffTimeout_);
+	self.setScreenOff(true);
+	return 0;
+}
+
 bool PowerManager::setPowerButtonAction(PowerAction action) {
 	if (!isPowerButtonAction(action)) {
 		return false;
@@ -109,12 +149,14 @@ bool PowerManager::setScreenOff(bool off) {
 		// Modifier changes were not sent while dark.
 		server_.resendKeyboardModifiers();
 	}
+	restartIdleTimer();
 	server_.emitScreenOffChanged(off);
 	return true;
 }
 
 bool PowerManager::wakeOnInput() {
 	if (!powerButtonOff_) {
+		restartIdleTimer();
 		return false;
 	}
 	wlr_log(WLR_INFO, "Input while dark: turning screens on");

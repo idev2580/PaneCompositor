@@ -11,6 +11,9 @@ namespace {
 constexpr const char* powerButtonKey = "power_button";
 constexpr const char* lidCloseKey = "lid_close";
 constexpr const char* defaultAction = "system";
+constexpr const char* screenOffTimeoutKey = "screen_off_timeout";
+// One day: a longer automatic screen off is no different from never.
+constexpr uint maxScreenOffTimeout = 24U * 60U * 60U;
 
 QString storedAction(const SettingsStore* store, const char* key,
 	const QStringList& allowed) {
@@ -46,6 +49,9 @@ void PowerService::applyStored() {
 	}
 	if (!client_->setLidCloseAction(GetLidCloseAction())) {
 		qWarning() << "Could not apply the stored lid close action";
+	}
+	if (!client_->setScreenOffTimeout(GetScreenOffTimeout())) {
+		qWarning() << "Could not apply the stored screen off timeout";
 	}
 }
 
@@ -84,6 +90,29 @@ bool PowerService::SetLidCloseAction(const QString& action) {
 				   << "but the compositor did not apply it";
 	}
 	emit LidCloseActionChanged();
+	return true;
+}
+
+uint PowerService::GetScreenOffTimeout() {
+	bool ok = false;
+	const uint seconds = store_->powerConfig()
+							 .value(QString::fromLatin1(screenOffTimeoutKey), 0)
+							 .toUInt(&ok);
+	return ok && seconds <= maxScreenOffTimeout ? seconds : 0;
+}
+
+bool PowerService::SetScreenOffTimeout(uint seconds) {
+	if (seconds > maxScreenOffTimeout) {
+		return false;
+	}
+	store_->updatePowerConfig(
+		QVariantMap{{QString::fromLatin1(screenOffTimeoutKey), seconds}});
+	store_->save();
+	if (client_ && !client_->setScreenOffTimeout(seconds)) {
+		qWarning() << "Stored screen off timeout" << seconds
+				   << "but the compositor did not apply it";
+	}
+	emit ScreenOffTimeoutChanged();
 	return true;
 }
 

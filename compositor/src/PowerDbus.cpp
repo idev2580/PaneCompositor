@@ -39,6 +39,10 @@ bool PowerDbus::initialize() {
 			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("SetScreenOff", "b", "b", methodSetScreenOff,
 			SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("GetScreenOffTimeout", "", "u",
+			methodGetScreenOffTimeout, SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("SetScreenOffTimeout", "u", "b",
+			methodSetScreenOffTimeout, SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_SIGNAL("ScreenOffChanged", "b", 0),
 		SD_BUS_VTABLE_END,
 	};
@@ -277,6 +281,26 @@ int PowerDbus::methodSetScreenOff(sd_bus_message* message, void* userdata,
 	}
 	const bool done = self.server_.powerManager().setScreenOff(off != 0);
 	return sd_bus_reply_method_return(message, "b", done ? 1 : 0);
+}
+
+int PowerDbus::methodGetScreenOffTimeout(sd_bus_message* message,
+	void* userdata, sd_bus_error* retError) {
+	static_cast<void>(retError);
+	auto& self = *static_cast<PowerDbus*>(userdata);
+	return sd_bus_reply_method_return(message, "u",
+		self.server_.powerManager().screenOffTimeout());
+}
+
+int PowerDbus::methodSetScreenOffTimeout(sd_bus_message* message,
+	void* userdata, sd_bus_error* retError) {
+	auto& self = *static_cast<PowerDbus*>(userdata);
+	std::uint32_t seconds = 0;
+	if (sd_bus_message_read(message, "u", &seconds) < 0) {
+		return sd_bus_error_setf(retError, SD_BUS_ERROR_INVALID_ARGS,
+			"Expected a timeout in seconds");
+	}
+	self.server_.powerManager().setScreenOffTimeout(seconds);
+	return sd_bus_reply_method_return(message, "b", 1);
 }
 
 } // namespace pane

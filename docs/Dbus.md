@@ -56,7 +56,8 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | `GetPowerButtonAction() → s` / `SetPowerButtonAction(s) → b` | 조회/적용 (`system`, `screen_off`) |
 | `GetLidCloseAction() → s` / `SetLidCloseAction(s) → b` | 조회/적용 (`system`, `screen_off`, `ignore`) |
 | `GetScreenOff() → b` / `SetScreenOff(b) → b` | 전원 버튼식 화면 꺼짐 조회/모든 화면 끄기·켜기 (`false`: logind 잠금을 못 잡아 끄지 않음) |
-| `ScreenOffChanged(b)` | 전원 버튼이나 `SetScreenOff`로 모든 화면이 꺼지거나 켜짐 (덮개로 내장 화면만 꺼진 것은 제외) |
+| `GetScreenOffTimeout() → u` / `SetScreenOffTimeout(u) → b` | 화면 자동끄기: 입력 없이 지난 초, 0 = 안 함 |
+| `ScreenOffChanged(b)` | 전원 버튼, 자동끄기나 `SetScreenOff`로 모든 화면이 꺼지거나 켜짐 (덮개로 내장 화면만 꺼진 것은 제외) |
 
 `Set*Action`은 지원하지 않는 값이면 `InvalidArgs` 오류, 값은 받았지만 logind 잠금을 못 잡았으면 `false`
 (그동안 그 이벤트는 logind가 처리)를 돌려준다.
@@ -127,7 +128,8 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | `GetPowerButtonAction() → s` / `SetPowerButtonAction(s) → b` | 조회/저장 후 컴포지터에 적용 (`true` = 저장됨, 적용 실패는 로그만) |
 | `GetLidCloseAction() → s` / `SetLidCloseAction(s) → b` | 조회/저장 후 컴포지터에 적용 (`true` = 저장됨, 적용 실패는 로그만) |
-| `PowerButtonActionChanged()` / `LidCloseActionChanged()` | 변경 알림 |
+| `GetScreenOffTimeout() → u` / `SetScreenOffTimeout(u) → b` | 화면 자동끄기 초(0 = 안 함, 최대 86400) 조회/저장 후 적용 |
+| `PowerButtonActionChanged()` / `LidCloseActionChanged()` / `ScreenOffTimeoutChanged()` | 변경 알림 |
 
 | 소비자 | 용도 |
 |---|---|

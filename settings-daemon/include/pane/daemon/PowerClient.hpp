@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariant>
 
 namespace pane::daemon {
 
@@ -17,9 +18,10 @@ public:
 
 	bool setPowerButtonAction(const QString& action);
 	bool setLidCloseAction(const QString& action);
+	bool setScreenOffTimeout(uint seconds);
 
 private:
-	bool call(const char* method, const QString& action);
+	bool call(const char* method, const QVariant& argument);
 };
 
 } // namespace pane::daemon

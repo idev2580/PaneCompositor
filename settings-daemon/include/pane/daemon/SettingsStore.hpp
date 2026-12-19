@@ -18,7 +18,8 @@ namespace pane::daemon {
 //   "inputs": {"tap_to_click": true},
 //   "shell": {"bar_position": "top", "bar_monitors": "primary"},
 //   "brightness": {"<monitor id>": 0.0-1.0},
-//   "power": {"power_button": "system", "lid_close": "system"}}.
+//   "power": {"power_button": "system", "lid_close": "system",
+//     "screen_off_timeout": 0}}.
 // "outputs" only holds unmigrated version-1 entries; each entry moves to
 // "monitors" (minus x/y) the next time its connector is connected.
 // "inputs" holds global (not per-device) input policy.

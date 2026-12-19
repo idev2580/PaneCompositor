@@ -3,7 +3,10 @@
 #include "pane/LogindInhibitor.hpp"
 #include "pane/PowerAction.hpp"
 
+#include <cstdint>
 #include <string_view>
+
+struct wl_event_source;
 
 namespace pane {
 
@@ -28,6 +31,7 @@ class Server;
 class PowerManager final {
 public:
 	explicit PowerManager(Server& server) noexcept;
+	~PowerManager();
 
 	PowerManager(const PowerManager&) = delete;
 	PowerManager& operator=(const PowerManager&) = delete;
@@ -54,10 +58,18 @@ public:
 	// True while every screen is off by the power button or SetScreenOff.
 	// This is also what GetScreenOff / ScreenOffChanged report.
 	[[nodiscard]] bool screenOff() const noexcept { return powerButtonOff_; }
-	// While dark, any touch, pointer or key input turns the screens back
-	// on; that event itself is not delivered to applications (returns
-	// true, the caller drops it). Otherwise returns false.
+	// Called for every touch, pointer and key input. While dark it turns
+	// the screens back on and returns true: that event itself is not
+	// delivered to applications (the caller drops it). Otherwise it
+	// restarts the automatic screen-off timer and returns false.
 	bool wakeOnInput();
+
+	// Automatic screen off: turn every screen off (as setScreenOff(true))
+	// after this many seconds without input; 0 disables it.
+	[[nodiscard]] std::uint32_t screenOffTimeout() const noexcept {
+		return screenOffTimeout_;
+	}
+	void setScreenOffTimeout(std::uint32_t seconds);
 	// True while dark (modifier updates are held back meanwhile).
 	[[nodiscard]] bool inputSuppressed() const noexcept {
 		return powerButtonOff_;
@@ -79,6 +91,8 @@ private:
 	[[nodiscard]] bool owns(const LogindInhibitor& lock) const noexcept;
 	bool updatePowerKeyLock();
 	bool updateLidSwitchLock();
+	void restartIdleTimer();
+	static int handleIdleTimer(void* data);
 
 	Server& server_;
 	PowerAction powerButtonAction_{PowerAction::System};
@@ -88,6 +102,8 @@ private:
 	bool powerButtonOff_{};
 	bool lidOff_{};
 	bool lidClosed_{};
+	std::uint32_t screenOffTimeout_{};
+	wl_event_source* idleTimer_{};
 };
 
 } // namespace pane

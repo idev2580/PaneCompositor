@@ -33,6 +33,9 @@ Kirigami.ScrollablePage {
         function onLidCloseActionChanged() {
             lidCombo.select(root.powerClient.lidCloseAction)
         }
+        function onScreenOffTimeoutChanged() {
+            timeoutCombo.select(root.powerClient.screenOffTimeout)
+        }
     }
 
     Kirigami.FormLayout {
@@ -86,11 +89,38 @@ Kirigami.ScrollablePage {
                     select(root.powerClient.lidCloseAction)
             }
         }
+        ComboBox {
+            id: timeoutCombo
+
+            function select(value) {
+                currentIndex = indexOfValue(value)
+            }
+
+            objectName: "screenOffTimeoutCombo"
+            Kirigami.FormData.label: qsTr("Turn screens off after no input for:")
+            enabled: root.powerClient.available
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: 0, text: qsTr("Never") },
+                { value: 60, text: qsTr("1 minute") },
+                { value: 120, text: qsTr("2 minutes") },
+                { value: 300, text: qsTr("5 minutes") },
+                { value: 600, text: qsTr("10 minutes") },
+                { value: 900, text: qsTr("15 minutes") },
+                { value: 1800, text: qsTr("30 minutes") }
+            ]
+            Component.onCompleted: select(root.powerClient.screenOffTimeout)
+            onActivated: {
+                if (!root.powerClient.setScreenOffTimeout(currentValue))
+                    select(root.powerClient.screenOffTimeout)
+            }
+        }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font.italic: true
-            text: qsTr("System default leaves the event to systemd-logind (usually power off for the button and suspend for the lid). Opening the lid turns the screen back on.")
+            text: qsTr("System default leaves the event to systemd-logind (usually power off for the button and suspend for the lid). Opening the lid turns the screen back on. Screens turned off by the power button or after no input come back on with any touch, mouse or key input.")
         }
         Label {
             Layout.fillWidth: true
