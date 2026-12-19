@@ -13,12 +13,10 @@ ScreencopyAccess::ScreencopyAccess(
 	: display_{display}, screencopyGlobal_{manager->global} {
 	clientDestroy_.notify = &ScreencopyAccess::handleClientDestroy;
 	wl_list_init(&clientDestroy_.link);
-	wl_display_set_global_filter(
-		display_, &ScreencopyAccess::filterGlobal, this);
 }
 
-// Runs after wl_display_destroy (Server member order), so it must not
-// touch the display; by then every client is gone and the listener link
+// Runs after wl_display_destroy (Server member order); by then every
+// client is gone and the listener link
 // was re-initialized by handleClientDestroy.
 ScreencopyAccess::~ScreencopyAccess() {
 	wl_list_remove(&clientDestroy_.link);
@@ -50,13 +48,12 @@ void ScreencopyAccess::revoke() {
 	}
 }
 
-bool ScreencopyAccess::filterGlobal(
-	const wl_client* client, const wl_global* global, void* data) {
-	const auto& self = *static_cast<const ScreencopyAccess*>(data);
-	if (global != self.screencopyGlobal_) {
+bool ScreencopyAccess::allowsGlobal(
+	const wl_client* client, const wl_global* global) const noexcept {
+	if (global != screencopyGlobal_) {
 		return true;
 	}
-	return client != nullptr && client == self.trustedClient_;
+	return client != nullptr && client == trustedClient_;
 }
 
 void ScreencopyAccess::handleClientDestroy(wl_listener* listener, void* data) {

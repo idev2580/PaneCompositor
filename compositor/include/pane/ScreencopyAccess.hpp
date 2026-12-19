@@ -8,13 +8,16 @@ namespace pane {
 
 // Limits wlr-screencopy-unstable-v1 (reading the screen) to the clients
 // the compositor connects itself, i.e. the grim run of a screenshot.
-// Other Wayland clients never see the screencopy global: a
-// wl_display_set_global_filter filter hides it from them. The filter is
-// installed before any client connects and answers the same way for a
-// client all its life, as the libwayland documentation requires.
+// Other Wayland clients never see the screencopy global: the Server's
+// wl_display_set_global_filter filter asks allowsGlobal(). The answer is
+// the same for a client all its life, as the libwayland documentation
+// requires.
 class ScreencopyAccess final {
 public:
 	ScreencopyAccess(wl_display* display, wlr_screencopy_manager_v1* manager);
+	// False only for the screencopy global and a client not admitted.
+	[[nodiscard]] bool allowsGlobal(
+		const wl_client* client, const wl_global* global) const noexcept;
 	~ScreencopyAccess();
 
 	ScreencopyAccess(const ScreencopyAccess&) = delete;
@@ -30,8 +33,6 @@ public:
 	void revoke();
 
 private:
-	static bool filterGlobal(const wl_client* client, const wl_global* global,
-		void* data);
 	static void handleClientDestroy(wl_listener* listener, void* data);
 
 	wl_display* display_{};

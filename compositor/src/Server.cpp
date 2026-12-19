@@ -78,9 +78,10 @@ bool Server::initialize() {
 	if (!allocator_ || !createProtocolGlobals()) {
 		return false;
 	}
-	// Installed before any client connects (wl_display_set_global_filter).
 	screencopyAccess_ =
 		std::make_unique<ScreencopyAccess>(display_, screencopyManager_);
+	// Installed before any client connects (wl_display_set_global_filter).
+	wl_display_set_global_filter(display_, &Server::filterGlobal, this);
 
 	outputLayout_ = wlr_output_layout_create(display_);
 	scene_ = wlr_scene_create();
@@ -165,6 +166,13 @@ bool Server::createProtocolGlobals() {
 	screencopyManager_ = wlr_screencopy_manager_v1_create(display_);
 	return foreignToplevelManager_ && compositor_ && subcompositor_ && dataDeviceManager_ && xdgShell_ &&
 		layerShell_ && screencopyManager_;
+}
+
+bool Server::filterGlobal(
+	const wl_client* client, const wl_global* global, void* data) {
+	const auto& server = *static_cast<const Server*>(data);
+	return !server.screencopyAccess_ ||
+		server.screencopyAccess_->allowsGlobal(client, global);
 }
 
 Server::~Server() {

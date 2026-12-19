@@ -13,7 +13,9 @@
 #include <vector>
 
 struct wlr_box;
+struct wl_client;
 struct wl_display;
+struct wl_global;
 struct wl_event_loop;
 struct wl_event_source;
 struct wlr_foreign_toplevel_manager_v1;
@@ -173,6 +175,9 @@ private:
 	bool initialize();
 	bool createProtocolGlobals();
 
+	// The display's only global filter (wl_display_set_global_filter).
+	static bool filterGlobal(const wl_client* client, const wl_global* global,
+		void* data);
 	static void handleOutputLayoutChange(wl_listener* listener, void* data);
 	static void handleNewOutput(wl_listener* listener, void* data);
 	static void handleNewInput(wl_listener* listener, void* data);
