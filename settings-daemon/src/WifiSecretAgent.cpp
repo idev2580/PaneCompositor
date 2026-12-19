@@ -257,15 +257,66 @@ void WifiSecretAgent::reset() {
 
 void WifiSecretAgent::SaveSecrets(
 	const NMVariantMapMap& connection, const QDBusObjectPath& connectionPath) {
-	// Secrets typed in the panel are stored by connectionActivated().
-	Q_UNUSED(connection)
+	// NetworkManager sends the agent-owned secrets of a connection after it
+	// was added or updated (nm-settings-connection.c update_auth_cb), e.g.
+	// by the settings application. They are written where Plasma keeps
+	// them (plasma-nm kded/secretagent.cpp processSaveSecrets): one keyring
+	// entry per setting. Unlike Plasma, a call without secrets deletes
+	// nothing: NetworkManager also sends one after an update that carried
+	// no secrets, and the stored ones must survive it.
 	Q_UNUSED(connectionPath)
+	if (!QKeychain::isAvailable()) {
+		return;
+	}
+	const QString uuid = uuidOf(connection);
+	if (uuid.isEmpty()) {
+		return;
+	}
+	const NetworkManager::ConnectionSettings settings{connection};
+	for (const NetworkManager::Setting::Ptr& setting : settings.settings()) {
+		const NMStringMap secrets = setting->secretsToStringMap();
+		if (secrets.isEmpty()) {
+			continue;
+		}
+		QJsonObject json;
+		for (auto it = secrets.cbegin(); it != secrets.cend(); ++it) {
+			json.insert(it.key(), it.value());
+		}
+		auto* write = new QKeychain::WritePasswordJob{WifiStoredSecrets::service(), this};
+		write->setKey(WifiStoredSecrets::key(uuid, setting->name()));
+		write->setTextData(QString::fromUtf8(QJsonDocument{json}.toJson(QJsonDocument::Compact)));
+		const QString name = settings.id();
+		limitKeyringJob(write, [name] {
+			qWarning() << "Network: the keyring did not answer; the secrets of" << name
+					   << "are not stored";
+		});
+		connect(write, &QKeychain::Job::finished, this, [write, name] {
+			if (write->error() != QKeychain::NoError) {
+				qWarning() << "Network: storing the secrets of" << name
+						   << "in the keyring failed:" << write->errorString();
+			} else {
+				qInfo() << "Network: stored the secrets of" << name << "in the keyring";
+			}
+		});
+		write->start();
+	}
 }
 
 void WifiSecretAgent::DeleteSecrets(
 	const NMVariantMapMap& connection, const QDBusObjectPath& connectionPath) {
-	Q_UNUSED(connection)
 	toStore_.remove(connectionPath.path());
+	// The connection was deleted: its keyring entries go too, as Plasma
+	// does (kded/secretagent.cpp processDeleteSecrets).
+	const QString uuid = uuidOf(connection);
+	if (!QKeychain::isAvailable() || uuid.isEmpty()) {
+		return;
+	}
+	for (auto it = connection.cbegin(); it != connection.cend(); ++it) {
+		auto* remove = new QKeychain::DeletePasswordJob{WifiStoredSecrets::service(), this};
+		remove->setKey(WifiStoredSecrets::key(uuid, it.key()));
+		limitKeyringJob(remove, [] { qWarning() << "Network: the keyring did not answer"; });
+		remove->start();
+	}
 }
 
 void WifiSecretAgent::connectionFailed(const QString& connectionPath) {

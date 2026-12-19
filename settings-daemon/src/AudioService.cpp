@@ -82,4 +82,54 @@ bool AudioService::SetMuted(const QString& device, bool muted) {
 	return client_->setMuted(device, muted);
 }
 
+QList<QVariantMap> AudioService::GetInputDevices() {
+	QList<QVariantMap> result;
+	for (const PulseAudioClient::Sink& source : client_->sources()) {
+		result.append(QVariantMap{
+			{QStringLiteral("device"), source.name},
+			{QStringLiteral("label"), source.description},
+			{QStringLiteral("default"), source.name == client_->defaultSource()},
+		});
+	}
+	return result;
+}
+
+QString AudioService::GetDefaultInputDevice() {
+	return client_->defaultSource();
+}
+
+bool AudioService::SetDefaultInputDevice(const QString& device) {
+	return client_->setDefaultSource(device);
+}
+
+double AudioService::GetInputVolume(const QString& device) {
+	for (const PulseAudioClient::Sink& source : client_->sources()) {
+		if (source.name == device) {
+			return std::min(source.volume, 1.0);
+		}
+	}
+	return -1.0;
+}
+
+bool AudioService::SetInputVolume(const QString& device, double value) {
+	if (value < 0.0 || value > 1.0 || !client_->setSourceVolume(device, value)) {
+		return false;
+	}
+	client_->setSourceMuted(device, value == 0.0);
+	return true;
+}
+
+bool AudioService::GetInputMuted(const QString& device) {
+	for (const PulseAudioClient::Sink& source : client_->sources()) {
+		if (source.name == device) {
+			return source.muted;
+		}
+	}
+	return false;
+}
+
+bool AudioService::SetInputMuted(const QString& device, bool muted) {
+	return client_->setSourceMuted(device, muted);
+}
+
 } // namespace pane::daemon

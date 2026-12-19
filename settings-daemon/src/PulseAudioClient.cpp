@@ -98,7 +98,8 @@ void PulseAudioClient::onContextState(pa_context* context, void* userdata) {
 			self);
 		unrefOperation(pa_context_subscribe(context,
 			static_cast<pa_subscription_mask_t>(
-				PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SERVER),
+				PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SOURCE |
+				PA_SUBSCRIPTION_MASK_SERVER),
 			nullptr, nullptr));
 		self->requestState();
 		QMetaObject::invokeMethod(self, [self] { self->setReady(true); },
@@ -114,10 +115,12 @@ void PulseAudioClient::onContextState(pa_context* context, void* userdata) {
 		self->refreshFailed_ = false;
 		self->pendingSinks_.clear();
 		self->pendingDefault_.clear();
+		self->pendingSources_.clear();
+		self->pendingDefaultSource_.clear();
 		QMetaObject::invokeMethod(self,
 			[self] {
 				self->setReady(false);
-				self->applyState({}, {});
+				self->applyState({}, {}, {}, {});
 				QTimer::singleShot(reconnectMs, self, [self] { self->connectContext(); });
 			},
 			Qt::QueuedConnection);
@@ -143,14 +146,19 @@ void PulseAudioClient::requestState() {
 	}
 	pendingSinks_.clear();
 	pendingDefault_.clear();
+	pendingSources_.clear();
+	pendingDefaultSource_.clear();
 	refreshFailed_ = false;
-	pendingReplies_ = 2;
+	pendingReplies_ = 3;
 	pa_operation* serverInfo = pa_context_get_server_info(
 		context_,
 		[](pa_context*, const pa_server_info* info, void* data) {
 			auto* self = static_cast<PulseAudioClient*>(data);
 			if (info && info->default_sink_name) {
 				self->pendingDefault_ = QString::fromUtf8(info->default_sink_name);
+			}
+			if (info && info->default_source_name) {
+				self->pendingDefaultSource_ = QString::fromUtf8(info->default_source_name);
 			}
 			self->finishReply();
 		},
@@ -187,10 +195,38 @@ void PulseAudioClient::requestState() {
 		// The server info reply still comes; it must not apply an empty
 		// sink list.
 		refreshFailed_ = true;
-		--pendingReplies_;
+		pendingReplies_ -= 2; // neither the sink nor the source list comes
 		return;
 	}
 	unrefOperation(sinkInfo);
+	pa_operation* sourceInfo = pa_context_get_source_info_list(
+		context_,
+		[](pa_context*, const pa_source_info* info, int eol, void* data) {
+			auto* self = static_cast<PulseAudioClient*>(data);
+			if (eol == 0 && info) {
+				// A sink's monitor is not a microphone.
+				if (info->monitor_of_sink != PA_INVALID_INDEX) {
+					return;
+				}
+				const double loudest = static_cast<double>(pa_cvolume_max(&info->volume)) /
+					static_cast<double>(PA_VOLUME_NORM);
+				QList<quint32> channels;
+				for (unsigned i = 0; i < info->volume.channels; ++i) {
+					channels.append(info->volume.values[i]);
+				}
+				self->pendingSources_.append(Sink{QString::fromUtf8(info->name),
+					QString::fromUtf8(info->description), loudest, info->mute != 0, channels});
+				return;
+			}
+			self->finishReply();
+		},
+		this);
+	if (!sourceInfo) {
+		refreshFailed_ = true;
+		--pendingReplies_;
+		return;
+	}
+	unrefOperation(sourceInfo);
 }
 
 void PulseAudioClient::finishReply() {
@@ -206,8 +242,12 @@ void PulseAudioClient::finishReply() {
 	}
 	QList<Sink> sinks = pendingSinks_;
 	QString defaultSink = pendingDefault_;
+	QList<Sink> sources = pendingSources_;
+	QString defaultSource = pendingDefaultSource_;
 	QMetaObject::invokeMethod(this,
-		[this, sinks, defaultSink] { applyState(sinks, defaultSink); },
+		[this, sinks, defaultSink, sources, defaultSource] {
+			applyState(sinks, defaultSink, sources, defaultSource);
+		},
 		Qt::QueuedConnection);
 	if (refreshAgain_) {
 		refreshAgain_ = false;
@@ -215,15 +255,22 @@ void PulseAudioClient::finishReply() {
 	}
 }
 
-void PulseAudioClient::applyState(QList<Sink> sinks, QString defaultSink) {
-	for (const Sink& each : std::as_const(sinks)) {
-		if (std::any_of(each.channelVolumes.cbegin(), each.channelVolumes.cend(),
-				[](quint32 value) { return value != PA_VOLUME_MUTED; })) {
-			lastAudible_.insert(each.name, each.channelVolumes);
+void PulseAudioClient::applyState(
+	QList<Sink> sinks, QString defaultSink, QList<Sink> sources, QString defaultSource) {
+	// Sink and source names never collide (a source of a sink is named
+	// "<sink>.monitor" and monitors are left out), so one map serves both.
+	for (const QList<Sink>* list : {&sinks, &sources}) {
+		for (const Sink& each : *list) {
+			if (std::any_of(each.channelVolumes.cbegin(), each.channelVolumes.cend(),
+					[](quint32 value) { return value != PA_VOLUME_MUTED; })) {
+				lastAudible_.insert(each.name, each.channelVolumes);
+			}
 		}
 	}
 	sinks_ = std::move(sinks);
 	defaultSink_ = std::move(defaultSink);
+	sources_ = std::move(sources);
+	defaultSource_ = std::move(defaultSource);
 	emit sinksChanged();
 }
 
@@ -235,37 +282,44 @@ void PulseAudioClient::setReady(bool ready) {
 	emit readyChanged();
 }
 
-bool PulseAudioClient::setVolume(const QString& sink, double fraction) {
-	const auto found = std::find_if(sinks_.cbegin(), sinks_.cend(),
-		[&sink](const Sink& each) { return each.name == sink; });
-	if (!ready_ || found == sinks_.cend() || found->channelVolumes.isEmpty() ||
-		found->channelVolumes.size() > PA_CHANNELS_MAX) {
+bool PulseAudioClient::scaledVolume(const Sink& device, const QList<quint32>& lastAudible,
+	double fraction, pa_cvolume* volume) {
+	if (device.channelVolumes.isEmpty() || device.channelVolumes.size() > PA_CHANNELS_MAX) {
 		return false;
 	}
 	// Scale every channel so the loudest one reaches the target: the
 	// balance between channels stays (pulseaudio-qt context.cpp does the
 	// same; pa_cvolume_scale keeps the ratios).
-	pa_cvolume volume;
-	volume.channels = static_cast<uint8_t>(found->channelVolumes.size());
-	for (int i = 0; i < found->channelVolumes.size(); ++i) {
-		volume.values[i] = found->channelVolumes.at(i);
+	volume->channels = static_cast<uint8_t>(device.channelVolumes.size());
+	for (int i = 0; i < device.channelVolumes.size(); ++i) {
+		volume->values[i] = device.channelVolumes.at(i);
 	}
 	const auto target = static_cast<pa_volume_t>(std::lround(
 		std::max(fraction, 0.0) * static_cast<double>(PA_VOLUME_NORM)));
-	if (pa_cvolume_max(&volume) == PA_VOLUME_MUTED) {
-		// From 0 nothing is left to scale: take the balance the sink had
+	if (pa_cvolume_max(volume) == PA_VOLUME_MUTED) {
+		// From 0 nothing is left to scale: take the balance the device had
 		// before it went down to 0, if it is known.
-		const QList<quint32> audible = lastAudible_.value(sink);
-		if (audible.size() == found->channelVolumes.size()) {
-			for (int i = 0; i < audible.size(); ++i) {
-				volume.values[i] = audible.at(i);
+		if (lastAudible.size() == device.channelVolumes.size()) {
+			for (int i = 0; i < lastAudible.size(); ++i) {
+				volume->values[i] = lastAudible.at(i);
 			}
-			pa_cvolume_scale(&volume, target);
+			pa_cvolume_scale(volume, target);
 		} else {
-			pa_cvolume_set(&volume, volume.channels, target);
+			pa_cvolume_set(volume, volume->channels, target);
 		}
 	} else {
-		pa_cvolume_scale(&volume, target);
+		pa_cvolume_scale(volume, target);
+	}
+	return true;
+}
+
+bool PulseAudioClient::setVolume(const QString& sink, double fraction) {
+	const auto found = std::find_if(sinks_.cbegin(), sinks_.cend(),
+		[&sink](const Sink& each) { return each.name == sink; });
+	pa_cvolume volume;
+	if (!ready_ || found == sinks_.cend() ||
+		!scaledVolume(*found, lastAudible_.value(sink), fraction, &volume)) {
+		return false;
 	}
 	const QByteArray name = sink.toUtf8();
 	MainloopLock lock{mainloop_};
@@ -274,6 +328,53 @@ bool PulseAudioClient::setVolume(const QString& sink, double fraction) {
 	}
 	unrefOperation(pa_context_set_sink_volume_by_name(
 		context_, name.constData(), &volume, nullptr, nullptr));
+	return true;
+}
+
+bool PulseAudioClient::setSourceVolume(const QString& source, double fraction) {
+	const auto found = std::find_if(sources_.cbegin(), sources_.cend(),
+		[&source](const Sink& each) { return each.name == source; });
+	pa_cvolume volume;
+	if (!ready_ || found == sources_.cend() ||
+		!scaledVolume(*found, lastAudible_.value(source), fraction, &volume)) {
+		return false;
+	}
+	const QByteArray name = source.toUtf8();
+	MainloopLock lock{mainloop_};
+	if (!context_ || pa_context_get_state(context_) != PA_CONTEXT_READY) {
+		return false;
+	}
+	unrefOperation(pa_context_set_source_volume_by_name(
+		context_, name.constData(), &volume, nullptr, nullptr));
+	return true;
+}
+
+bool PulseAudioClient::setSourceMuted(const QString& source, bool muted) {
+	if (!ready_) {
+		return false;
+	}
+	const QByteArray name = source.toUtf8();
+	MainloopLock lock{mainloop_};
+	if (!context_ || pa_context_get_state(context_) != PA_CONTEXT_READY) {
+		return false;
+	}
+	unrefOperation(pa_context_set_source_mute_by_name(
+		context_, name.constData(), muted ? 1 : 0, nullptr, nullptr));
+	return true;
+}
+
+bool PulseAudioClient::setDefaultSource(const QString& source) {
+	const bool known = std::any_of(sources_.cbegin(), sources_.cend(),
+		[&source](const Sink& each) { return each.name == source; });
+	if (!ready_ || !known) {
+		return false;
+	}
+	const QByteArray name = source.toUtf8();
+	MainloopLock lock{mainloop_};
+	if (!context_ || pa_context_get_state(context_) != PA_CONTEXT_READY) {
+		return false;
+	}
+	unrefOperation(pa_context_set_default_source(context_, name.constData(), nullptr, nullptr));
 	return true;
 }
 

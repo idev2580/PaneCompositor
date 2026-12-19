@@ -3,6 +3,7 @@
 #include "pane/daemon/PairingAgent.hpp"
 
 #include <BluezQt/Adapter>
+#include <BluezQt/Battery>
 #include <BluezQt/Device>
 #include <BluezQt/InitManagerJob>
 #include <BluezQt/Manager>
@@ -105,6 +106,10 @@ void BluetoothService::watchAdapter(BluezQt::AdapterPtr watched) {
 		&BluetoothService::PoweredChanged);
 	connect(watched.data(), &BluezQt::Adapter::discoveringChanged, this,
 		&BluetoothService::DiscoveringChanged);
+	connect(watched.data(), &BluezQt::Adapter::nameChanged, this,
+		&BluetoothService::AdapterChanged);
+	connect(watched.data(), &BluezQt::Adapter::discoverableChanged, this,
+		&BluetoothService::AdapterChanged);
 }
 
 void BluetoothService::watchDevice(BluezQt::DevicePtr watched) {
@@ -115,6 +120,20 @@ void BluetoothService::watchDevice(BluezQt::DevicePtr watched) {
 	connect(device, &BluezQt::Device::iconChanged, this, schedule);
 	connect(device, &BluezQt::Device::pairedChanged, this, schedule);
 	connect(device, &BluezQt::Device::connectedChanged, this, schedule);
+	connect(device, &BluezQt::Device::trustedChanged, this, schedule);
+	connect(device, &BluezQt::Device::blockedChanged, this, schedule);
+	connect(device, &BluezQt::Device::typeChanged, this, schedule);
+	const auto watchBattery = [this, schedule](BluezQt::BatteryPtr battery) {
+		if (battery) {
+			connect(battery.data(), &BluezQt::Battery::percentageChanged, this, schedule,
+				Qt::UniqueConnection);
+		}
+		schedule();
+	};
+	connect(device, &BluezQt::Device::batteryChanged, this, watchBattery);
+	if (watched->battery()) {
+		connect(watched->battery().data(), &BluezQt::Battery::percentageChanged, this, schedule);
+	}
 }
 
 void BluetoothService::scheduleDevicesChanged() {
@@ -180,6 +199,66 @@ bool BluetoothService::SetPowered(bool powered) {
 	return true;
 }
 
+QString BluetoothService::GetAdapterName() {
+	const BluezQt::AdapterPtr current = adapter();
+	return current ? current->name() : QString{};
+}
+
+bool BluetoothService::SetAdapterName(const QString& name) {
+	const BluezQt::AdapterPtr current = adapter();
+	if (!current) {
+		return false;
+	}
+	// An empty Alias makes BlueZ use the system name again (BlueZ
+	// org.bluez.Adapter1 Alias).
+	watchCall(current->setName(name.trimmed()), QStringLiteral("renaming the adapter"), {}, {});
+	return true;
+}
+
+bool BluetoothService::GetDiscoverable() {
+	const BluezQt::AdapterPtr current = adapter();
+	return current && current->isDiscoverable();
+}
+
+bool BluetoothService::SetDiscoverable(bool discoverable) {
+	const BluezQt::AdapterPtr current = adapter();
+	if (!current || (discoverable && !current->isPowered())) {
+		return false;
+	}
+	watchCall(current->setDiscoverable(discoverable),
+		QStringLiteral("changing discoverable"), {}, {});
+	return true;
+}
+
+bool BluetoothService::SetTrusted(const QString& address, bool trusted) {
+	const BluezQt::DevicePtr device = manager_->deviceForAddress(address);
+	if (!device) {
+		return false;
+	}
+	watchCall(device->setTrusted(trusted), QStringLiteral("changing trust of ") + address,
+		address, {});
+	return true;
+}
+
+bool BluetoothService::SetBlocked(const QString& address, bool blocked) {
+	const BluezQt::DevicePtr device = manager_->deviceForAddress(address);
+	if (!device) {
+		return false;
+	}
+	watchCall(device->setBlocked(blocked), QStringLiteral("changing block of ") + address,
+		address, {});
+	return true;
+}
+
+bool BluetoothService::SetDeviceName(const QString& address, const QString& name) {
+	const BluezQt::DevicePtr device = manager_->deviceForAddress(address);
+	if (!device) {
+		return false;
+	}
+	watchCall(device->setName(name.trimmed()), QStringLiteral("renaming ") + address, address, {});
+	return true;
+}
+
 bool BluetoothService::GetDiscovering() {
 	const BluezQt::AdapterPtr current = adapter();
 	return current && current->isDiscovering();
@@ -218,6 +297,10 @@ QList<QVariantMap> BluetoothService::GetDevices() {
 			{QStringLiteral("connected"), device->isConnected()},
 			{QStringLiteral("state"), states_.value(device->address())},
 			{QStringLiteral("error"), errors_.value(device->address())},
+			{QStringLiteral("trusted"), device->isTrusted()},
+			{QStringLiteral("blocked"), device->isBlocked()},
+			{QStringLiteral("type"), BluezQt::Device::typeToString(device->type())},
+			{QStringLiteral("battery"), device->battery() ? device->battery()->percentage() : -1},
 		});
 	}
 	return result;

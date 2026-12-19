@@ -39,18 +39,32 @@ public slots:
 	bool GetAvailable();
 	bool GetPowered();
 	bool SetPowered(bool powered);
+	// Adapter name other devices see (BlueZ Alias); "" without an adapter.
+	QString GetAdapterName();
+	bool SetAdapterName(const QString& name);
+	// Whether other devices can find this one.
+	bool GetDiscoverable();
+	bool SetDiscoverable(bool discoverable);
 	bool GetDiscovering();
 	bool StartDiscovery();
 	bool StopDiscovery();
 	// One map per known/discovered device. Keys: address (s), name (s),
 	// icon (s, freedesktop icon name), paired (b), connected (b),
 	// state (s: "pairing", "connecting" or ""), error (s: why the last
-	// pair/connect/disconnect/forget failed, or "").
+	// pair/connect/disconnect/forget failed, or ""), trusted (b), blocked
+	// (b), type (s, BluezQt::Device::typeToString), battery (i, percent,
+	// -1 when the device reports none).
 	QList<QVariantMap> GetDevices();
 	bool Pair(const QString& address);
 	bool Connect(const QString& address);
 	bool Disconnect(const QString& address);
 	bool Forget(const QString& address);
+	// Device details for the settings application.
+	bool SetTrusted(const QString& address, bool trusted);
+	bool SetBlocked(const QString& address, bool blocked);
+	// Renames the device on this computer (BlueZ Alias); "" restores the
+	// name the device reports.
+	bool SetDeviceName(const QString& address, const QString& name);
 	// Answers a PairingRequested of kind "confirm" or "authorize".
 	bool ReplyPairing(const QString& address, bool accept);
 	// Answers a "pin"/"passkey" pairing request with what the user typed.
@@ -62,6 +76,7 @@ signals:
 	void AvailableChanged();
 	void PoweredChanged();
 	void DiscoveringChanged();
+	void AdapterChanged();
 	void DevicesChanged();
 	void PairingRequested(const QString& address, const QString& name,
 		const QString& kind, const QString& passkey);
