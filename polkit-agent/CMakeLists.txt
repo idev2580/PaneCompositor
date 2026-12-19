@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(PanePolkitAgent VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 DBus)
 find_package(LayerShellQt 6 REQUIRED)
 # polkit authentication agent API (docs/design/PolkitAgent.md P1).
 find_package(PolkitQt6-1 REQUIRED)
@@ -13,15 +13,19 @@ qt_add_executable(pane-polkit-agent
     src/AuthenticationRequest.cpp
     src/AuthenticationWindow.cpp
     src/IdentityLabel.cpp
+    src/ColorSchemeClient.cpp
     include/pane/polkit/AuthenticationListener.hpp
     include/pane/polkit/AuthenticationRequest.hpp
     include/pane/polkit/AuthenticationWindow.hpp
     include/pane/polkit/IdentityLabel.hpp
+    include/pane/polkit/ColorSchemeClient.hpp
 )
+# The shell's colour scheme (ui/Theme.qml links to shell/ui/Theme.qml).
+set_source_files_properties(ui/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(pane-polkit-agent
     URI PanePolkitAgent
     NO_IMPORT_SCAN
-    QML_FILES ui/AuthenticationDialog.qml
+    QML_FILES ui/AuthenticationDialog.qml ui/Theme.qml
 )
 target_compile_definitions(pane-polkit-agent PRIVATE QT_NO_KEYWORDS)
 target_compile_features(pane-polkit-agent PRIVATE cxx_std_20)
@@ -29,7 +33,7 @@ set_target_properties(pane-polkit-agent PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(pane-polkit-agent PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 target_include_directories(pane-polkit-agent PRIVATE include)
 target_link_libraries(pane-polkit-agent PRIVATE Qt6::Quick Qt6::QuickControls2
-    LayerShellQt::Interface PolkitQt6-1::Agent)
+    LayerShellQt::Interface PolkitQt6-1::Agent Qt6::DBus)
 install(TARGETS pane-polkit-agent RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 if(PROJECT_IS_TOP_LEVEL)

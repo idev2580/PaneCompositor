@@ -338,6 +338,26 @@ TestCase {
         shoot("wide-inputs.png")
     }
 
+    // Requirement 23: the settings app uses the shell's colour scheme.
+    function test_colorSchemeColorsPages() {
+        clickRow("shell")
+        tryVerify(function () { return findChild(detailPage(), "colorSchemeCombo") !== null })
+        const darkBackground = Theme.background.toString()
+        verify(Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, darkBackground))
+        verify(Qt.colorEqual(appWin.palette.window, darkBackground))
+        fakeShellClient.colorScheme = "light"
+        verify(!Theme.dark)
+        verify(Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, Theme.background))
+        verify(!Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, darkBackground))
+        verify(Qt.colorEqual(appWin.palette.window, Theme.background))
+        const purple = Theme.accent.toString()
+        fakeShellClient.mainColor = "blue"
+        verify(Qt.colorEqual(detailPage().Kirigami.Theme.highlightColor, Theme.accent))
+        verify(!Qt.colorEqual(Theme.accent, purple))
+        fakeShellClient.colorScheme = "dark"
+        fakeShellClient.mainColor = "purple"
+    }
+
     function test_selectShellWide() {
         clickRow("shell")
         let position = null

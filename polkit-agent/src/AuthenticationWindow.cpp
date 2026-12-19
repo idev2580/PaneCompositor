@@ -1,14 +1,16 @@
 #include "pane/polkit/AuthenticationWindow.hpp"
 #include "pane/polkit/AuthenticationRequest.hpp"
+#include "pane/polkit/ColorSchemeClient.hpp"
 #include <LayerShellQt/Window>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 namespace pane::polkit {
 AuthenticationWindow::AuthenticationWindow(QQmlApplicationEngine& engine,
-    AuthenticationRequest& request, QObject* parent)
-    : QObject{parent}, engine_{engine}, request_{request} {}
+    AuthenticationRequest& request, ColorSchemeClient& colors, QObject* parent)
+    : QObject{parent}, engine_{engine}, request_{request}, colors_{colors} {}
 bool AuthenticationWindow::load() {
-    engine_.setInitialProperties({{QStringLiteral("request"), QVariant::fromValue(&request_)}});
+    engine_.setInitialProperties({{QStringLiteral("request"), QVariant::fromValue(&request_)},
+        {QStringLiteral("colors"), QVariant::fromValue(&colors_)}});
     engine_.loadFromModule(QStringLiteral("PanePolkitAgent"), QStringLiteral("AuthenticationDialog"));
     if (engine_.rootObjects().isEmpty()) return false;
     window_ = qobject_cast<QQuickWindow*>(engine_.rootObjects().constFirst());

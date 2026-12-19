@@ -1,6 +1,7 @@
 #include "pane/polkit/AuthenticationListener.hpp"
 #include "pane/polkit/AuthenticationRequest.hpp"
 #include "pane/polkit/AuthenticationWindow.hpp"
+#include "pane/polkit/ColorSchemeClient.hpp"
 #include <PolkitQt1/Subject>
 #include <QDebug>
 #include <QGuiApplication>
@@ -19,8 +20,9 @@ int main(int argc, char** argv) {
     QGuiApplication::setQuitOnLastWindowClosed(false);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     pane::polkit::AuthenticationRequest request;
+    pane::polkit::ColorSchemeClient colors;
     QQmlApplicationEngine engine;
-    pane::polkit::AuthenticationWindow window{engine, request};
+    pane::polkit::AuthenticationWindow window{engine, request, colors};
     if (!window.load()) {
         qCritical("Failed to load the authentication dialog");
         return EXIT_FAILURE;

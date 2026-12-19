@@ -18,13 +18,15 @@ qt_add_executable(pane-settings
     include/pane/settings/InputSettingsClient.hpp
     include/pane/settings/ShellSettingsClient.hpp
 )
+# The shell's colour scheme (ui/Theme.qml links to shell/ui/Theme.qml).
+set_source_files_properties(ui/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(pane-settings
     URI PaneSettings
     NO_IMPORT_SCAN
     QML_FILES ui/Main.qml ui/SettingsSidebar.qml ui/PlaceholderPage.qml
               ui/DetailTitle.qml ui/DisplayDetail.qml ui/NoDaemonPage.qml
               ui/MonitorCanvas.qml ui/MonitorForm.qml
-              ui/InputsDetail.qml ui/ShellDetail.qml
+              ui/InputsDetail.qml ui/ShellDetail.qml ui/Theme.qml
 )
 
 target_compile_features(pane-settings PRIVATE cxx_std_20)
