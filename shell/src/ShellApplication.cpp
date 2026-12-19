@@ -13,6 +13,7 @@
 #include "pane/shell/NetworkControl.hpp"
 #include "pane/shell/NotificationServer.hpp"
 #include "pane/shell/RotationControl.hpp"
+#include "pane/shell/SettingsLauncher.hpp"
 #include <QDBusConnection>
 #include <QGuiApplication>
 #include <QMetaObject>
@@ -51,6 +52,7 @@ int ShellApplication::run(int argc, char** argv) {
     // owns it the count stays 0 (docs/design/Notifications.md).
     NotificationServer notifications;
     notifications.start(QDBusConnection::sessionBus());
+    SettingsLauncher settingsApp;
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("applications"), QVariant::fromValue(&applications)},
         {QStringLiteral("windows"), QVariant::fromValue(&windows)},
@@ -63,7 +65,8 @@ int ShellApplication::run(int argc, char** argv) {
         {QStringLiteral("brightness"), QVariant::fromValue(&brightness)},
         {QStringLiteral("audio"), QVariant::fromValue(&audio)},
         {QStringLiteral("battery"), QVariant::fromValue(&battery)},
-        {QStringLiteral("notifications"), QVariant::fromValue(&notifications)}});
+        {QStringLiteral("notifications"), QVariant::fromValue(&notifications)},
+        {QStringLiteral("settingsApp"), QVariant::fromValue(&settingsApp)}});
     engine.loadFromModule(QStringLiteral("PaneShell"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
     QObject* root = engine.rootObjects().first();

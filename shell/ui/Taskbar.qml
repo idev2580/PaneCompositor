@@ -17,8 +17,20 @@ Item {
         objectName: "activeAppsButton"
         visible: taskbar.portrait
         anchors.verticalCenter: parent.verticalCenter
-        text: qsTr("ActiveApps (%1)").arg(taskbar.windows.windows.length)
+        // Compositor icon (assets/compositor-icon.svg), no text (D50).
+        Accessible.name: qsTr("Active windows")
         onClicked: taskbar.windowsRequested("")
+        contentItem: Item {
+            implicitWidth: 24
+            implicitHeight: 24
+            Image {
+                objectName: "activeAppsIcon"
+                anchors.fill: parent
+                source: "icons/compositor-icon.svg"
+                sourceSize: Qt.size(24, 24)
+                fillMode: Image.PreserveAspectFit
+            }
+        }
     }
     ListView {
         anchors.fill: parent

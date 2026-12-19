@@ -26,15 +26,29 @@ PanelWindow {
     signal launcherRequested()
     signal controlsRequested()
     signal windowsRequested(string appId)
+    // Apps and the taskbar on the left, up to the clock.
     RowLayout {
-        anchors.fill: parent
+        objectName: "barLeftGroup"
+        anchors.left: parent.left
+        anchors.right: clock.visible ? clock.left : barRightGroup.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
         anchors.leftMargin: 8
         anchors.rightMargin: 8
         spacing: 8
         Button {
             objectName: "launcherButton"
-            text: qsTr("Apps")
+            Accessible.name: qsTr("Apps")
             onClicked: bar.launcherRequested()
+            contentItem: Item {
+                implicitWidth: appsIcon.implicitWidth
+                implicitHeight: appsIcon.implicitHeight
+                AppsIcon {
+                    id: appsIcon
+                    anchors.centerIn: parent
+                    color: bar.palette.buttonText
+                }
+            }
         }
         Taskbar {
             Layout.fillWidth: true
@@ -45,7 +59,21 @@ PanelWindow {
             positionTop: bar.positionTop
             onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
         }
-        ClockWidget { visible: !bar.portrait }
+    }
+    // In the middle of the bar, whatever the two sides hold (D50).
+    ClockWidget {
+        id: clock
+        anchors.centerIn: parent
+        visible: !bar.portrait
+    }
+    RowLayout {
+        id: barRightGroup
+        objectName: "barRightGroup"
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 8
+        spacing: 8
         // Notification count: an empty circle without notifications.
         NotificationIndicator {
             objectName: "notificationIndicator"

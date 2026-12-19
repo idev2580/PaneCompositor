@@ -57,8 +57,12 @@ void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position
         layer->setMargins(edgeMargins(position, barHeight));
     } else {
         layer->setScope(QStringLiteral("pane-control-panel"));
-        layer->setAnchors(Layer::Anchors{Layer::AnchorTop} | Layer::AnchorBottom | Layer::AnchorRight);
-        layer->setDesiredSize(QSize{360, 0});
+        // The whole screen except the bar: the panel is drawn on the right
+        // and a press on the transparent rest closes it
+        // (docs/design/ControlPanel.md D50).
+        layer->setAnchors(Layer::Anchors{Layer::AnchorTop} | Layer::AnchorBottom |
+            Layer::AnchorLeft | Layer::AnchorRight);
+        layer->setDesiredSize(QSize{0, 0});
         layer->setMargins(edgeMargins(position, barHeight));
     }
 }

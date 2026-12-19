@@ -153,9 +153,14 @@ TestCase {
         function dismiss(id) { calls.push("dismiss:" + id) }
         function dismissAll() { calls.push("dismissAll") }
     }
+    QtObject {
+        id: settingsApp
+        property int opened: 0
+        function open() { opened += 1; return true }
+    }
     Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens
         network: network; bluetooth: bluetooth; rotation: rotation; brightness: brightness; audio: audio; battery: battery
-        notifications: notifications }
+        notifications: notifications; settingsApp: settingsApp }
     function toggleLauncher() {
         shell.toggleLauncher()
         if (shell.launcher.visible) {
@@ -1160,6 +1165,70 @@ TestCase {
         compare(view.flickableDirection, shell.launcher.portrait ? Flickable.VerticalFlick : Flickable.HorizontalFlick)
         applications.toggleFavorite("terminal.desktop")
         compare(applications.favorites.length, 1)
+    }
+    function test_controlPanelOutsideCloses() {
+        shell.toggleControls()
+        verify(shell.controls.visible)
+        const sheet = findChild(shell.controls, "controlSheet")
+        tryVerify(function() { return sheet.parent.width === shell.controls.width && sheet.parent.height > 0 })
+        verify(sheet.width === 360 && sheet.x + sheet.width === shell.controls.width)
+        // Empty space inside the panel keeps it open.
+        mouseClick(sheet, sheet.width / 2, sheet.height - 5)
+        verify(shell.controls.visible)
+        const outside = findChild(shell.controls, "controlPanelOutside")
+        mouseClick(outside, 5, 5)
+        tryCompare(shell.controls, "visible", false)
+    }
+    function test_settingsGearButton() {
+        shell.toggleControls()
+        const gear = findChild(shell.controls, "settingsButton")
+        verify(gear !== null && gear.visible)
+        tryVerify(function() { return gear.width > 0 && gear.mapToItem(null, 0, 0).x > shell.controls.width - 360 })
+        compare(gear.text, "")
+        const opened = settingsApp.opened
+        mouseClick(gear, gear.width / 2, gear.height / 2)
+        compare(settingsApp.opened, opened + 1)
+        tryCompare(shell.controls, "visible", false)
+    }
+    function test_notificationSeparator() {
+        shell.toggleControls()
+        const line = findChild(shell.controls, "notificationSeparator")
+        verify(line !== null && line.visible)
+        tryVerify(function() { return line.width > 0 })
+        compare(line.height, 1)
+        const list = findChild(shell.controls, "notificationList")
+        const slider = findChild(shell.controls, "brightnessSlider")
+        const lineY = line.mapToItem(null, 0, 0).y
+        verify(lineY > slider.mapToItem(null, 0, slider.height).y - 1)
+        verify(lineY < list.mapToItem(null, 0, 0).y)
+        verify(line.width > 300)
+    }
+    function test_clockCentredAndFormat() {
+        const clock = findChild(shell.topBar, "clock")
+        verify(clock.visible)
+        // The bar's content item takes the window width once it is shown.
+        const content = clock.parent
+        content.width = shell.topBar.width
+        content.height = shell.topBar.height
+        verify(Math.abs(clock.x + clock.width / 2 - shell.topBar.width / 2) <= 0.5)
+        verify(/^\d{4}-\d{2}-\d{2}\(.+\) \d{2}:\d{2}$/.test(clock.text), clock.text)
+        const left = findChild(shell.topBar, "barLeftGroup")
+        verify(left.x + left.width <= clock.x)
+        const right = findChild(shell.topBar, "barRightGroup")
+        verify(right.x >= clock.x + clock.width)
+    }
+    function test_barButtonsUseIcons() {
+        const apps = findChild(shell.topBar, "launcherButton")
+        compare(apps.text, "")
+        const taskbar = findChild(shell.topBar, "taskbar")
+        const oldPortrait = taskbar.portrait
+        try {
+            taskbar.portrait = true
+            const button = findChild(taskbar, "activeAppsButton")
+            compare(button.text, "")
+            const icon = findChild(button, "activeAppsIcon")
+            tryCompare(icon, "status", Image.Ready)
+        } finally { taskbar.portrait = oldPortrait }
     }
     function test_clockRefreshes() {
         const clock = findChild(shell.topBar, "clock")
