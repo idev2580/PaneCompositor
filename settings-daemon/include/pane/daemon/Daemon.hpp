@@ -5,6 +5,7 @@
 namespace pane::daemon {
 
 class AudioService;
+class BatteryService;
 class BluetoothService;
 class BrightnessService;
 class CompositorClient;
@@ -44,6 +45,7 @@ private:
 	NetworkService* networkService_;
 	BluetoothService* bluetoothService_;
 	BrightnessService* brightnessService_;
+	BatteryService* batteryService_{};
 	AudioService* audioService_;
 };
 

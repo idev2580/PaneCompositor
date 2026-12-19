@@ -21,7 +21,7 @@ qt_add_executable(pane-shell
     src/ShellSettings.cpp src/BarScreens.cpp src/CompositorWindows.cpp
     src/CompositorEvents.cpp
     src/SettingsClient.cpp src/KeyedListModel.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
-    src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp
+    src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp src/BatteryControl.cpp
     include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
@@ -32,6 +32,7 @@ qt_add_executable(pane-shell
     include/pane/shell/NetworkControl.hpp
     include/pane/shell/BluetoothControl.hpp include/pane/shell/RotationControl.hpp
     include/pane/shell/BrightnessControl.hpp include/pane/shell/AudioControl.hpp
+    include/pane/shell/BatteryControl.hpp
 )
 qt_add_qml_module(pane-shell
     URI PaneShell
@@ -43,6 +44,8 @@ qt_add_qml_module(pane-shell
               ui/CategoryChips.qml ui/LauncherClock.qml ui/PowerMenu.qml ui/AppListEntry.qml
               ui/FavoriteTile.qml ui/LauncherReveal.qml ui/DismissArea.qml ui/LauncherTabs.qml
               ui/DeviceSlider.qml ui/WifiPage.qml ui/BluetoothPage.qml ui/WifiStatusIcon.qml
+              ui/MuteIcon.qml ui/BluetoothStatusIcon.qml ui/BatteryIcon.qml
+              ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml
 )
 target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS)
 target_compile_features(pane-shell PRIVATE cxx_std_20)

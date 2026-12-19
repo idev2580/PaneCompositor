@@ -39,6 +39,7 @@ qt_add_executable(pane-settings-daemon
     src/BrightnessService.cpp
     src/PulseAudioClient.cpp
     src/AudioService.cpp
+    src/BatteryService.cpp
     include/pane/daemon/Daemon.hpp
     include/pane/daemon/DisplayService.hpp
     include/pane/daemon/CompositorClient.hpp
@@ -64,6 +65,7 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/BrightnessService.hpp
     include/pane/daemon/PulseAudioClient.hpp
     include/pane/daemon/AudioService.hpp
+    include/pane/daemon/BatteryService.hpp
 )
 
 target_compile_features(pane-settings-daemon PRIVATE cxx_std_20)

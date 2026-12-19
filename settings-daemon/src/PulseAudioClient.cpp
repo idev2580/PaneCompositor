@@ -1,5 +1,6 @@
 #include "pane/daemon/PulseAudioClient.hpp"
 
+#include <pulse/ext-stream-restore.h>
 #include <pulse/pulseaudio.h>
 
 #include <QDebug>
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <utility>
 #include <cmath>
+#include <cstring>
 
 namespace pane::daemon {
 namespace {
@@ -286,6 +288,39 @@ bool PulseAudioClient::setMuted(const QString& sink, bool muted) {
 	}
 	unrefOperation(pa_context_set_sink_mute_by_name(
 		context_, name.constData(), muted ? 1 : 0, nullptr, nullptr));
+	return true;
+}
+
+bool PulseAudioClient::setDefaultSink(const QString& sink) {
+	const bool known = std::any_of(sinks_.cbegin(), sinks_.cend(),
+		[&sink](const Sink& each) { return each.name == sink; });
+	if (!ready_ || !known) {
+		return false;
+	}
+	const QByteArray name = sink.toUtf8();
+	MainloopLock lock{mainloop_};
+	if (!context_ || pa_context_get_state(context_) != PA_CONTEXT_READY) {
+		return false;
+	}
+	unrefOperation(pa_context_set_default_sink(context_, name.constData(), nullptr, nullptr));
+	// As pulseaudio-qt's Context::setDefaultSink (plasma-pa): streams the
+	// stream-restore database pins to a sink are moved to the new one too,
+	// so choosing an output moves every app's sound, not only that of apps
+	// following the default.
+	newDefaultSink_ = name;
+	unrefOperation(pa_ext_stream_restore_read(context_,
+		[](pa_context* context, const pa_ext_stream_restore_info* info, int eol, void* data) {
+			if (eol != 0 || !info || !info->name ||
+				std::strncmp(info->name, "sink-input-by", 13) != 0) {
+				return;
+			}
+			auto* self = static_cast<PulseAudioClient*>(data);
+			pa_ext_stream_restore_info changed = *info;
+			changed.device = self->newDefaultSink_.constData();
+			unrefOperation(pa_ext_stream_restore_write(
+				context, PA_UPDATE_REPLACE, &changed, 1, 1, nullptr, nullptr));
+		},
+		this));
 	return true;
 }
 

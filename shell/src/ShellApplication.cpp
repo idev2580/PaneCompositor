@@ -7,6 +7,7 @@
 #include "pane/shell/ShellSettings.hpp"
 #include "pane/shell/LayerSurface.hpp"
 #include "pane/shell/AudioControl.hpp"
+#include "pane/shell/BatteryControl.hpp"
 #include "pane/shell/BluetoothControl.hpp"
 #include "pane/shell/BrightnessControl.hpp"
 #include "pane/shell/NetworkControl.hpp"
@@ -43,6 +44,7 @@ int ShellApplication::run(int argc, char** argv) {
     RotationControl rotation;
     BrightnessControl brightness;
     AudioControl audio;
+    BatteryControl battery;
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("applications"), QVariant::fromValue(&applications)},
         {QStringLiteral("windows"), QVariant::fromValue(&windows)},
@@ -53,7 +55,8 @@ int ShellApplication::run(int argc, char** argv) {
         {QStringLiteral("bluetooth"), QVariant::fromValue(&bluetooth)},
         {QStringLiteral("rotation"), QVariant::fromValue(&rotation)},
         {QStringLiteral("brightness"), QVariant::fromValue(&brightness)},
-        {QStringLiteral("audio"), QVariant::fromValue(&audio)}});
+        {QStringLiteral("audio"), QVariant::fromValue(&audio)},
+        {QStringLiteral("battery"), QVariant::fromValue(&battery)}});
     engine.loadFromModule(QStringLiteral("PaneShell"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
     QObject* root = engine.rootObjects().first();
@@ -82,6 +85,10 @@ int ShellApplication::run(int argc, char** argv) {
         LayerSurface::reposition(*controls, LayerSurface::Role::Controls, barHeight, next);
         LayerSurface::reposition(*tasks, LayerSurface::Role::Tasks, barHeight, next);
     });
+    // A password or pairing question already waiting when the shell starts
+    // opens the panel only now: a panel shown before configure() would not
+    // become a layer surface (docs/design/ControlPanel.md D46).
+    QMetaObject::invokeMethod(root, "showPendingRequest");
     QObject::connect(&compositorEvents, &CompositorEvents::toggleLauncherRequested,
         root, [root] { QMetaObject::invokeMethod(root, "toggleLauncher"); });
     return application.exec();

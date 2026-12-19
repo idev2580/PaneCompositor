@@ -90,6 +90,7 @@ TestCase {
         function disconnectNetwork() { calls.push("disconnect") }
         function providePassword(password) { calls.push("password:" + passwordRequestSsid + ":" + password); passwordRequestSsid = ""; return true }
         function cancelPasswordRequest() { calls.push("cancelPassword:" + passwordRequestSsid); passwordRequestSsid = "" }
+        function connectHidden(ssid, security, password) { calls.push("hidden:" + ssid + ":" + security + ":" + password); return !refuse }
     }
     QtObject {
         id: bluetooth
@@ -139,8 +140,13 @@ TestCase {
         function setVolume(value) { written.push(value) }
         function setMuted(value) { muted = value }
     }
+    QtObject {
+        id: battery
+        property bool present: false
+        property real percentage: 0
+    }
     Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens
-        network: network; bluetooth: bluetooth; rotation: rotation; brightness: brightness; audio: audio }
+        network: network; bluetooth: bluetooth; rotation: rotation; brightness: brightness; audio: audio; battery: battery }
     function toggleLauncher() {
         shell.toggleLauncher()
         if (shell.launcher.visible) {
@@ -369,6 +375,99 @@ TestCase {
         tryCompare(pages, "depth", 1)
         bluetooth.powered = false
         bluetooth.calls = []
+    }
+    function test_topBarStatusIcons() {
+        const bar = shell.topBar
+        verify(!findChild(bar, "muteIcon").visible)
+        verify(!findChild(bar, "bluetoothStatusIcon").visible)
+        verify(!findChild(bar, "batteryIcon").visible)
+        audio.muted = true
+        verify(findChild(bar, "muteIcon").visible)
+        audio.muted = false
+        bluetooth.powered = true
+        bluetooth.connectedCount = 2
+        const bt = findChild(bar, "bluetoothStatusIcon")
+        verify(bt.visible)
+        compare(bt.shownDots, 2)
+        battery.present = true
+        battery.percentage = 57.4
+        verify(findChild(bar, "batteryIcon").visible)
+        compare(findChild(bar, "batteryIcon").percentage, 57.4)
+        const circle = findChild(bar, "notificationCircle")
+        compare(circle.color, Qt.rgba(0, 0, 0, 0))
+        verify(!findChild(bar, "notificationCount").visible)
+        bar.notificationCount = 3
+        verify(findChild(bar, "notificationCount").visible)
+        compare(findChild(bar, "notificationCount").text, "3")
+        bar.notificationCount = 0
+        battery.present = false
+        bluetooth.connectedCount = 0
+        bluetooth.powered = false
+    }
+    function test_requestsOpenPanel() {
+        verify(!shell.controls.visible)
+        const pages = findChild(shell.controls, "controlPages")
+        network.passwordRequestSsid = "Cafe"
+        verify(shell.controls.visible)
+        tryCompare(pages, "depth", 2)
+        compare(pages.currentItem.objectName, "wifiPage")
+        // A pairing question does not push the open password question away.
+        bluetooth.powered = true
+        bluetooth.pairingRequest = {address: "CC", name: "Keyboard", kind: "confirm", passkey: "123456"}
+        compare(pages.currentItem.objectName, "wifiPage")
+        // It is shown once the password question ends.
+        network.passwordRequestSsid = ""
+        tryCompare(pages.currentItem, "objectName", "bluetoothPage")
+        // The other way round, and leaving the front question with Back.
+        network.passwordRequestSsid = "Cafe"
+        compare(pages.currentItem.objectName, "bluetoothPage")
+        pages.pop()
+        tryVerify(function() { return pages.currentItem.objectName === "wifiPage" })
+        network.passwordRequestSsid = ""
+        bluetooth.pairingRequest = ({})
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
+        bluetooth.powered = false
+        bluetooth.calls = []
+        network.calls = []
+    }
+    function test_brightnessMinimum() {
+        shell.toggleControls()
+        const box = findChild(shell.controls, "brightnessSlider")
+        compare(findChild(box, "levelSlider").from, 0.01)
+    }
+    function test_hiddenNetwork() {
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        findChild(shell.controls, "wifiPageButton").clicked()
+        tryCompare(pages, "depth", 2)
+        network.calls = []
+        findChild(pages.currentItem, "hiddenNetworkButton").clicked()
+        const form = findChild(pages.currentItem, "hiddenNetworkForm")
+        verify(form.visible)
+        const connect = findChild(form, "hiddenConnect")
+        findChild(form, "hiddenSsid").text = "Secret"
+        verify(!connect.enabled)
+        findChild(form, "hiddenPassword").text = "longenough"
+        verify(connect.enabled)
+        connect.clicked()
+        compare(network.calls, ["hidden:Secret:psk:longenough"])
+        verify(!form.visible)
+        // A refused attempt keeps the form and says so.
+        findChild(pages.currentItem, "hiddenNetworkButton").clicked()
+        findChild(form, "hiddenSsid").text = "Secret"
+        findChild(form, "hiddenPassword").text = "longenough"
+        network.refuse = true
+        connect.clicked()
+        verify(form.visible)
+        verify(findChild(form, "hiddenError").visible)
+        network.refuse = false
+        // Names are limited to 32 bytes, not characters.
+        findChild(form, "hiddenSsid").text = "\uAC00".repeat(11)
+        verify(!connect.enabled)
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
+        network.calls = []
     }
     function test_controlPanelBluetoothStatus() {
         bluetooth.powered = true

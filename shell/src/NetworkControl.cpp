@@ -40,6 +40,9 @@ void NetworkControl::scan() {
 bool NetworkControl::connectTo(const QString& ssid, const QString& password) {
     return call("Connect", {ssid, password}).toBool();
 }
+bool NetworkControl::connectHidden(const QString& ssid, const QString& security, const QString& password) {
+    return call("ConnectHidden", {ssid, security, password}).toBool();
+}
 void NetworkControl::disconnectNetwork() {
     call("Disconnect");
 }

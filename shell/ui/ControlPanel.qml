@@ -17,13 +17,30 @@ PanelWindow {
     required property var brightness
     required property var audio
     onVisibleChanged: if (!visible) pages.pop(null)
+    // Shows the panel on the Wi-Fi ("wifi") or Bluetooth ("bluetooth")
+    // page, e.g. when a password or pairing question arrives (D46).
+    // "wifi", "bluetooth" or "" (main page).
+    function currentPage() {
+        const name = pages.currentItem ? pages.currentItem.objectName : ""
+        return name === "wifiPage" ? "wifi" : name === "bluetoothPage" ? "bluetooth" : ""
+    }
+    function openPage(name) {
+        visible = true
+        const wanted = name === "wifi" ? "wifiPage" : "bluetoothPage"
+        if (pages.currentItem && pages.currentItem.objectName === wanted) return
+        pages.pop(null)
+        pages.push(name === "wifi" ? wifiPage : bluetoothPage)
+    }
     StackView {
         id: pages
         objectName: "controlPages"
         anchors.fill: parent
         anchors.margins: 18
         initialItem: mainPage
+        // Back to the main page: a question kept waiting may be shown.
+        onCurrentItemChanged: panel.pageChanged()
     }
+    signal pageChanged()
     Component {
         id: mainPage
         ColumnLayout {
@@ -164,6 +181,8 @@ PanelWindow {
                 idKey: "output"
                 selected: panel.brightness.selected
                 level: panel.brightness.brightness
+                // Never down to a dark screen (D42).
+                minimum: 0.01
                 onSelectRequested: function(id) { panel.brightness.select(id) }
                 onLevelRequested: function(value) { panel.brightness.setBrightness(value) }
             }
@@ -174,6 +193,7 @@ PanelWindow {
     Component {
         id: wifiPage
         WifiPage {
+            objectName: "wifiPage"
             network: panel.network
             onBackRequested: pages.pop()
         }
@@ -181,6 +201,7 @@ PanelWindow {
     Component {
         id: bluetoothPage
         BluetoothPage {
+            objectName: "bluetoothPage"
             bluetooth: panel.bluetooth
             onBackRequested: pages.pop()
         }

@@ -344,13 +344,12 @@
   - 읽기 실패 뒤 덮어쓰면 같은 항목의 802.1X 값 등이 지워진다.
 - 결정일: 2026-12-19
 
-### D33. 볼륨 장치는 기본 장치를 따라가되, 고른 장치를 기본 장치로 바꾸지는 않는다
+### D33. 볼륨 장치를 고르면 시스템 기본 출력으로 바꾸고, 슬라이더는 항상 기본 출력을 따라간다 (2026-12-19 변경)
 
 - 결정:
-  - 사용자가 다른 장치를 고르기 전까지 슬라이더는 사운드 서버의 기본 출력을 따라간다.
-  - 고른 장치가 사라지거나 기본 장치를 다시 고르면 다시 따라간다.
-  - 고른 장치를 시스템 기본 장치로 바꾸지는 않는다.
-- 이유: 기본 장치 변경(plasma-pa 방식)은 사용자 결정 사항이라 아직 정하지 않았다. 보고 때 따로 묻는다.
+  - 장치를 고르면 셸이 `SetDefaultDevice`를 부르고(`shell/src/AudioControl.cpp` `select()`), 데몬이 기본 출력을 바꾼다(D41).
+  - 슬라이더는 항상 사운드 서버의 기본 출력을 따라간다. 고른 장치가 기본 출력이 될 때까지(최대 3초) 고른 장치를 보여준다.
+- 이유: 사용자 답 "2. 당연히 그래야지." (2026-12-19). 처음 결정(기본 장치를 바꾸지 않음)은 이 답으로 대체한다.
 - 결정일: 2026-12-19
 
 ### D34. 볼륨은 가장 큰 채널 기준으로 보여주고 채널 비율을 유지해 쓴다. 0은 음소거한다
@@ -444,16 +443,81 @@
 - 이유: 사용자 지시 "무조건 코드 재검토해서 잠재적 문제 다 찾아내고 다 고치고 나서 보고해", "검토 서브에이전트 3개 이상 띄워서 전부 다른 방향성으로 검토시키라고" (2026-12-19).
 - 결정일: 2026-12-19
 
+### D41. 기본 출력 변경은 plasma-pa처럼 저장된 스트림 대상도 옮긴다
+
+- 결정:
+  - `PulseAudioClient::setDefaultSink`(`settings-daemon/src/PulseAudioClient.cpp:294`)가 `pa_context_set_default_sink`를 보낸다.
+  - 이어서 `pa_ext_stream_restore_read`로 저장된 항목을 읽고, `sink-input-by` 항목의 장치를 새 기본 출력으로 바꿔 `pa_ext_stream_restore_write(PA_UPDATE_REPLACE, apply_immediately=1)`로 쓴다.
+- 이유: pulseaudio-qt `Context::setDefaultSink`(plasma-pa)가 이렇게 한다. 이렇게 하지 않으면 이미 소리를 내는 프로그램은 예전 장치에 남는다.
+- 결정일: 2026-12-19
+
+### D42. 볼륨은 0~100%, 밝기는 1~100%
+
+- 결정:
+  - 볼륨 슬라이더는 0~100%(0은 음소거, D34). 100% 초과는 허용하지 않는다.
+  - 밝기 슬라이더는 `minimum: 0.01`(`shell/ui/ControlPanel.qml`, `DeviceSlider.qml`의 `minimum`)부터 시작한다.
+  - 데몬도 `minimumBrightness = 0.01`로 쓰기 값(`BrightnessService.cpp:181`)과 저장값 복원(`BrightnessService.cpp:121`)을 1% 아래로 내리지 않는다.
+  - DDC는 1% 이상인데 원시값이 0이 되면 1로 쓴다(`DdcClient.cpp:172`).
+- 이유: 사용자 답 "3. 100%까지만, 그리고 밝기는 최하 1%까지.(볼륨은 0% 가능)" (2026-12-19).
+- 결정일: 2026-12-19
+
+### D43. 배터리는 데몬이 UPower DisplayDevice로 읽는다
+
+- 결정:
+  - 데몬에 `org.pane.Settings.Battery`(`/org/pane/Settings/Battery`)를 둔다. `GetState()`는 `{present, percentage}`, 바뀌면 `StateChanged`.
+  - `/org/freedesktop/UPower/devices/DisplayDevice`의 `Type`이 2(Battery)이고 `IsPresent`이면 배터리가 있다고 본다. `Percentage`를 쓴다.
+  - `Type`, `IsPresent`, `Percentage`가 바뀔 때만 다시 읽고, UPower가 다시 시작되면 다시 읽는다.
+  - 새 라이브러리 없이 QtDBus로 읽는다.
+- 이유: 사용자 답 1번의 "배터리". UPower DisplayDevice는 여러 배터리를 합친 값이라 Plasma도 이것을 쓴다.
+- 결정일: 2026-12-19
+
+### D44. 상단 바 상태 아이콘
+
+- 결정 (`shell/ui/TopBar.qml`):
+  - 빠른 설정 버튼 안에 음소거, Bluetooth, Wi-Fi, 배터리 아이콘을 둔다.
+    - 음소거(`MuteIcon.qml`): 기본 출력이 음소거일 때만 보인다.
+    - Bluetooth(`BluetoothStatusIcon.qml`): 켜져 있으면 로고, 연결된 장치 수만큼 점. 꺼져 있거나 어댑터가 없으면 보이지 않는다(사용자가 정하지 않은 부분, 내 판단).
+    - 배터리(`BatteryIcon.qml`): 테두리와 남은 양만큼 채운 칸. 배터리가 없으면 보이지 않는다.
+  - 알림(`NotificationIndicator.qml`)은 빠른 설정 버튼 앞에 둔다. 알림이 없으면 빈 원, 있으면 채운 원 안에 개수(99 초과는 "99+").
+  - 알림 개수는 알림 서버가 아직 없어 0이다(미결 사항).
+- 이유: 사용자 답 "1. 음소거, 블루투스 연결상태(연결 없으면 그냥 블투 로고고 있으면 프로그램들처럼 연결 대수만큼 점), 배터리, 알림 표기(기본적으로 빈 원, 알림 있으면 차고 있는 만큼 숫자) 표기해" (2026-12-19).
+- 결정일: 2026-12-19
+
+### D45. 비밀번호·페어링 요청이 오면 빠른 설정 패널을 자동으로 연다
+
+- 결정 (`shell/ui/Main.qml`):
+  - Wi-Fi 비밀번호 요청이 오면 패널을 열고 Wi-Fi 페이지로, Bluetooth 페어링 요청이 오면 Bluetooth 페이지로 간다.
+  - 한 종류의 질문이 화면에 떠 있는 동안 다른 종류가 오면 밀어내지 않고 기다리게 한다(`queuedRequest`). 앞의 질문이 끝나거나, 사용자가 뒤로 가기·패널 닫기로 떠나면 기다리던 질문을 띄운다.
+  - 셸이 시작될 때 이미 와 있던 요청도 패널 표면 설정(`LayerSurface::configure`)이 끝난 뒤 띄운다(`ShellApplication.cpp`의 `showPendingRequest` 호출).
+- 이유: 사용자 답 "4. 당연히 띄워야지" (2026-12-19). 질문을 밀어내면 앞의 질문이 사용자에게 보이지 않은 채 시간 초과된다.
+- 결정일: 2026-12-19
+
+### D46. 숨김 네트워크 연결
+
+- 결정:
+  - Wi-Fi 페이지에 "Hidden Network…" 버튼과 입력 양식(SSID, 보안 방식 psk/sae/wep/none, 비밀번호)을 둔다(`shell/ui/HiddenNetworkForm.qml`). SSID는 32바이트까지.
+  - 데몬 `ConnectHidden(ssid, security, password)`(`NetworkService.cpp:530`):
+    - 같은 SSID로 저장된 연결이 있으면(`NetworkManager::listConnections()`) 그 연결을 쓴다. `hidden`이 꺼져 있으면 켜서 저장한 뒤 연결한다.
+    - 없으면 `hidden=true`인 새 연결을 만들고 연결한다. 숨김 네트워크는 검색 결과에 없으므로 특정 AP 없이("/") 연결한다.
+  - 실패하면 양식을 닫지 않고 오류를 보여준다.
+- 이유: 사용자 답 "5. 어." (2026-12-19). plasma-nm도 숨김 네트워크를 `hidden=true` 연결로 만든다.
+- 결정일: 2026-12-19
+
+### D47. 데몬이 시작할 때 `pam_kwallet_init`을 실행한다
+
+- 결정 (`settings-daemon/src/main.cpp` `startKWallet()`):
+  - `PAM_KWALLET5_LOGIN` 환경 변수가 있을 때만 실행한다(kwallet-pam이 로그인 때 지갑을 열 준비를 한 경우).
+  - `/usr/libexec`, `/usr/lib/x86_64-linux-gnu/libexec`, `/usr/lib/aarch64-linux-gnu/libexec`, `/usr/lib`에서 찾는다.
+  - 1초까지 끝나기를 기다리고, `org.kde.kwalletd6`가 D-Bus에 나타나기를 1초까지 기다린 뒤 다음으로 넘어간다.
+  - 세션 시작 스크립트가 아니라 데몬에서 실행한다. 데몬이 키링을 처음 읽기 전에 끝나야 하기 때문이다. 기다리는 시간은 컴포지터가 데몬을 기다리는 5초 안에 들도록 정했다.
+- 이유: 사용자 답 "6. ㅇㅇ" (2026-12-19). 실행하지 않으면 KWallet이 잠긴 채라 저장된 Wi-Fi 비밀번호를 읽지 못한다(D28, D29).
+- 결정일: 2026-12-19
+
 ## 미결 사항
 
 - 사용자 결정 대기 (2026-12-19):
-  - 패널의 음소거 버튼·표시
-  - 장치를 고르면 시스템 기본 장치로 바꿀지 (D33)
-  - 100% 초과 볼륨 허용
-  - 비밀번호·페어링 요청이 올 때 패널이나 알림을 자동으로 띄울지
-  - 숨김 네트워크
-  - 잠긴 KWallet을 위한 세션 시작 시 `pam_kwallet_init`
-  - 외부 밝기 변경 감시(udev 라이브러리 필요)
+  - 외부 밝기 변경 감시에 libudev를 쓸지 (powerdevil처럼 udev로 백라이트를 감시)
+  - 알림 개수를 위한 알림 서버(`org.freedesktop.Notifications`)를 만들지 (D44)
 
 ## 참고 문서
 
@@ -464,3 +528,6 @@
 - ddcutil-service: https://manpages.opensuse.org/Tumbleweed/ddcutil-service/ddcutil-service.1.en.html
 - QtKeychain: https://github.com/frankosterfeld/qtkeychain
 - plasma-nm secret agent: https://invent.kde.org/plasma/plasma-nm/-/blob/master/kded/secretagent.cpp
+- UPower Device: https://upower.freedesktop.org/docs/Device.html
+- PulseAudio stream-restore: https://freedesktop.org/software/pulseaudio/doxygen/ext-stream-restore_8h.html
+- kwallet-pam: https://invent.kde.org/plasma/kwallet-pam

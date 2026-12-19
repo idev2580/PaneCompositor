@@ -16,6 +16,8 @@ ColumnLayout {
     required property string selected
     // 0.0-1.0, or negative while unknown.
     required property real level
+    // Lowest level the slider offers.
+    property real minimum: 0
     signal selectRequested(string id)
     signal levelRequested(real value)
     Layout.fillWidth: true
@@ -27,7 +29,7 @@ ColumnLayout {
             id: slider
             objectName: "levelSlider"
             Layout.fillWidth: true
-            from: 0
+            from: deviceSlider.minimum
             to: 1
             stepSize: 0.01
             enabled: deviceSlider.level >= 0
@@ -38,7 +40,7 @@ ColumnLayout {
             // Slider's initial 0), so a touch made the slider jump to 0.
             Binding on value {
                 when: !slider.pressed
-                value: Math.max(0, deviceSlider.level)
+                value: Math.max(deviceSlider.minimum, deviceSlider.level)
                 restoreMode: Binding.RestoreNone
             }
         }

@@ -29,6 +29,8 @@ public:
     Q_INVOKABLE void scan();
     // Uses the saved profile when one exists; password is for new networks.
     Q_INVOKABLE bool connectTo(const QString& ssid, const QString& password);
+    // security: "none", "psk", "sae" or "wep".
+    Q_INVOKABLE bool connectHidden(const QString& ssid, const QString& security, const QString& password);
     Q_INVOKABLE void disconnectNetwork();
     Q_INVOKABLE bool providePassword(const QString& password);
     Q_INVOKABLE void cancelPasswordRequest();

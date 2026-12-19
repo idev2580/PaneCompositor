@@ -1,6 +1,7 @@
 #include "pane/daemon/Daemon.hpp"
 
 #include "pane/daemon/AudioService.hpp"
+#include "pane/daemon/BatteryService.hpp"
 #include "pane/daemon/BluetoothService.hpp"
 #include "pane/daemon/BrightnessService.hpp"
 #include "pane/daemon/CompositorClient.hpp"
@@ -32,6 +33,7 @@ constexpr const char* networkPath = "/org/pane/Settings/Network";
 constexpr const char* bluetoothPath = "/org/pane/Settings/Bluetooth";
 constexpr const char* brightnessPath = "/org/pane/Settings/Brightness";
 constexpr const char* audioPath = "/org/pane/Settings/Audio";
+constexpr const char* batteryPath = "/org/pane/Settings/Battery";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
@@ -65,6 +67,7 @@ Daemon::Daemon(QObject* parent) : QObject{parent} {
 	bluetoothService_ = new BluetoothService{this};
 	brightnessService_ = new BrightnessService{client_, store_, this};
 	audioService_ = new AudioService{this};
+	batteryService_ = new BatteryService{this};
 	qInfo() << "Startup: quick control services constructed";
 }
 
@@ -100,6 +103,7 @@ bool Daemon::start() {
 		{bluetoothPath, bluetoothService_},
 		{brightnessPath, brightnessService_},
 		{audioPath, audioService_},
+		{batteryPath, batteryService_},
 	};
 	for (const auto& [path, object] : controls) {
 		if (!bus.registerObject(QString::fromLatin1(path), object,

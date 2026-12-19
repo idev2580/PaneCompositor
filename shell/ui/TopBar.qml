@@ -8,8 +8,14 @@ PanelWindow {
     color: shellBackground
     required property var applications
     required property var windows
-    // Wi-Fi state for the status button (NetworkControl).
+    // State shown in the status button: NetworkControl, BluetoothControl,
+    // AudioControl, BatteryControl (docs/design/ControlPanel.md D44).
     required property var network
+    required property var bluetooth
+    required property var audio
+    required property var battery
+    // Number of notifications; nothing counts them yet (D44).
+    property int notificationCount: 0
     // Driven by BarScreens per target screen: orientation and width follow
     // the compositor output data, so rotation updates live.
     required property bool portrait
@@ -39,21 +45,48 @@ PanelWindow {
             onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
         }
         ClockWidget { visible: !bar.portrait }
-        // Opens the quick controls; shows the Wi-Fi state instead of a label.
+        // Notification count: an empty circle without notifications.
+        NotificationIndicator {
+            objectName: "notificationIndicator"
+            count: bar.notificationCount
+            color: bar.palette.buttonText
+        }
+        // Opens the quick controls; shows the device state instead of a label.
         Button {
             objectName: "controlsButton"
             Accessible.name: qsTr("Quick Controls")
             flat: true
             onClicked: bar.controlsRequested()
-            contentItem: WifiStatusIcon {
-                objectName: "wifiStatusIcon"
-                color: bar.palette.buttonText
-                status: !bar.network.available || !bar.network.enabled ? "off"
-                    : bar.network.activeState === "connected" ? "connected"
-                    : bar.network.activeState === "connecting" ? "connecting"
-                    : "disconnected"
-                // Same steps as 0-3 bars: <25 none, <50 one, <75 two, else three.
-                bars: Math.min(3, Math.floor((bar.network.activeStrength || 0) / 25))
+            contentItem: RowLayout {
+                spacing: 6
+                MuteIcon {
+                    objectName: "muteIcon"
+                    visible: bar.audio.selected !== "" && bar.audio.muted
+                    color: bar.palette.buttonText
+                }
+                // Logo while Bluetooth is on, one dot per connected device.
+                BluetoothStatusIcon {
+                    objectName: "bluetoothStatusIcon"
+                    visible: bar.bluetooth.available && bar.bluetooth.powered
+                    connected: bar.bluetooth.connectedCount
+                    color: bar.palette.buttonText
+                }
+                WifiStatusIcon {
+                    objectName: "wifiStatusIcon"
+                    color: bar.palette.buttonText
+                    status: !bar.network.available || !bar.network.enabled ? "off"
+                        : bar.network.activeState === "connected" ? "connected"
+                        : bar.network.activeState === "connecting" ? "connecting"
+                        : "disconnected"
+                    // Same steps as 0-3 bars: <25 none, <50 one, <75 two, else three.
+                    bars: Math.min(3, Math.floor((bar.network.activeStrength || 0) / 25))
+                }
+                BatteryIcon {
+                    objectName: "batteryIcon"
+                    visible: bar.battery.present
+                    percentage: bar.battery.percentage
+                    color: bar.palette.buttonText
+                }
             }
         }
     }

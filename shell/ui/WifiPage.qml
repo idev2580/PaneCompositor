@@ -144,4 +144,18 @@ ColumnLayout {
             }
         }
     }
+    Button {
+        objectName: "hiddenNetworkButton"
+        visible: !hiddenForm.visible
+        enabled: wifiPage.network.enabled
+        text: qsTr("Hidden Network\u2026")
+        onClicked: hiddenForm.visible = true
+    }
+    HiddenNetworkForm {
+        id: hiddenForm
+        objectName: "hiddenNetworkForm"
+        visible: false
+        network: wifiPage.network
+        onCloseRequested: visible = false
+    }
 }

@@ -52,6 +52,10 @@ public slots:
 	// Activates the saved profile for ssid if one exists (password is
 	// ignored); otherwise creates a new profile with the password.
 	bool Connect(const QString& ssid, const QString& password);
+	// Joins a network that does not broadcast its SSID: activates the
+	// saved profile for ssid, or creates one marked hidden. security is
+	// "none", "psk" (WPA/WPA2 personal), "sae" (WPA3 personal) or "wep".
+	bool ConnectHidden(const QString& ssid, const QString& security, const QString& password);
 	bool Disconnect();
 	// SSID waiting for a password asked by NetworkManager (for example a
 	// network saved by Plasma, whose password Pane cannot read), or "".

@@ -9,6 +9,7 @@
 #include <NetworkManagerQt/ConnectionSettings>
 #include <NetworkManagerQt/Device>
 #include <NetworkManagerQt/Manager>
+#include <NetworkManagerQt/Settings>
 #include <NetworkManagerQt/Utils>
 #include <NetworkManagerQt/WirelessDevice>
 #include <NetworkManagerQt/WirelessNetwork>
@@ -523,6 +524,94 @@ bool NetworkService::Connect(const QString& ssid, const QString& password) {
 	watchCall(NetworkManager::addAndActivateConnection(
 				  settings.toMap(), device_->uni(), apPath),
 		QStringLiteral("adding connection for ") + ssid, ssid);
+	return true;
+}
+
+bool NetworkService::ConnectHidden(
+	const QString& ssid, const QString& security, const QString& password) {
+	if (!device_ || ssid.isEmpty() || ssid.toUtf8().size() > 32) {
+		return false;
+	}
+	static const QStringList securities{QStringLiteral("none"), QStringLiteral("psk"),
+		QStringLiteral("sae"), QStringLiteral("wep")};
+	if (!securities.contains(security)) {
+		return false;
+	}
+	const bool open = security == QStringLiteral("none");
+	if (!open && password.isEmpty()) {
+		return false;
+	}
+	failures_.remove(ssid);
+	scheduleNetworksChanged();
+	// No access point path ("/"): NetworkManager probe-scans for the SSID
+	// itself, which a network that does not broadcast its name needs.
+	// A profile saved for the SSID is reused. availableConnections() lists
+	// only profiles whose network is visible or marked hidden, so every
+	// saved profile is searched; one not marked hidden is marked first,
+	// otherwise NetworkManager would not probe for it.
+	for (const NetworkManager::Connection::Ptr& connection : NetworkManager::listConnections()) {
+		const auto wirelessSetting = connection->settings()
+										 ->setting(NetworkManager::Setting::Wireless)
+										 .dynamicCast<NetworkManager::WirelessSetting>();
+		if (!wirelessSetting || QString::fromUtf8(wirelessSetting->ssid()) != ssid) {
+			continue;
+		}
+		const QString path = connection->path();
+		const QString deviceUni = device_->uni();
+		const auto activate = [this, path, deviceUni, ssid] {
+			watchCall(NetworkManager::activateConnection(path, deviceUni, QStringLiteral("/")),
+				QStringLiteral("activating saved hidden connection for ") + ssid, ssid);
+		};
+		if (wirelessSetting->hidden()) {
+			activate();
+			return true;
+		}
+		// Carries no secrets, so NetworkManager keeps the stored ones.
+		NMVariantMapMap changed = connection->settings()->toMap();
+		QVariantMap wirelessMap = changed.value(QStringLiteral("802-11-wireless"));
+		wirelessMap.insert(QStringLiteral("hidden"), true);
+		changed.insert(QStringLiteral("802-11-wireless"), wirelessMap);
+		auto* watcher = new QDBusPendingCallWatcher{connection->update(changed), this};
+		connect(watcher, &QDBusPendingCallWatcher::finished, this,
+			[activate, ssid](QDBusPendingCallWatcher* finished) {
+				finished->deleteLater();
+				if (finished->isError()) {
+					qWarning() << "Network: marking" << ssid << "hidden failed:"
+							   << finished->error().message();
+				}
+				activate();
+			});
+		return true;
+	}
+	NetworkManager::ConnectionSettings settings{NetworkManager::ConnectionSettings::Wireless};
+	settings.setId(ssid);
+	settings.setUuid(NetworkManager::ConnectionSettings::createNewUuid());
+	const auto wireless = settings.setting(NetworkManager::Setting::Wireless)
+							  .dynamicCast<NetworkManager::WirelessSetting>();
+	wireless->setInitialized(true);
+	wireless->setSsid(ssid.toUtf8());
+	wireless->setMode(NetworkManager::WirelessSetting::Infrastructure);
+	wireless->setHidden(true);
+	if (!open) {
+		const auto secret = settings.setting(NetworkManager::Setting::WirelessSecurity)
+								.dynamicCast<NetworkManager::WirelessSecuritySetting>();
+		secret->setInitialized(true);
+		wireless->setSecurity(QStringLiteral("802-11-wireless-security"));
+		if (security == QStringLiteral("wep")) {
+			secret->setKeyMgmt(NetworkManager::WirelessSecuritySetting::Wep);
+			secret->setWepKeyType(wepKeyType(password));
+			secret->setWepKey0(password);
+		} else if (security == QStringLiteral("sae")) {
+			secret->setKeyMgmt(NetworkManager::WirelessSecuritySetting::SAE);
+			secret->setPsk(password);
+		} else {
+			secret->setKeyMgmt(NetworkManager::WirelessSecuritySetting::WpaPsk);
+			secret->setPsk(password);
+		}
+	}
+	watchCall(NetworkManager::addAndActivateConnection(
+				  settings.toMap(), device_->uni(), QStringLiteral("/")),
+		QStringLiteral("adding hidden connection for ") + ssid, ssid);
 	return true;
 }
 

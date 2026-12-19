@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -40,6 +41,8 @@ public:
 	[[nodiscard]] const QString& defaultSink() const { return defaultSink_; }
 	bool setVolume(const QString& sink, double fraction);
 	bool setMuted(const QString& sink, bool muted);
+	// Makes sink the server's default output (pa_context_set_default_sink).
+	bool setDefaultSink(const QString& sink);
 
 signals:
 	void readyChanged();
@@ -66,6 +69,9 @@ private:
 	bool refreshFailed_ = false;
 	// Channel volumes of each sink when it was last above 0 (Qt thread).
 	QHash<QString, QList<quint32>> lastAudible_;
+	// Sink the stream-restore entries are moved to (libpulse thread, under
+	// the mainloop lock).
+	QByteArray newDefaultSink_;
 	QString pendingDefault_;
 	int pendingReplies_{};
 	bool refreshAgain_{};

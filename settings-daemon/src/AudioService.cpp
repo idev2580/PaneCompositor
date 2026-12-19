@@ -42,6 +42,10 @@ QString AudioService::GetDefaultDevice() {
 	return client_->defaultSink();
 }
 
+bool AudioService::SetDefaultDevice(const QString& device) {
+	return client_->setDefaultSink(device);
+}
+
 double AudioService::GetVolume(const QString& device) {
 	for (const PulseAudioClient::Sink& sink : client_->sinks()) {
 		if (sink.name == device) {

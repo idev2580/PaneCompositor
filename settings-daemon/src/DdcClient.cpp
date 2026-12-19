@@ -166,7 +166,12 @@ void DdcClient::setBrightness(const QString& edid, double fraction) {
 	if (!target || !target->max) {
 		return;
 	}
-	const unsigned raw = BrightnessScale::toRaw(fraction, *target->max);
+	// Any brightness above 0 stays above 0 on monitors with few steps
+	// (the panel offers 1% at the lowest, D42).
+	unsigned raw = BrightnessScale::toRaw(fraction, *target->max);
+	if (fraction > 0.0 && raw == 0) {
+		raw = 1;
+	}
 	target->current = raw;
 	pendingWrites_.insert(edid, raw);
 	if (!writeTimer_->isActive()) {

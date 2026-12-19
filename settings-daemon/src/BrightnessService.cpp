@@ -9,8 +9,13 @@
 
 #include <QDebug>
 
+#include <algorithm>
+
 namespace pane::daemon {
 namespace {
+
+// Lowest brightness the panel can set (docs/design/ControlPanel.md D42).
+constexpr double minimumBrightness = 0.01;
 
 QString labelFor(const QString& output, const QVariantMap& info) {
 	const QString model = info.value(QStringLiteral("model")).toString();
@@ -107,11 +112,13 @@ void BrightnessService::restoreStored() {
 		if (restored_.contains(each.monitorId)) {
 			continue;
 		}
-		const std::optional<double> stored = store_->brightness(each.monitorId);
+		std::optional<double> stored = store_->brightness(each.monitorId);
 		if (!stored) {
 			restored_.insert(each.monitorId);
 			continue;
 		}
+		// A value stored before the 1% floor (D42) may be 0.
+		stored = std::max(*stored, minimumBrightness);
 		if (each.edid.isEmpty()) {
 			backlight_->setBrightness(*stored);
 			restored_.insert(each.monitorId);
@@ -170,6 +177,8 @@ bool BrightnessService::SetBrightness(const QString& output, double value) {
 	if (!found || value < 0.0 || value > 1.0) {
 		return false;
 	}
+	// The lowest brightness offered is 1%, never a dark screen (D42).
+	value = std::max(value, minimumBrightness);
 	const Entry target = *found;
 	if (target.edid.isEmpty()) {
 		if (!backlight_ || !backlight_->setBrightness(value)) {

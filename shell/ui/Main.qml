@@ -13,6 +13,7 @@ QtObject {
     required property var rotation
     required property var brightness
     required property var audio
+    required property var battery
     readonly property int barHeight: 44
     readonly property bool barOnTop: shellSettings.barPosition !== "bottom"
     onBarOnTopChanged: {
@@ -34,6 +35,9 @@ QtObject {
             applications: shell.applications
             windows: shell.windows
             network: shell.network
+            bluetooth: shell.bluetooth
+            audio: shell.audio
+            battery: shell.battery
             portrait: modelData.portrait
             positionTop: shell.barOnTop
             targetWidth: modelData.width
@@ -61,6 +65,50 @@ QtObject {
         rotation: shell.rotation
         brightness: shell.brightness
         audio: shell.audio
+    }
+    // A Wi-Fi password or Bluetooth pairing question waits for an answer
+    // with a timeout, so the panel opens on its page by itself (D46). A
+    // question on screen is not pushed away by the other kind; that one
+    // is shown once the first is answered.
+    readonly property string passwordRequest: network.passwordRequestSsid
+    readonly property var pairingRequest: bluetooth.pairingRequest
+    // Functions, not bindings: read inside a change handler, a binding
+    // may not have caught up yet.
+    function passwordPending() { return network.passwordRequestSsid !== "" }
+    function pairingPending() { return bluetooth.pairingRequest.address !== undefined }
+    onPasswordRequestChanged: passwordPending() ? showRequest("wifi") : showPendingRequest()
+    onPairingRequestChanged: pairingPending() ? showRequest("bluetooth") : showPendingRequest()
+    // A question kept waiting behind the other kind ("wifi"/"bluetooth").
+    property string queuedRequest: ""
+    // When the question in front is left without an answer (Back, closing
+    // the panel), the waiting one is shown instead of timing out unseen.
+    property Connections panelWatcher: Connections {
+        target: shell.controls
+        function onVisibleChanged() { Qt.callLater(shell.showQueuedRequest) }
+        function onPageChanged() { Qt.callLater(shell.showQueuedRequest) }
+    }
+    function showQueuedRequest() {
+        const queued = queuedRequest
+        if (queued === "" || (controls.visible && controls.currentPage() !== "")) return
+        queuedRequest = ""
+        if (queued === "wifi" ? passwordPending() : pairingPending()) showRequest(queued)
+    }
+    function showPendingRequest() {
+        if (passwordPending()) showRequest("wifi")
+        else if (pairingPending()) showRequest("bluetooth")
+    }
+    function showRequest(page) {
+        const showing = controls.visible ? controls.currentPage() : ""
+        const otherOpen = page === "wifi" ? showing === "bluetooth" && pairingPending()
+            : showing === "wifi" && passwordPending()
+        if (otherOpen) {
+            queuedRequest = page
+            return
+        }
+        if (queuedRequest === page) queuedRequest = ""
+        launcher.dismiss()
+        tasks.hide()
+        controls.openPage(page)
     }
     function toggleLauncher() {
         controls.hide()

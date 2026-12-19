@@ -28,6 +28,9 @@ public slots:
 	// label (s), default (b).
 	QList<QVariantMap> GetDevices();
 	QString GetDefaultDevice();
+	// Makes device the system's default output, as choosing a device in
+	// plasma-pa does; streams without their own choice follow it.
+	bool SetDefaultDevice(const QString& device);
 	// -1.0 for an unknown device.
 	double GetVolume(const QString& device);
 	bool SetVolume(const QString& device, double value);

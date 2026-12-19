@@ -6,6 +6,8 @@ namespace {
 constexpr int writeIntervalMs = 60;
 // Longer than one round trip of a write and the refresh it triggers.
 constexpr int settleMs = 300;
+// How long a chosen output may wait to become the default.
+constexpr int defaultWaitMs = 3000;
 }
 AudioControl::AudioControl(QObject* parent)
     : SettingsClient{QStringLiteral("Audio"), parent}, throttle_{new QTimer{this}}, settle_{new QTimer{this}} {
@@ -32,26 +34,29 @@ void AudioControl::reload() {
         devices_ = devices;
         Q_EMIT devicesChanged();
     }
-    bool selectedPresent = false;
     QString defaultDevice;
+    bool requestedPresent = false;
     for (const QVariant& each : std::as_const(devices_)) {
         const QVariantMap device = each.toMap();
         const QString name = device.value(QStringLiteral("device")).toString();
-        if (name == selected_) selectedPresent = true;
+        if (name == requestedDefault_) requestedPresent = true;
         if (device.value(QStringLiteral("default")).toBool()) defaultDevice = name;
     }
-    // Follow the sound server's default device until the user picks
-    // another one; fall back to it when the picked one goes away. Unlike
-    // plasma-pa, picking a device does not make it the default (D33).
-    if ((!selectedPresent || !userSelected_) && selected_ != defaultDevice) {
+    // The slider controls the default output. A device just chosen stays
+    // selected until the server reports it as default (or it goes away).
+    // The wait ends when the default changed (to the chosen device or,
+    // because something else decided, to another one) or the chosen
+    // device went away.
+    if (defaultDevice != defaultAtRequest_ || !requestedPresent) requestedDefault_.clear();
+    const QString wanted = requestedDefault_.isEmpty() ? defaultDevice : requestedDefault_;
+    if (selected_ != wanted) {
         // A slider value still waiting to be written belongs to the old device.
         if (throttle_->isActive()) {
             throttle_->stop();
             flush();
         }
-        selected_ = defaultDevice;
+        selected_ = wanted;
         settle_->stop();
-        userSelected_ = false;
         Q_EMIT selectedChanged();
     }
     readVolume();
@@ -73,22 +78,30 @@ void AudioControl::readVolume() {
     Q_EMIT volumeChanged();
 }
 void AudioControl::select(const QString& device) {
-    // Picking the device already shown changes nothing, so the slider
-    // keeps following the default device.
     if (device == selected_) return;
-    // Picking the default device means following the default again.
-    bool isDefault = false;
-    for (const QVariant& each : std::as_const(devices_)) {
-        const QVariantMap row = each.toMap();
-        if (row.value(QStringLiteral("device")).toString() == device)
-            isDefault = row.value(QStringLiteral("default")).toBool();
-    }
-    userSelected_ = !isDefault;
     // A slider value still waiting to be written belongs to the old device.
     if (throttle_->isActive()) {
         throttle_->stop();
         flush();
     }
+    if (!call("SetDefaultDevice", {device}).toBool()) return;
+    QString currentDefault;
+    for (const QVariant& each : std::as_const(devices_)) {
+        const QVariantMap row = each.toMap();
+        if (row.value(QStringLiteral("default")).toBool())
+            currentDefault = row.value(QStringLiteral("device")).toString();
+    }
+    requestedDefault_ = device;
+    defaultAtRequest_ = currentDefault;
+    // The sound server answers within milliseconds; if it never takes the
+    // choice, the slider goes back to the real default.
+    const quint64 request = ++defaultRequest_;
+    QTimer::singleShot(defaultWaitMs, this, [this, request] {
+        // Only for the latest choice: an older timer must not end a newer wait.
+        if (request != defaultRequest_ || requestedDefault_.isEmpty()) return;
+        requestedDefault_.clear();
+        reload();
+    });
     selected_ = device;
     // Settling concerns the old device's write, not this one.
     settle_->stop();
