@@ -65,7 +65,8 @@ add_executable(pane-compositor
     src/Popup.cpp
     src/ForeignToplevel.cpp
     src/Cursor.cpp
-    src/MaximizeGesture.cpp
+    src/SnapGesture.cpp
+    src/SnapLayout.cpp
     src/MaximizePreview.cpp
     src/WindowRestoreAnimation.cpp
     src/Touch.cpp
@@ -122,11 +123,17 @@ target_link_libraries(pane-compositor PRIVATE
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 if(BUILD_TESTING)
-    add_executable(pane-maximize-gesture-test
-        tests/MaximizeGestureTest.cpp src/MaximizeGesture.cpp)
-    target_compile_features(pane-maximize-gesture-test PRIVATE cxx_std_20)
-    target_include_directories(pane-maximize-gesture-test PRIVATE include)
-    add_test(NAME pane-maximize-gesture COMMAND pane-maximize-gesture-test)
+    add_executable(pane-snap-gesture-test
+        tests/SnapGestureTest.cpp src/SnapGesture.cpp)
+    target_compile_features(pane-snap-gesture-test PRIVATE cxx_std_20)
+    target_include_directories(pane-snap-gesture-test PRIVATE include)
+    add_test(NAME pane-snap-gesture COMMAND pane-snap-gesture-test)
+
+    add_executable(pane-snap-layout-test
+        tests/SnapLayoutTest.cpp src/SnapLayout.cpp)
+    target_compile_features(pane-snap-layout-test PRIVATE cxx_std_20)
+    target_include_directories(pane-snap-layout-test PRIVATE include)
+    add_test(NAME pane-snap-layout COMMAND pane-snap-layout-test)
 
     add_executable(pane-display-modes-test
         tests/DisplayModesTest.cpp src/DisplayModes.cpp)

@@ -435,6 +435,21 @@ void Server::focusSurface(wlr_surface* surface) {
 	}
 }
 
+std::vector<View*> Server::stackedViews() const {
+	std::vector<View*> stacked;
+	// Scene children are ordered bottom to top.
+	wlr_scene_node* node;
+	wl_list_for_each_reverse(node, &viewTree_->children, link) {
+		for (const auto& view : views_) {
+			if (view->sceneTree() && &view->sceneTree()->node == node) {
+				stacked.push_back(view.get());
+				break;
+			}
+		}
+	}
+	return stacked;
+}
+
 View* Server::viewForSurface(wlr_surface* surface) const noexcept {
 	if (!surface) {
 		return nullptr;

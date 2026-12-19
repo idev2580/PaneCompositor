@@ -104,6 +104,8 @@ public:
 	[[nodiscard]] wlr_surface* exclusiveKeyboardSurface() const noexcept;
 	void focusNext(View* current);
 	[[nodiscard]] View* viewForSurface(wlr_surface* surface) const noexcept;
+	// Views in stacking order, topmost first.
+	[[nodiscard]] std::vector<View*> stackedViews() const;
 	// Moves one mapped view matching app_id (and title when non-empty) to
 	// the center of its output. With several matches the focused one wins,
 	// otherwise the first. Returns false when nothing matched.

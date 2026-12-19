@@ -130,6 +130,16 @@ void Touch::handleMotion(wl_listener* listener, void* data) {
 	if (iterator == touch.points_.end()) {
 		return;
 	}
+	double lx = 0.0, ly = 0.0;
+	touch.server_.cursor().absoluteToLayout(touch.device_, event.x, event.y, lx, ly);
+	if (touch.server_.cursor().touchDriver() == iterator->second) {
+		// The finger drives a compositor move/resize. The client lost this
+		// touch when the grab began (xdg_toplevel.move/resize), and the
+		// window may be hidden behind its restore animation, so nothing
+		// below applies: only the grab follows the finger.
+		touch.server_.cursor().driveTouchGrab(lx, ly, event.time_msec);
+		return;
+	}
 	auto* point = wlr_seat_touch_get_point(touch.server_.seat(), iterator->second);
 	if (!point || !point->surface) {
 		return;
@@ -139,14 +149,9 @@ void Touch::handleMotion(wl_listener* listener, void* data) {
 		wlr_seat_touch_notify_cancel(touch.server_.seat(), point->client);
 		return;
 	}
-	double lx = 0.0, ly = 0.0;
-	touch.server_.cursor().absoluteToLayout(touch.device_, event.x, event.y, lx, ly);
 	wlr_seat_touch_notify_motion(touch.server_.seat(), event.time_msec,
 		iterator->second, lx - ox, ly - oy);
 	touch.server_.noteTouchPoint(iterator->second, point->client, lx, ly);
-	if (touch.server_.cursor().touchDriver() == iterator->second) {
-		touch.server_.cursor().driveTouchGrab(lx, ly, event.time_msec);
-	}
 }
 
 void Touch::handleUp(wl_listener* listener, void* data) {
@@ -188,9 +193,13 @@ void Touch::handleCancel(wl_listener* listener, void* data) {
 		touch.server_.cursor().cancelTouchGrab();
 	}
 	// A client cancellation also invalidates its other contacts. Drop their
-	// mappings without affecting contacts owned by other clients.
+	// mappings without affecting contacts owned by other clients. A finger
+	// still driving a grab has no client point (the client lost it when the
+	// grab began) but keeps its mapping so its touch-up ends the grab.
+	const auto driver = touch.server_.cursor().touchDriver();
 	for (auto it = touch.points_.begin(); it != touch.points_.end();) {
-		if (!wlr_seat_touch_get_point(touch.server_.seat(), it->second)) {
+		if (driver != it->second &&
+				!wlr_seat_touch_get_point(touch.server_.seat(), it->second)) {
 			touch.server_.forgetTouchPoint(it->second);
 			it = touch.points_.erase(it);
 		} else {

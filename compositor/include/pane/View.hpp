@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pane/SignalListener.hpp"
+#include "pane/SnapLayout.hpp"
 
 #include <memory>
 #include <cstdint>
@@ -42,6 +43,25 @@ public:
 	// Hides (true) or re-shows (false) a mapped view without unmapping it,
 	// so taskbars keep listing minimized windows.
 	void setMinimized(bool minimized);
+	// Places the view on one half of `output`'s work area (dragged to the
+	// left or right screen edge). The topmost window snapped to the other
+	// half of the same output becomes its partner: moving their shared edge
+	// resizes both. The partnership ends when either one is moved,
+	// minimized, closed, maximized or made fullscreen.
+	void snap(wlr_output* output, SnapSide side);
+	// The side the view is configured on, or none.
+	[[nodiscard]] std::optional<SnapSide> snapSide() const noexcept {
+		return configuredSnap_;
+	}
+	// The box snap(output, side) would give the view now.
+	[[nodiscard]] wlr_box snapArea(wlr_output* output, SnapSide side) const;
+	// Moves the inner edge of a snapped view, and its partner's, to layout
+	// x `edgeX`, keeping each window at least its minimum width.
+	void resizeSnap(double edgeX);
+	// True while a drag must first restore the view's normal size.
+	[[nodiscard]] bool restoresOnDrag() const noexcept {
+		return mapped_ && !fullscreen_ && (maximized_ || configuredSnap_);
+	}
 	void restoreForDrag(int x, int y);
 	void moveForDrag(int x, int y);
 	// Moves the view to the center of its output work area, restoring it
@@ -66,6 +86,18 @@ private:
 	bool initialize();
 	void configureLayout(bool force = true, wlr_output* preferredOutput = nullptr);
 	void applyPosition();
+	[[nodiscard]] bool managedLayout() const noexcept {
+		return maximized_ || fullscreen_ || configuredSnap_;
+	}
+	[[nodiscard]] wlr_output* layoutOutput() const;
+	// The left part's share of the width for this view on `side`: the
+	// partner's own share when it holds the left part.
+	[[nodiscard]] double snapLeftFraction(SnapSide side) const noexcept;
+	[[nodiscard]] View* findSnapPartner(wlr_output* output, SnapSide side) const;
+	[[nodiscard]] int minimumWidth() const noexcept;
+	void setTiledEdges(std::optional<SnapSide> side);
+	void anchorSnapped();
+	void unpairSnap() noexcept;
 
 	static void handleMap(wl_listener* listener, void* data);
 	static void handleUnmap(wl_listener* listener, void* data);
@@ -84,6 +116,16 @@ private:
 	bool maximized_{};
 	bool fullscreen_{};
 	bool minimized_{};
+	// Snap side asked for; maximize and fullscreen take precedence.
+	std::optional<SnapSide> snap_;
+	// Snap side last sent to the client.
+	std::optional<SnapSide> configuredSnap_;
+	// This view's share of the work-area width while snapped.
+	double snapFraction_{0.5};
+	View* snapPartner_{};
+	// Set while resizeSnap reconfigures the view that is being resized, so
+	// the configure does not end that resize grab.
+	bool keepGrab_{};
 	std::optional<wlr_box> restoreGeometry_;
 	std::optional<wlr_box> configuredArea_;
 	std::optional<wlr_box> pendingGeometry_;
