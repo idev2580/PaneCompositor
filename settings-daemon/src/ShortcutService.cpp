@@ -5,20 +5,32 @@
 
 #include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusServiceWatcher>
 #include <QDebug>
+#include <QMetaType>
+
+#include <optional>
 
 namespace pane::daemon {
 namespace {
 
-// a{sv} values arrive as the plain type for "as"; a QDBusArgument is
-// demarshalled in case a caller nests it differently.
-QStringList toKeyList(const QVariant& value) {
-	if (value.canConvert<QDBusArgument>()) {
-		return qdbus_cast<QStringList>(value.value<QDBusArgument>());
+// a{sv} values arrive as QStringList for "as"; a QDBusArgument is
+// demarshalled in case a caller nests it differently. Any other type is
+// rejected instead of being read as an empty list (which would clear the
+// action's keys).
+std::optional<QStringList> toKeyList(const QVariant& value) {
+	if (value.metaType() == QMetaType::fromType<QStringList>()) {
+		return value.toStringList();
 	}
-	return value.toStringList();
+	if (value.canConvert<QDBusArgument>()) {
+		const QDBusArgument argument = value.value<QDBusArgument>();
+		if (argument.currentSignature() == QStringLiteral("as")) {
+			return qdbus_cast<QStringList>(argument);
+		}
+	}
+	return std::nullopt;
 }
 
 } // namespace
@@ -41,12 +53,32 @@ ShortcutService::ShortcutService(
 
 void ShortcutService::applyStored() {
 	const QMap<QString, QStringList> stored = store_->shortcutOverrides();
-	if (stored.isEmpty()) {
+	if (stored.isEmpty() || client_->setOverrides(stored)) {
 		return;
 	}
-	if (!client_->setOverrides(stored)) {
-		qWarning() << "Compositor refused the stored shortcut keys;"
-				   << "defaults stay active";
+	// One bad entry (a hand-edited file, or a key that became reserved)
+	// must not block every other change: keep the entries the compositor
+	// accepts one by one, drop the rest and save.
+	qWarning() << "Compositor refused the stored shortcut keys;"
+			   << "applying them one by one";
+	QMap<QString, QStringList> accepted;
+	for (auto it = stored.constBegin(); it != stored.constEnd(); ++it) {
+		QMap<QString, QStringList> attempt = accepted;
+		attempt.insert(it.key(), it.value());
+		if (client_->setOverrides(attempt)) {
+			accepted = attempt;
+		} else {
+			qWarning() << "Dropping stored shortcut keys for" << it.key()
+					   << it.value();
+		}
+	}
+	if (!client_->setOverrides(accepted)) {
+		qWarning() << "Compositor refused the remaining shortcut keys";
+		return;
+	}
+	store_->setShortcutOverrides(accepted);
+	if (!store_->save()) {
+		qWarning() << "Failed to save shortcut keys";
 	}
 }
 
@@ -63,40 +95,74 @@ bool ShortcutService::SetShortcuts(const QVariantMap& changes) {
 	QMap<QString, QStringList> defaults;
 	for (const QVariantMap& action : actions) {
 		defaults.insert(action.value(QStringLiteral("id")).toString(),
-			toKeyList(action.value(QStringLiteral("default_keys"))));
+			toKeyList(action.value(QStringLiteral("default_keys")))
+				.value_or(QStringList{}));
 	}
-	QMap<QString, QStringList> overrides = store_->shortcutOverrides();
+	QMap<QString, QStringList> overrides = knownOnly(defaults);
 	for (auto it = changes.constBegin(); it != changes.constEnd(); ++it) {
 		if (!defaults.contains(it.key())) {
 			qWarning() << "SetShortcuts: unknown action" << it.key();
 			return false;
 		}
-		const QStringList keys = toKeyList(it.value());
-		if (keys == defaults.value(it.key())) {
+		const std::optional<QStringList> keys = toKeyList(it.value());
+		if (!keys) {
+			qWarning() << "SetShortcuts: keys for" << it.key()
+					   << "are not a string list";
+			return false;
+		}
+		if (*keys == defaults.value(it.key())) {
 			overrides.remove(it.key());
 		} else {
-			overrides.insert(it.key(), keys);
+			overrides.insert(it.key(), *keys);
 		}
 	}
 	return apply(overrides);
 }
 
 bool ShortcutService::ResetShortcut(const QString& id) {
-	QMap<QString, QStringList> overrides = store_->shortcutOverrides();
-	if (!overrides.contains(id)) {
-		return true;
+	bool ok = false;
+	const QList<QVariantMap> actions = client_->listActions(&ok);
+	if (!ok) {
+		return false;
 	}
+	QMap<QString, QStringList> defaults;
+	for (const QVariantMap& action : actions) {
+		defaults.insert(action.value(QStringLiteral("id")).toString(), {});
+	}
+	QMap<QString, QStringList> overrides = knownOnly(defaults);
 	overrides.remove(id);
 	return apply(overrides);
 }
 
+QMap<QString, QStringList> ShortcutService::knownOnly(
+	const QMap<QString, QStringList>& actions) const {
+	// Overrides for actions this compositor does not have (another build
+	// added them) are dropped from what is applied and stored.
+	QMap<QString, QStringList> overrides = store_->shortcutOverrides();
+	for (auto it = overrides.begin(); it != overrides.end();) {
+		if (actions.contains(it.key())) {
+			++it;
+		} else {
+			it = overrides.erase(it);
+		}
+	}
+	return overrides;
+}
+
 bool ShortcutService::StartCapture() {
+	const QString caller = calledFromDBus() ? message().service() : QString{};
 	if (!client_->startCapture()) {
 		return false;
 	}
 	stopWatchingCaller();
-	if (calledFromDBus()) {
-		captureWatcher_->addWatchedService(message().service());
+	if (caller.isEmpty()) {
+		return true;
+	}
+	captureWatcher_->addWatchedService(caller);
+	// The caller may have left before the watcher was set up.
+	if (!QDBusConnection::sessionBus().interface()->isServiceRegistered(caller)) {
+		CancelCapture();
+		return false;
 	}
 	return true;
 }

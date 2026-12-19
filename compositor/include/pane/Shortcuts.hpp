@@ -3,6 +3,7 @@
 #include "pane/ShortcutKey.hpp"
 #include "pane/ShortcutTable.hpp"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -25,9 +26,16 @@ public:
 	// A key that is not a modifier was pressed. Returns true when the key
 	// was used (by an action or by the capture) and must not reach clients.
 	bool handleKeyPress(const ShortcutKey& key);
-	// Modifier keys were released with no other key pressed since the
-	// first of them went down. Modifier keys always reach clients.
-	void handleModifierRelease(const ShortcutKey& key);
+	// Modifier-only shortcuts ("Super", docs/design/Shortcuts.md D1) are
+	// tracked here for the whole seat. A modifier key went down; `fresh`
+	// is true when no other key was down, which starts a new combination.
+	void handleModifierPress(std::uint32_t modifier, bool fresh);
+	// A modifier key went up: runs the modifier-only combination once if
+	// nothing cancelled it. Modifier keys always reach clients.
+	void handleModifierRelease();
+	// Any other input (a key that is not a modifier, a pointer button or
+	// scroll, a touch) cancels the pending modifier-only combination.
+	void cancelModifierOnly() noexcept { modifierOnlyArmed_ = false; }
 
 	[[nodiscard]] const ShortcutTable& table() const noexcept {
 		return table_;
@@ -49,6 +57,8 @@ private:
 	Server& server_;
 	ShortcutTable table_;
 	bool capturing_{};
+	std::uint32_t modifierOnlyKeys_{};
+	bool modifierOnlyArmed_{};
 };
 
 } // namespace pane

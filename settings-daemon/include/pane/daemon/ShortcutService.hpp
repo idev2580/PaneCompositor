@@ -2,6 +2,8 @@
 
 #include <QDBusContext>
 #include <QList>
+#include <QMap>
+#include <QStringList>
 #include <QObject>
 #include <QString>
 #include <QVariantMap>
@@ -45,6 +47,9 @@ private:
 	void stopWatchingCaller();
 	void handleCallerGone(const QString& name);
 	bool apply(const QMap<QString, QStringList>& overrides);
+	// The stored overrides limited to the action IDs in `actions`.
+	[[nodiscard]] QMap<QString, QStringList> knownOnly(
+		const QMap<QString, QStringList>& actions) const;
 
 	ShortcutClient* client_;
 	SettingsStore* store_;

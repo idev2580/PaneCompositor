@@ -17,7 +17,22 @@ bool Shortcuts::handleKeyPress(const ShortcutKey& key) {
 	return run(key);
 }
 
-void Shortcuts::handleModifierRelease(const ShortcutKey& key) {
+void Shortcuts::handleModifierPress(std::uint32_t modifier, bool fresh) {
+	if (fresh) {
+		modifierOnlyKeys_ = modifier;
+		modifierOnlyArmed_ = true;
+	} else if (modifierOnlyArmed_) {
+		modifierOnlyKeys_ |= modifier;
+	}
+}
+
+void Shortcuts::handleModifierRelease() {
+	if (!modifierOnlyArmed_) {
+		return;
+	}
+	// One shot: releasing the remaining modifiers does not fire again.
+	modifierOnlyArmed_ = false;
+	const ShortcutKey key{modifierOnlyKeys_, 0};
 	if (capturing_) {
 		finishCapture(key);
 		return;
@@ -47,6 +62,7 @@ bool Shortcuts::startCapture() {
 		return false;
 	}
 	capturing_ = true;
+	modifierOnlyArmed_ = false;
 	wlr_log(WLR_INFO, "Shortcut key capture started");
 	return true;
 }

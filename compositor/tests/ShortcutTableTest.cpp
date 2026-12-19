@@ -73,6 +73,10 @@ void testParse() {
 		"A modifier keysym is not a key");
 	require(key("Ctrl+Alt+F3").reserved(), "Ctrl+Alt+F3 is reserved");
 	require(!key("Ctrl+Alt+F13").reserved(), "Only F1..F12 are reserved");
+	require(key("Ctrl+Alt+Super+F1").reserved(),
+		"Super does not stop the keymap's VT switch");
+	require(!key("Ctrl+Alt+Shift+F1").reserved(),
+		"Shift turns the VT switch off in the keymap");
 	require(!key("Alt+F3").reserved(), "Alt+F3 is not reserved");
 	require(ShortcutKey::modifierForKeysym(XKB_KEY_Super_R) == Modifier::super,
 		"Super_R is the Super modifier");

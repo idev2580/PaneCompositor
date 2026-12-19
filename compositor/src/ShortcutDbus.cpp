@@ -213,24 +213,30 @@ int ShortcutDbus::methodSetOverrides(sd_bus_message* message, void* userdata,
 		self.server_.shortcuts().setOverrides(overrides, &detail);
 	if (result != ShortcutTable::Result::ok) {
 		wlr_log(WLR_INFO, "Rejected shortcut overrides: %s", detail.c_str());
+		// The error message carries the reason to the daemon's log.
+		return failInvalidArgs(retError, detail.c_str());
 	}
-	return sd_bus_reply_method_return(message, "b",
-		result == ShortcutTable::Result::ok ? 1 : 0);
+	return sd_bus_reply_method_return(message, "b", 1);
 }
 
 int ShortcutDbus::methodStartCapture(sd_bus_message* message, void* userdata,
 	sd_bus_error* retError) {
 	static_cast<void>(retError);
 	auto& self = *static_cast<ShortcutDbus*>(userdata);
-	if (!self.server_.shortcuts().startCapture()) {
+	if (self.server_.shortcuts().capturing()) {
 		return sd_bus_reply_method_return(message, "b", 0);
 	}
+	// Watch the caller before the capture starts, so a failure here never
+	// leaves a capture without a watcher.
 	sd_bus_track* track{};
 	if (sd_bus_track_new(self.bus_, &track, &ShortcutDbus::handleCallerGone,
 			&self) < 0 ||
 		sd_bus_track_add_sender(track, message) < 0) {
 		sd_bus_track_unref(track);
-		self.server_.shortcuts().cancelCapture();
+		return sd_bus_reply_method_return(message, "b", 0);
+	}
+	if (!self.server_.shortcuts().startCapture()) {
+		sd_bus_track_unref(track);
 		return sd_bus_reply_method_return(message, "b", 0);
 	}
 	self.releaseTrack();

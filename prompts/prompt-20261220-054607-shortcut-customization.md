@@ -24,7 +24,7 @@
 
 설계: `docs/design/Shortcuts.md`
 
-1. 컴포지터: `ShortcutKey`(키 문자열 해석·생성), `ShortcutActions`(동작 목록과 기본값), `ShortcutTable`(현재 키와 검색), `ShortcutCapture`(키 캡처), `ShortcutDbus`(`org.pane.Compositor.Shortcuts`). `Keyboard::handleShortcut`의 고정 코드를 표 검색으로 바꾼다.
+1. 컴포지터: `ShortcutKey`(키 문자열 해석·생성), `ShortcutActions`(동작 목록과 기본값), `ShortcutTable`(현재 키와 검색), `Shortcuts`(동작 실행, Win 단독 처리, 키 캡처), `ShortcutDbus`(`org.pane.Compositor.Shortcuts`). `Keyboard::handleShortcut`의 고정 코드를 표 검색으로 바꾼다.
 2. 데몬: `SettingsStore`에 `"shortcuts"` 구역, `ShortcutClient`(컴포지터 호출), `ShortcutService`(`org.pane.Settings.Shortcuts`), 시작 시 저장값 적용.
 3. 설정앱: `ShortcutSettingsClient`, 사이드바 "Shortcuts", `ShortcutsDetail.qml` (아이콘 버튼만).
 4. 테스트: 키 문자열, 표 검증, 저장소.

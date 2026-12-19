@@ -73,7 +73,14 @@ xkb_keysym_t keysymFromName(std::string_view name) {
 } // namespace
 
 bool ShortcutKey::reserved() const noexcept {
-	return modifiers == (ShortcutModifier::ctrl | ShortcutModifier::alt) &&
+	// The keymap's CTRL+ALT key type turns F1..F12 into XF86Switch_VT_<N>
+	// whenever Ctrl and Alt are down without Shift; other modifiers such
+	// as Super do not change that, so those combinations never reach the
+	// shortcut table either.
+	constexpr std::uint32_t ctrlAlt =
+		ShortcutModifier::ctrl | ShortcutModifier::alt;
+	return (modifiers & ctrlAlt) == ctrlAlt &&
+		(modifiers & ShortcutModifier::shift) == 0U &&
 		keysym >= XKB_KEY_F1 && keysym <= XKB_KEY_F12;
 }
 

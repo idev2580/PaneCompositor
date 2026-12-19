@@ -3,6 +3,7 @@
 #include "pane/Server.hpp"
 #include "pane/CursorShapeFallbacks.hpp"
 #include "pane/PointerGestures.hpp"
+#include "pane/Shortcuts.hpp"
 #include "pane/MaximizePreview.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
@@ -328,6 +329,8 @@ void Cursor::handleMotionAbsolute(wl_listener* listener, void* data) {
 void Cursor::handleButton(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_button_event*>(data);
+	// Win+click must not open the launcher on Win's release (Shortcuts D1).
+	cursor.server_.shortcuts().cancelModifierOnly();
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) cursor.lastPressedButton_ = event->button;
 	wlr_seat_pointer_notify_button(cursor.server_.seat(), event->time_msec,
 		event->button, event->state);
@@ -350,6 +353,7 @@ void Cursor::handleButton(wl_listener* listener, void* data) {
 void Cursor::handleAxis(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_axis_event*>(data);
+	cursor.server_.shortcuts().cancelModifierOnly();
 	wlr_seat_pointer_notify_axis(cursor.server_.seat(), event->time_msec,
 		event->orientation, event->delta, event->delta_discrete,
 		event->source, event->relative_direction);

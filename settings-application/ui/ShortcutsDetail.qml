@@ -7,7 +7,8 @@ import org.kde.kirigami as Kirigami
 // Every action shows its keys; a key is added by pressing it while the
 // compositor captures, removed with the delete button next to it, and the
 // reset button restores the defaults. A key used by another action can be
-// moved here after confirmation. Every button carries an icon.
+// moved here after confirmation, and resetting takes a default key back
+// from another action after confirmation. Every button carries an icon.
 Kirigami.ScrollablePage {
     id: root
 
@@ -17,9 +18,9 @@ Kirigami.ScrollablePage {
 
     // Action the running capture adds a key to.
     property string captureTarget: ""
-    // Pending move: the key and the action that owns it now.
-    property string moveKey: ""
-    property string moveFrom: ""
+    // Changes waiting for the user's confirmation in confirmDialog.
+    property var pendingChanges: null
+    property string confirmText: ""
     property string message: ""
 
     signal backClicked
@@ -92,37 +93,81 @@ Kirigami.ScrollablePage {
         }
     }
 
+    // A copy as a JS array: QStringList values from C++ are sequence
+    // objects, which concat() does not spread.
+    function keysOf(action) {
+        return Array.from(action.keys)
+    }
+
+    function askConfirm(text, changes) {
+        root.confirmText = text
+        root.pendingChanges = changes
+        confirmDialog.open()
+    }
+
     function addKey(id, key) {
         const action = actionById(id)
-        if (!action || action.keys.indexOf(key) >= 0)
+        if (!action)
             return
-        const owner = ownerOf(key)
-        if (owner) {
-            root.moveKey = key
-            root.moveFrom = owner.id
-            moveDialog.open()
+        const keys = keysOf(action)
+        if (keys.indexOf(key) >= 0) {
+            root.message = qsTr("%1 is already set for \"%2\".")
+                .arg(root.displayKey(key)).arg(action.label)
             return
         }
         const changes = {}
-        changes[id] = action.keys.concat([key])
+        changes[id] = keys.concat([key])
+        const owner = ownerOf(key)
+        if (owner) {
+            changes[owner.id] = keysOf(owner).filter(function (existing) {
+                return existing !== key
+            })
+            askConfirm(qsTr("%1 is used by \"%2\". Move it to \"%3\"?")
+                           .arg(root.displayKey(key)).arg(owner.label).arg(action.label),
+                       changes)
+            return
+        }
         if (!root.shortcutClient.setShortcuts(changes))
             root.message = qsTr("The key could not be set.")
     }
 
-    function confirmMove() {
-        const target = actionById(root.captureTarget)
-        const owner = actionById(root.moveFrom)
-        if (target && owner) {
-            const changes = {}
-            changes[owner.id] = owner.keys.filter(function (key) {
-                return key !== root.moveKey
+    // A default key that another action took stays there unless the user
+    // moves it back.
+    function resetKeys(id) {
+        const action = actionById(id)
+        if (!action)
+            return
+        const defaults = Array.from(action.default_keys)
+        const changes = {}
+        const taken = []
+        const owners = []
+        defaults.forEach(function (key) {
+            const owner = ownerOf(key)
+            if (!owner || owner.id === id)
+                return
+            const remaining = changes[owner.id] !== undefined ? changes[owner.id] : keysOf(owner)
+            changes[owner.id] = remaining.filter(function (existing) {
+                return existing !== key
             })
-            changes[target.id] = target.keys.concat([root.moveKey])
-            if (!root.shortcutClient.setShortcuts(changes))
-                root.message = qsTr("The key could not be moved.")
+            taken.push(root.displayKey(key))
+            if (owners.indexOf(owner.label) < 0)
+                owners.push(owner.label)
+        })
+        if (taken.length === 0) {
+            if (!root.shortcutClient.resetShortcut(id))
+                root.message = qsTr("The keys could not be reset.")
+            return
         }
-        root.moveKey = ""
-        root.moveFrom = ""
+        changes[id] = defaults
+        askConfirm(qsTr("%1 is used by \"%2\". Move it back to \"%3\"?")
+                       .arg(taken.join(", ")).arg(owners.join("\", \"")).arg(action.label),
+                   changes)
+    }
+
+    function confirmPending() {
+        if (root.pendingChanges && !root.shortcutClient.setShortcuts(root.pendingChanges))
+            root.message = qsTr("The keys could not be changed.")
+        root.pendingChanges = null
     }
 
     function removeKey(id, key) {
@@ -130,10 +175,17 @@ Kirigami.ScrollablePage {
         if (!action)
             return
         const changes = {}
-        changes[id] = action.keys.filter(function (existing) {
+        changes[id] = keysOf(action).filter(function (existing) {
             return existing !== key
         })
-        root.shortcutClient.setShortcuts(changes)
+        if (!root.shortcutClient.setShortcuts(changes))
+            root.message = qsTr("The key could not be removed.")
+    }
+
+    // Leaving the page must not leave the compositor reading keys.
+    Component.onDestruction: {
+        if (root.shortcutClient.capturing)
+            root.shortcutClient.cancelCapture()
     }
 
     Connections {
@@ -144,6 +196,7 @@ Kirigami.ScrollablePage {
                 root.captureTarget = ""
                 return
             }
+            root.message = ""
             if (root.reserved(key)) {
                 root.message = qsTr("%1 is reserved for switching virtual consoles.")
                     .arg(root.displayKey(key))
@@ -160,7 +213,9 @@ Kirigami.ScrollablePage {
             objectName: "shortcutMessage"
             Layout.fillWidth: true
             type: Kirigami.MessageType.Warning
+            showCloseButton: true
             visible: root.message !== ""
+            onVisibleChanged: if (!visible) root.message = ""
             text: root.message
         }
 
@@ -209,7 +264,10 @@ Kirigami.ScrollablePage {
                         text: qsTr("Reset to default")
                         enabled: root.shortcutClient.available && !root.shortcutClient.capturing
                                  && !root.sameKeys(row.modelData.keys, row.modelData.default_keys)
-                        onClicked: root.shortcutClient.resetShortcut(row.modelData.id)
+                        onClicked: {
+                            root.message = ""
+                            root.resetKeys(row.modelData.id)
+                        }
                         ToolTip.visible: hovered
                         ToolTip.text: text
                     }
@@ -227,6 +285,8 @@ Kirigami.ScrollablePage {
 
                             objectName: "keyChip-" + row.modelData.id + "-" + modelData
                             text: root.displayKey(modelData)
+                            // Only the close button (its own icon) is clickable.
+                            interactive: false
                             checkable: false
                             closable: true
                             enabled: !root.shortcutClient.capturing
@@ -253,7 +313,7 @@ Kirigami.ScrollablePage {
                             text: qsTr("Press the new key combination…")
                         }
                         ToolButton {
-                            objectName: "cancelCapture"
+                            objectName: "cancelCapture-" + row.modelData.id
                             icon.name: "dialog-cancel"
                             display: AbstractButton.IconOnly
                             text: qsTr("Cancel")
@@ -273,35 +333,29 @@ Kirigami.ScrollablePage {
     }
 
     Kirigami.PromptDialog {
-        id: moveDialog
+        id: confirmDialog
 
-        objectName: "moveKeyDialog"
+        objectName: "confirmDialog"
         title: qsTr("Key already in use")
-        subtitle: {
-            const owner = root.actionById(root.moveFrom)
-            const target = root.actionById(root.captureTarget)
-            return qsTr("%1 is used by \"%2\". Move it to \"%3\"?")
-                .arg(root.displayKey(root.moveKey))
-                .arg(owner ? owner.label : "")
-                .arg(target ? target.label : "")
-        }
+        subtitle: root.confirmText
         standardButtons: Kirigami.Dialog.NoButton
+        onRejected: root.pendingChanges = null
         customFooterActions: [
             Kirigami.Action {
+                objectName: "confirmMove"
                 text: qsTr("Move")
                 icon.name: "dialog-ok-apply"
                 onTriggered: {
-                    root.confirmMove()
-                    moveDialog.close()
+                    root.confirmPending()
+                    confirmDialog.close()
                 }
             },
             Kirigami.Action {
                 text: qsTr("Cancel")
                 icon.name: "dialog-cancel"
                 onTriggered: {
-                    root.moveKey = ""
-                    root.moveFrom = ""
-                    moveDialog.close()
+                    root.pendingChanges = null
+                    confirmDialog.close()
                 }
             }
         ]

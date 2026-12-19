@@ -52,6 +52,8 @@ private slots:
 private:
 	void setAvailable(bool available);
 	void setCapturing(bool capturing);
+	// Ends a running capture and reports it as cancelled.
+	void endCapture();
 
 	QDBusInterface* iface_{nullptr};
 	QVariantList shortcuts_;

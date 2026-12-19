@@ -35,7 +35,8 @@ struct ShortcutKey {
 	bool operator==(const ShortcutKey&) const = default;
 
 	[[nodiscard]] bool modifierOnly() const noexcept { return keysym == 0; }
-	// Ctrl+Alt+F1..F12 switch virtual terminals and cannot be rebound
+	// Ctrl+Alt+F1..F12 (with or without Super, not with Shift) switch
+	// virtual terminals and cannot be rebound
 	// (docs/design/Shortcuts.md D2).
 	[[nodiscard]] bool reserved() const noexcept;
 	[[nodiscard]] std::string toString() const;

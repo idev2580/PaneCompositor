@@ -31,6 +31,8 @@ private:
 	// The keysym of the key at shift level 0 in its active layout, so a
 	// shortcut matches the same key whatever modifiers are held.
 	[[nodiscard]] std::uint32_t baseKeysym(std::uint32_t keycode) const;
+	// Whether a key other than `keycode` that is not a modifier is down.
+	[[nodiscard]] bool otherKeyHeld(std::uint32_t keycode) const;
 	// Returns true when the press was used by a shortcut.
 	bool handlePress(std::uint32_t keycode);
 	void handleRelease(std::uint32_t keycode);
@@ -43,10 +45,6 @@ private:
 	wlr_input_device* device_{};
 	wlr_keyboard* keyboard_{};
 	std::array<bool, KEY_MAX + 1> suppressedKeys_{};
-	// Modifier-only shortcuts ("Super"): the modifiers pressed since all
-	// modifiers were up, valid until any other key goes down.
-	std::uint32_t modifierOnlyKeys_{};
-	bool modifierOnlyValid_{};
 	SignalListener modifiersListener_;
 	SignalListener keyListener_;
 	SignalListener destroyListener_;

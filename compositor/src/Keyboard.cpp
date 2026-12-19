@@ -80,12 +80,26 @@ std::uint32_t Keyboard::baseKeysym(std::uint32_t keycode) const {
 	return xkb_keysym_to_lower(symbols[0]);
 }
 
+bool Keyboard::otherKeyHeld(std::uint32_t keycode) const {
+	// wlroots adds the key to keycodes before emitting its key event.
+	for (std::size_t index = 0; index < keyboard_->num_keycodes; ++index) {
+		const std::uint32_t held = keyboard_->keycodes[index];
+		if (held != keycode &&
+				ShortcutKey::modifierForKeysym(baseKeysym(held)) == 0U) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool Keyboard::handlePress(std::uint32_t keycode) {
+	Shortcuts& shortcuts = server_.shortcuts();
 	const xkb_keysym_t* symbols = nullptr;
 	const int count = xkb_state_key_get_syms(keyboard_->xkb_state,
 		keycode + 8, &symbols);
 	for (int index = 0; index < count; ++index) {
 		if (handleVtSwitch(symbols[index])) {
+			shortcuts.cancelModifierOnly();
 			return true;
 		}
 	}
@@ -96,30 +110,21 @@ bool Keyboard::handlePress(std::uint32_t keycode) {
 		wlr_keyboard_get_modifiers(keyboard_) & shortcutModifierMask;
 	const std::uint32_t modifier = ShortcutKey::modifierForKeysym(keysym);
 	if (modifier != 0U) {
-		if (held == 0U) {
-			modifierOnlyKeys_ = modifier;
-			modifierOnlyValid_ = true;
-		} else if (modifierOnlyValid_) {
-			modifierOnlyKeys_ |= modifier;
-		}
+		shortcuts.handleModifierPress(
+			modifier, held == 0U && !otherKeyHeld(keycode));
 		return false;
 	}
-	modifierOnlyValid_ = false;
+	shortcuts.cancelModifierOnly();
 	if (keysym == XKB_KEY_NoSymbol) {
 		return false;
 	}
-	return server_.shortcuts().handleKeyPress(ShortcutKey{held, keysym});
+	return shortcuts.handleKeyPress(ShortcutKey{held, keysym});
 }
 
 void Keyboard::handleRelease(std::uint32_t keycode) {
-	if (ShortcutKey::modifierForKeysym(baseKeysym(keycode)) == 0U ||
-			!modifierOnlyValid_) {
-		return;
+	if (ShortcutKey::modifierForKeysym(baseKeysym(keycode)) != 0U) {
+		server_.shortcuts().handleModifierRelease();
 	}
-	// One shot: releasing the remaining modifiers does not fire again.
-	modifierOnlyValid_ = false;
-	server_.shortcuts().handleModifierRelease(
-		ShortcutKey{modifierOnlyKeys_, XKB_KEY_NoSymbol});
 }
 
 void Keyboard::handleModifiers(wl_listener* listener, void* data) {
@@ -139,20 +144,21 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 		if (handled && event->keycode <= KEY_MAX) {
 			keyboard.suppressedKeys_[event->keycode] = true;
 		}
-	} else {
-		if (event->keycode <= KEY_MAX &&
-				keyboard.suppressedKeys_[event->keycode]) {
-			keyboard.suppressedKeys_[event->keycode] = false;
-			handled = true;
-		}
-		// The release is still delivered (unless its press was used) so
-		// clients that saw the modifier go down also see it go up.
-		keyboard.handleRelease(event->keycode);
+	} else if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
+			event->keycode <= KEY_MAX &&
+			keyboard.suppressedKeys_[event->keycode]) {
+		keyboard.suppressedKeys_[event->keycode] = false;
+		handled = true;
 	}
 	if (!handled) {
 		wlr_seat_set_keyboard(keyboard.server_.seat(), keyboard.keyboard_);
 		wlr_seat_keyboard_notify_key(keyboard.server_.seat(),
 			event->time_msec, event->keycode, event->state);
+	}
+	// A modifier-only shortcut runs after the release reached the client
+	// that saw the press, in case the action moves keyboard focus.
+	if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED) {
+		keyboard.handleRelease(event->keycode);
 	}
 }
 

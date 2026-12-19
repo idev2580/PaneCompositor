@@ -56,8 +56,10 @@ void ShortcutSettingsClient::refresh() {
 			toKeyList(action.value(QStringLiteral("keys"))));
 		shortcuts.append(action);
 	}
-	shortcuts_ = shortcuts;
-	emit shortcutsChanged();
+	if (shortcuts_ != shortcuts) {
+		shortcuts_ = shortcuts;
+		emit shortcutsChanged();
+	}
 	// An empty list means the daemon answered but the compositor did not.
 	setAvailable(!shortcuts_.isEmpty());
 }
@@ -96,7 +98,16 @@ bool ShortcutSettingsClient::startCapture() {
 
 void ShortcutSettingsClient::cancelCapture() {
 	iface_->call(QStringLiteral("CancelCapture"));
-	setCapturing(false);
+	endCapture();
+}
+
+void ShortcutSettingsClient::endCapture() {
+	// The daemon's Captured("") for this cancel arrives after capturing_ is
+	// already false and is ignored, so report the cancel here.
+	if (capturing_) {
+		setCapturing(false);
+		emit captured(QString{});
+	}
 }
 
 void ShortcutSettingsClient::onShortcutsChanged() {
@@ -116,7 +127,7 @@ void ShortcutSettingsClient::onServiceOwnerChanged(const QString& name,
 	static_cast<void>(oldOwner);
 	static_cast<void>(newOwner);
 	if (name == QString::fromLatin1(serviceName)) {
-		setCapturing(false);
+		endCapture();
 		refresh();
 	}
 }
