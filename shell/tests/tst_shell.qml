@@ -997,17 +997,19 @@ TestCase {
     // Requirement 23: the colour scheme setting switches every panel live.
     function test_colorSchemeFollowsSetting() {
         verify(Theme.dark)
-        const darkBackground = Theme.background
-        compare(shell.topBar.color, darkBackground)
+        // A string copy: a color read from a property stays a live
+        // reference to that property in Qt 6, so it would change along.
+        const darkBackground = Theme.background.toString()
+        verify(Qt.colorEqual(shell.topBar.color, darkBackground))
         shellSettings.colorScheme = "light"
         verify(!Theme.dark)
         verify(!Qt.colorEqual(Theme.background, darkBackground))
-        compare(shell.topBar.color, Theme.background)
-        compare(shell.controls.palette.button, Theme.surface)
-        compare(shell.controls.palette.dark, Theme.accent)
+        verify(Qt.colorEqual(shell.topBar.color, Theme.background))
+        verify(Qt.colorEqual(shell.controls.palette.button, Theme.surface))
+        verify(Qt.colorEqual(shell.controls.palette.dark, Theme.accent))
         shellSettings.colorScheme = "dark"
         verify(Theme.dark)
-        compare(shell.topBar.color, darkBackground)
+        verify(Qt.colorEqual(shell.topBar.color, darkBackground))
     }
     function test_revealAndMatchingColors() {
         shell.toggleLauncher()
