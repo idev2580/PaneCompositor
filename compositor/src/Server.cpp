@@ -152,10 +152,11 @@ bool Server::createProtocolGlobals() {
 	foreignToplevelManager_ = wlr_foreign_toplevel_manager_v1_create(display_);
 	compositor_ = wlr_compositor_create(display_, 6, renderer_);
 	subcompositor_ = wlr_subcompositor_create(display_);
+	viewporter_ = wlr_viewporter_create(display_);
 	dataDeviceManager_ = wlr_data_device_manager_create(display_);
 	xdgShell_ = wlr_xdg_shell_create(display_, 6);
 	layerShell_ = wlr_layer_shell_v1_create(display_, 5);
-	return foreignToplevelManager_ && compositor_ && subcompositor_ && dataDeviceManager_ && xdgShell_ &&
+	return foreignToplevelManager_ && compositor_ && subcompositor_ && viewporter_ && dataDeviceManager_ && xdgShell_ &&
 		layerShell_;
 }
 
