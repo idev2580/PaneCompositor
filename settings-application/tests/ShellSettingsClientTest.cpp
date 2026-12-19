@@ -19,15 +19,18 @@ void ShellSettingsClientTest::missingDaemon() {
 	QCOMPARE(client.barPosition(), QStringLiteral("top"));
 	QCOMPARE(client.barMonitors(), QStringLiteral("primary"));
 	QCOMPARE(client.colorScheme(), QStringLiteral("dark"));
+	QCOMPARE(client.mainColor(), QStringLiteral("purple"));
 	QVERIFY(!client.setBarPosition(QStringLiteral("bottom")));
 	QVERIFY(!client.setBarMonitors(QStringLiteral("all")));
 	QVERIFY(!client.setColorScheme(QStringLiteral("light")));
+	QVERIFY(!client.setMainColor(QStringLiteral("blue")));
 	client.refresh();
 	QVERIFY(!client.available());
 	// Failed applies keep the last known values for display.
 	QCOMPARE(client.barPosition(), QStringLiteral("top"));
 	QCOMPARE(client.barMonitors(), QStringLiteral("primary"));
 	QCOMPARE(client.colorScheme(), QStringLiteral("dark"));
+	QCOMPARE(client.mainColor(), QStringLiteral("purple"));
 }
 
 QTEST_MAIN(ShellSettingsClientTest)

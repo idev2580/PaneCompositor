@@ -140,6 +140,7 @@ TestCase {
         property string barPosition: "top"
         property string barMonitors: "primary"
         property string colorScheme: "dark"
+        property string mainColor: "purple"
         property bool available: true
 
         function refresh() {
@@ -154,6 +155,10 @@ TestCase {
         }
         function setColorScheme(scheme) {
             colorScheme = scheme
+            return true
+        }
+        function setMainColor(color) {
+            mainColor = color
             return true
         }
     }
@@ -261,6 +266,7 @@ TestCase {
         fakeShellClient.barPosition = "top"
         fakeShellClient.barMonitors = "primary"
         fakeShellClient.colorScheme = "dark"
+        fakeShellClient.mainColor = "purple"
         fakeShellClient.available = true
         appWin.currentCategory = ""
         appWin.rebuildPages()
@@ -356,6 +362,12 @@ TestCase {
         scheme.currentIndex = 1
         scheme.activated(scheme.currentIndex)
         tryCompare(fakeShellClient, "colorScheme", "light")
+        const mainColor = findChild(detailPage(), "mainColorCombo")
+        verify(mainColor !== null)
+        compare(mainColor.currentValue, "purple")
+        mainColor.currentIndex = 1
+        mainColor.activated(mainColor.currentIndex)
+        tryCompare(fakeShellClient, "mainColor", "blue")
         shoot("wide-shell.png")
     }
 

@@ -8,6 +8,7 @@ namespace {
 constexpr const char* barPositionKey = "bar_position";
 constexpr const char* barMonitorsKey = "bar_monitors";
 constexpr const char* colorSchemeKey = "color_scheme";
+constexpr const char* mainColorKey = "main_color";
 
 bool isValidPosition(const QString& position) {
 	return position == QStringLiteral("top") ||
@@ -22,6 +23,11 @@ bool isValidMonitors(const QString& monitors) {
 bool isValidColorScheme(const QString& scheme) {
 	return scheme == QStringLiteral("dark") ||
 		scheme == QStringLiteral("light");
+}
+
+bool isValidMainColor(const QString& color) {
+	return color == QStringLiteral("purple") ||
+		color == QStringLiteral("blue");
 }
 
 } // namespace
@@ -79,6 +85,24 @@ bool ShellService::SetColorScheme(const QString& scheme) {
 		QVariantMap{{QString::fromLatin1(colorSchemeKey), scheme}});
 	store_->save();
 	emit ColorSchemeChanged();
+	return true;
+}
+
+QString ShellService::GetMainColor() {
+	const QString color = store_->shellConfig()
+		.value(QString::fromLatin1(mainColorKey), QStringLiteral("purple"))
+		.toString();
+	return isValidMainColor(color) ? color : QStringLiteral("purple");
+}
+
+bool ShellService::SetMainColor(const QString& color) {
+	if (!isValidMainColor(color)) {
+		return false;
+	}
+	store_->updateShellConfig(
+		QVariantMap{{QString::fromLatin1(mainColorKey), color}});
+	store_->save();
+	emit MainColorChanged();
 	return true;
 }
 

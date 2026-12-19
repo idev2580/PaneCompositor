@@ -27,6 +27,9 @@ ShellSettingsClient::ShellSettingsClient(QObject* parent) : QObject{parent} {
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("ColorSchemeChanged"), this, SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("MainColorChanged"), this, SLOT(onDaemonChanged()));
 	connect(QDBusConnection::sessionBus().interface(),
 		&QDBusConnectionInterface::serviceOwnerChanged, this,
 		&ShellSettingsClient::onServiceOwnerChanged);
@@ -60,6 +63,14 @@ bool ShellSettingsClient::setBarMonitors(const QString& monitors) {
 bool ShellSettingsClient::setColorScheme(const QString& scheme) {
 	const QDBusReply<bool> reply =
 		iface_->call(QStringLiteral("SetColorScheme"), scheme);
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
+bool ShellSettingsClient::setMainColor(const QString& color) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetMainColor"), color);
 	const bool ok = reply.isValid() && reply.value();
 	refresh();
 	return ok;
@@ -102,6 +113,15 @@ bool ShellSettingsClient::queryDaemon() {
 	if (colorScheme_ != scheme.value()) {
 		colorScheme_ = scheme.value();
 		emit colorSchemeChanged();
+	}
+	const QDBusReply<QString> color =
+		iface_->call(QStringLiteral("GetMainColor"));
+	if (!color.isValid()) {
+		return false;
+	}
+	if (mainColor_ != color.value()) {
+		mainColor_ = color.value();
+		emit mainColorChanged();
 	}
 	return true;
 }

@@ -62,6 +62,7 @@ TestCase {
         property string barPosition: "top"
         property string barMonitors: "primary"
         property string colorScheme: "dark"
+        property string mainColor: "purple"
         property bool available: true
     }
     QtObject {
@@ -180,6 +181,7 @@ TestCase {
         shellSettings.barPosition = "top"
         shellSettings.barMonitors = "primary"
         shellSettings.colorScheme = "dark"
+        shellSettings.mainColor = "purple"
         barScreens.targets = [{screen: null, name: "test", portrait: false, width: 1000}]
         barScreens.configuredBars = []
         barScreens.repositionedBars = []
@@ -1010,6 +1012,15 @@ TestCase {
         shellSettings.colorScheme = "dark"
         verify(Theme.dark)
         verify(Qt.colorEqual(shell.topBar.color, darkBackground))
+        // The main colour (purple by default) can be switched to blue.
+        compare(Theme.mainColor, "purple")
+        const purple = Theme.accent.toString()
+        shellSettings.mainColor = "blue"
+        compare(Theme.mainColor, "blue")
+        verify(!Qt.colorEqual(Theme.accent, purple))
+        verify(Qt.colorEqual(shell.controls.palette.dark, Theme.accent))
+        shellSettings.mainColor = "purple"
+        verify(Qt.colorEqual(Theme.accent, purple))
     }
     function test_revealAndMatchingColors() {
         shell.toggleLauncher()

@@ -25,11 +25,15 @@ public slots:
 	// "dark" or "light": the shell colour scheme (requirement 23).
 	QString GetColorScheme();
 	bool SetColorScheme(const QString& scheme);
+	// "purple" (default) or "blue": the main colour of the scheme.
+	QString GetMainColor();
+	bool SetMainColor(const QString& color);
 
 signals:
 	void BarPositionChanged();
 	void BarMonitorsChanged();
 	void ColorSchemeChanged();
+	void MainColorChanged();
 
 private:
 	SettingsStore* store_;

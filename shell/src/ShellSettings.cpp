@@ -18,6 +18,9 @@ bool isValidMonitors(const QString& monitors) {
 bool isValidColorScheme(const QString& scheme) {
     return scheme == QStringLiteral("dark") || scheme == QStringLiteral("light");
 }
+bool isValidMainColor(const QString& color) {
+    return color == QStringLiteral("purple") || color == QStringLiteral("blue");
+}
 }
 ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
     iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
@@ -32,6 +35,9 @@ ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
     QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
         QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
         QStringLiteral("ColorSchemeChanged"), this, SLOT(onDaemonChanged()));
+    QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+        QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+        QStringLiteral("MainColorChanged"), this, SLOT(onDaemonChanged()));
     connect(QDBusConnection::sessionBus().interface(),
         &QDBusConnectionInterface::serviceOwnerChanged, this,
         &ShellSettings::onServiceOwnerChanged);
@@ -49,17 +55,22 @@ void ShellSettings::refresh() {
     if (answered) queryColorScheme();
     setAvailable(answered);
 }
-// Kept apart from the bar values: a colour scheme the daemon cannot give
-// leaves the previous colours, it does not take the bars away.
+// Kept apart from the bar values: colours the daemon cannot give leave
+// the previous colours, they do not take the bars away.
 void ShellSettings::queryColorScheme() {
     const QDBusReply<QString> scheme = iface_->call(QStringLiteral("GetColorScheme"));
     if (!scheme.isValid() || !isValidColorScheme(scheme.value())) {
         qWarning("Settings daemon gave no valid colour scheme; keeping previous");
-        return;
-    }
-    if (colorScheme_ != scheme.value()) {
+    } else if (colorScheme_ != scheme.value()) {
         colorScheme_ = scheme.value();
         Q_EMIT colorSchemeChanged();
+    }
+    const QDBusReply<QString> color = iface_->call(QStringLiteral("GetMainColor"));
+    if (!color.isValid() || !isValidMainColor(color.value())) {
+        qWarning("Settings daemon gave no valid main colour; keeping previous");
+    } else if (mainColor_ != color.value()) {
+        mainColor_ = color.value();
+        Q_EMIT mainColorChanged();
     }
 }
 void ShellSettings::onDaemonChanged() {

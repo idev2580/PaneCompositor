@@ -95,12 +95,13 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | `GetBarPosition() → s` / `SetBarPosition(s) → b` | 조회/저장 | `"top"` / `"bottom"` |
 | `GetBarMonitors() → s` / `SetBarMonitors(s) → b` | 조회/저장 | `"primary"` / `"all"` |
 | `GetColorScheme() → s` / `SetColorScheme(s) → b` | 조회/저장 | `"dark"` / `"light"` (기본 `"dark"`) |
-| `BarPositionChanged()` / `BarMonitorsChanged()` / `ColorSchemeChanged()` | 변경 알림 | |
+| `GetMainColor() → s` / `SetMainColor(s) → b` | 조회/저장 | `"purple"` / `"blue"` (기본 `"purple"`) |
+| `BarPositionChanged()` / `BarMonitorsChanged()` / `ColorSchemeChanged()` / `MainColorChanged()` | 변경 알림 | |
 
 | 소비자 | 용도 |
 |---|---|
 | 설정 앱 `shellClient` | Shell 설정 UI 읽기/쓰기 |
-| 셸 `ShellSettings` | 읽기 전용 구독, 바 위치·모니터 모드·색 구성(다크/라이트) 실시간 반영 |
+| 셸 `ShellSettings` | 읽기 전용 구독, 바 위치·모니터 모드·색 구성(다크/라이트, 메인 색) 실시간 반영 |
 
 ### Settings.Network / Bluetooth / Brightness / Audio — [빠른 제어 API](controls/QuickControlsDbus.md) 참조
 

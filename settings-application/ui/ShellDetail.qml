@@ -75,6 +75,19 @@ Kirigami.ScrollablePage {
             currentValue: root.shellClient.colorScheme
             onActivated: root.shellClient.setColorScheme(currentValue)
         }
+        ComboBox {
+            objectName: "mainColorCombo"
+            Kirigami.FormData.label: qsTr("Main color:")
+            enabled: root.shellClient.available
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: "purple", text: qsTr("Purple") },
+                { value: "blue", text: qsTr("Blue") }
+            ]
+            currentValue: root.shellClient.mainColor
+            onActivated: root.shellClient.setMainColor(currentValue)
+        }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap

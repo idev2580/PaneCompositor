@@ -4,13 +4,13 @@ import QtQuick
 // Colour scheme of the shell (requirement 23,
 // prompts/prompt-20261220-051827-color-scheme.md).
 // Every shell colour comes from here: a dark and a light scheme, each with
-// a purple and a blue main colour. QML files use the named roles below and
-// never write colour literals of their own.
+// a purple (default) and a blue main colour. QML files use the named roles
+// below and never write colour literals of their own.
 QtObject {
     id: theme
-    // Dark or light scheme.
+    // Dark or light scheme; Main.qml binds it to the colour scheme setting.
     property bool dark: true
-    // Main colour: "purple" or "blue".
+    // Main colour, "purple" or "blue"; Main.qml binds it to the setting.
     property string mainColor: "purple"
 
     readonly property var schemes: ({

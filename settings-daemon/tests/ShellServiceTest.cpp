@@ -27,6 +27,7 @@ void ShellServiceTest::defaults() {
 	QCOMPARE(service.GetBarPosition(), QStringLiteral("top"));
 	QCOMPARE(service.GetBarMonitors(), QStringLiteral("primary"));
 	QCOMPARE(service.GetColorScheme(), QStringLiteral("dark"));
+	QCOMPARE(service.GetMainColor(), QStringLiteral("purple"));
 }
 
 void ShellServiceTest::roundTrip() {
@@ -40,6 +41,10 @@ void ShellServiceTest::roundTrip() {
 	QSignalSpy schemeChanged{&service, &ShellService::ColorSchemeChanged};
 	QVERIFY(service.SetColorScheme(QStringLiteral("light")));
 	QCOMPARE(schemeChanged.count(), 1);
+	QSignalSpy colorChanged{&service, &ShellService::MainColorChanged};
+	QVERIFY(service.SetMainColor(QStringLiteral("blue")));
+	QCOMPARE(colorChanged.count(), 1);
+	QCOMPARE(service.GetMainColor(), QStringLiteral("blue"));
 	QCOMPARE(service.GetBarPosition(), QStringLiteral("bottom"));
 	QCOMPARE(service.GetBarMonitors(), QStringLiteral("all"));
 	QCOMPARE(service.GetColorScheme(), QStringLiteral("light"));
@@ -60,6 +65,7 @@ void ShellServiceTest::roundTrip() {
 		QStringLiteral("light"));
 	ShellService reloadedService{&reloaded};
 	QCOMPARE(reloadedService.GetColorScheme(), QStringLiteral("light"));
+	QCOMPARE(reloadedService.GetMainColor(), QStringLiteral("blue"));
 }
 
 void ShellServiceTest::rejectsInvalid() {
@@ -70,6 +76,8 @@ void ShellServiceTest::rejectsInvalid() {
 	QVERIFY(!service.SetBarPosition(QStringLiteral("sideways")));
 	QVERIFY(!service.SetBarMonitors(QStringLiteral("secondary")));
 	QVERIFY(!service.SetColorScheme(QStringLiteral("purple")));
+	QVERIFY(!service.SetMainColor(QStringLiteral("dark")));
+	QCOMPARE(service.GetMainColor(), QStringLiteral("purple"));
 	QCOMPARE(service.GetBarPosition(), QStringLiteral("top"));
 	QCOMPARE(service.GetBarMonitors(), QStringLiteral("primary"));
 	QCOMPARE(service.GetColorScheme(), QStringLiteral("dark"));
@@ -78,6 +86,9 @@ void ShellServiceTest::rejectsInvalid() {
 	store.updateShellConfig(
 		QVariantMap{{QStringLiteral("color_scheme"), QStringLiteral("neon")}});
 	QCOMPARE(service.GetColorScheme(), QStringLiteral("dark"));
+	store.updateShellConfig(
+		QVariantMap{{QStringLiteral("main_color"), QStringLiteral("green")}});
+	QCOMPARE(service.GetMainColor(), QStringLiteral("purple"));
 }
 
 QTEST_MAIN(ShellServiceTest)

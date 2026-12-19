@@ -96,6 +96,10 @@ QVariantMap shellToMap(const QJsonObject& object) {
 		map.insert(QStringLiteral("color_scheme"),
 			object.value(QStringLiteral("color_scheme")).toString());
 	}
+	if (object.contains(QStringLiteral("main_color"))) {
+		map.insert(QStringLiteral("main_color"),
+			object.value(QStringLiteral("main_color")).toString());
+	}
 	return map;
 }
 
