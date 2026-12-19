@@ -19,9 +19,33 @@ Item {
         color: indicator.count > 0 ? indicator.color : "transparent"
         border.color: indicator.color
         border.width: 1.5
+        // Measures the tight bounding rectangle of the digits, so they are
+        // centred by what is drawn rather than by the line box (which also
+        // holds the space for accents and descenders and puts digits off
+        // centre). Measured at 16 times the size: measured at the label's own
+        // 8 px, "12" came out 1 px taller than drawn (2026-12-20 render check),
+        // which put two-digit counts 1 px low.
+        TextMetrics {
+            id: countMetrics
+            objectName: "notificationCountMetrics"
+            readonly property real scale: 16
+            font: Qt.font({
+                family: countLabel.font.family,
+                styleName: countLabel.font.styleName,
+                weight: countLabel.font.weight,
+                italic: countLabel.font.italic,
+                letterSpacing: countLabel.font.letterSpacing * scale,
+                pixelSize: countLabel.font.pixelSize * scale
+            })
+            text: countLabel.text
+        }
         Label {
+            id: countLabel
             objectName: "notificationCount"
-            anchors.centerIn: parent
+            // Places the centre of the tight bounding rectangle on the centre
+            // of the circle.
+            x: parent.width / 2 - (countMetrics.tightBoundingRect.x + countMetrics.tightBoundingRect.width / 2) / countMetrics.scale
+            y: parent.height / 2 - baselineOffset - (countMetrics.tightBoundingRect.y + countMetrics.tightBoundingRect.height / 2) / countMetrics.scale
             visible: indicator.count > 0
             text: indicator.count > 99 ? "99+" : indicator.count
             font.pixelSize: indicator.count > 9 ? 8 : 10

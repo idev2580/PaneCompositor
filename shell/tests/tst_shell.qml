@@ -408,6 +408,13 @@ TestCase {
         notifications.list = [{id: 1}, {id: 2}, {id: 3}]
         verify(findChild(bar, "notificationCount").visible)
         compare(findChild(bar, "notificationCount").text, "3")
+        // The digits are centred by their tight bounding rectangle, not by
+        // the line box.
+        const count = findChild(bar, "notificationCount")
+        const metrics = findChild(bar, "notificationCountMetrics")
+        const tight = metrics.tightBoundingRect
+        compare(count.x + (tight.x + tight.width / 2) / metrics.scale, circle.width / 2)
+        compare(count.y + count.baselineOffset + (tight.y + tight.height / 2) / metrics.scale, circle.height / 2)
         verify(!Qt.colorEqual(circle.color, "transparent"))
         notifications.list = []
         verify(!findChild(bar, "notificationCount").visible)
