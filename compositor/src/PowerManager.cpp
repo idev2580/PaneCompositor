@@ -113,6 +113,15 @@ bool PowerManager::setScreenOff(bool off) {
 	return true;
 }
 
+bool PowerManager::wakeOnInput() {
+	if (!powerButtonOff_) {
+		return false;
+	}
+	wlr_log(WLR_INFO, "Input while dark: turning screens on");
+	setScreenOff(false);
+	return true;
+}
+
 bool PowerManager::outputShouldBeOff(std::string_view name) const noexcept {
 	return powerButtonOff_ || (lidOff_ && isInternalConnector(name));
 }

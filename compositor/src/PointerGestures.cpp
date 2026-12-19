@@ -37,8 +37,8 @@ std::unique_ptr<PointerGestures> PointerGestures::create(Server& server,
 
 void PointerGestures::handleSwipeBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	// Screens are off: drop the gesture, including its later events.
-	gestures.swipeActive_ = !gestures.server_.powerManager().inputSuppressed();
+	// Screens are off: the gesture only wakes them and is dropped whole.
+	gestures.swipeActive_ = !gestures.server_.powerManager().wakeOnInput();
 	if (!gestures.swipeActive_) {
 		return;
 	}
@@ -70,8 +70,8 @@ void PointerGestures::handleSwipeEnd(wl_listener* listener, void* data) {
 
 void PointerGestures::handlePinchBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	// Screens are off: drop the gesture, including its later events.
-	gestures.pinchActive_ = !gestures.server_.powerManager().inputSuppressed();
+	// Screens are off: the gesture only wakes them and is dropped whole.
+	gestures.pinchActive_ = !gestures.server_.powerManager().wakeOnInput();
 	if (!gestures.pinchActive_) {
 		return;
 	}
@@ -103,8 +103,8 @@ void PointerGestures::handlePinchEnd(wl_listener* listener, void* data) {
 
 void PointerGestures::handleHoldBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	// Screens are off: drop the gesture, including its later events.
-	gestures.holdActive_ = !gestures.server_.powerManager().inputSuppressed();
+	// Screens are off: the gesture only wakes them and is dropped whole.
+	gestures.holdActive_ = !gestures.server_.powerManager().wakeOnInput();
 	if (!gestures.holdActive_) {
 		return;
 	}

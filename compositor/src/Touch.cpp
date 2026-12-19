@@ -102,9 +102,9 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 		touch.points_.contains(event.touch_id)) {
 		return;
 	}
-	// Screens are off: the contact is never tracked, so its motion and
-	// up events are dropped too.
-	if (touch.server_.powerManager().inputSuppressed()) {
+	// Screens are off: the touch only wakes them. The contact is never
+	// tracked, so its motion and up events are dropped too.
+	if (touch.server_.powerManager().wakeOnInput()) {
 		return;
 	}
 	double lx = 0.0, ly = 0.0, sx = 0.0, sy = 0.0;

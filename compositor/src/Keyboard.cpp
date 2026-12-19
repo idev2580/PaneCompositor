@@ -106,8 +106,8 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 		handled = true;
 		keyboard.suppressedKeys_[event->keycode] = true;
 	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
-			keyboard.server_.powerManager().inputSuppressed()) {
-		// Screens are off: drop the press and its release.
+			keyboard.server_.powerManager().wakeOnInput()) {
+		// The press woke the screens: drop it and its release.
 		handled = true;
 		if (event->keycode <= KEY_MAX) {
 			keyboard.suppressedKeys_[event->keycode] = true;

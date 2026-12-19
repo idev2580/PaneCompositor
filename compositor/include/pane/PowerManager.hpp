@@ -52,10 +52,13 @@ public:
 	void handleLidSwitch(bool closed);
 
 	// True while every screen is off by the power button or SetScreenOff.
-	// Touch, pointer and key input (other than the power key) is dropped
-	// meanwhile so touches on a dark screen do not reach applications.
 	// This is also what GetScreenOff / ScreenOffChanged report.
 	[[nodiscard]] bool screenOff() const noexcept { return powerButtonOff_; }
+	// While dark, any touch, pointer or key input turns the screens back
+	// on; that event itself is not delivered to applications (returns
+	// true, the caller drops it). Otherwise returns false.
+	bool wakeOnInput();
+	// True while dark (modifier updates are held back meanwhile).
 	[[nodiscard]] bool inputSuppressed() const noexcept {
 		return powerButtonOff_;
 	}

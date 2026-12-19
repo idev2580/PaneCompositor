@@ -312,10 +312,10 @@ void Cursor::finishInteractive() {
 
 bool Cursor::dropButton(const wlr_pointer_button_event& event) {
 	if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
-		if (!server_.powerManager().inputSuppressed()) {
+		if (!server_.powerManager().wakeOnInput()) {
 			return false;
 		}
-		// Screens are off: drop the press and, later, its release.
+		// The press woke the screens: drop it and, later, its release.
 		droppedButtons_.push_back(event.button);
 		return true;
 	}
@@ -331,7 +331,8 @@ bool Cursor::dropButton(const wlr_pointer_button_event& event) {
 void Cursor::handleMotion(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_motion_event*>(data);
-	if (cursor.server_.powerManager().inputSuppressed()) {
+	// Screens are off: the event only wakes them.
+	if (cursor.server_.powerManager().wakeOnInput()) {
 		return;
 	}
 	wlr_cursor_move(cursor.cursor_, &event->pointer->base,
@@ -342,7 +343,8 @@ void Cursor::handleMotion(wl_listener* listener, void* data) {
 void Cursor::handleMotionAbsolute(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_motion_absolute_event*>(data);
-	if (cursor.server_.powerManager().inputSuppressed()) {
+	// Screens are off: the event only wakes them.
+	if (cursor.server_.powerManager().wakeOnInput()) {
 		return;
 	}
 	wlr_cursor_warp_absolute(cursor.cursor_, &event->pointer->base,
@@ -378,7 +380,8 @@ void Cursor::handleButton(wl_listener* listener, void* data) {
 void Cursor::handleAxis(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_axis_event*>(data);
-	if (cursor.server_.powerManager().inputSuppressed()) {
+	// Screens are off: the event only wakes them.
+	if (cursor.server_.powerManager().wakeOnInput()) {
 		return;
 	}
 	wlr_seat_pointer_notify_axis(cursor.server_.seat(), event->time_msec,
