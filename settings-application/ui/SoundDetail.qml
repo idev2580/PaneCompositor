@@ -41,12 +41,11 @@ Kirigami.ScrollablePage {
     }
 
     Component.onCompleted: reload()
-    // Daemon signals come in bursts (one per changed device); re-read once,
-    // and not while a slider is held.
+    // Daemon signals come in bursts (one per changed device); re-read once.
     Timer {
         id: reloadLater
         interval: 150
-        onTriggered: outputList.dragging + inputList.dragging > 0 ? restart() : root.reload()
+        onTriggered: root.reload()
     }
     Connections {
         target: root.audio

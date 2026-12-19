@@ -17,13 +17,16 @@ Kirigami.ScrollablePage {
 
     // Rows {output, label, kind, internal, level}.
     property var devices: []
-    // Sliders being dragged (no re-read meanwhile, see SoundDeviceList).
-    property int dragging: 0
+    // Outputs: the list's model, changed only when a monitor comes or goes
+    // (see SoundDeviceList.keys).
+    property var keys: []
 
     function reload() {
         devices = (brightness.call("GetDevices") || []).map(each => Object.assign({}, each, {
             level: brightness.call("GetBrightness", [each.output])
         }))
+        const next = devices.map(each => each.output)
+        if (JSON.stringify(next) !== JSON.stringify(keys)) keys = next
     }
 
     title: qsTr("Brightness")
@@ -37,7 +40,7 @@ Kirigami.ScrollablePage {
     Timer {
         id: reloadLater
         interval: 150
-        onTriggered: root.dragging > 0 ? restart() : root.reload()
+        onTriggered: root.reload()
     }
     Connections {
         target: root.brightness
@@ -48,7 +51,7 @@ Kirigami.ScrollablePage {
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
         Label {
-            visible: root.devices.length === 0
+            visible: root.keys.length === 0
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: root.brightness.available ? qsTr("No monitor with adjustable brightness.")
@@ -56,31 +59,37 @@ Kirigami.ScrollablePage {
         }
         Repeater {
             objectName: "brightnessDevices"
-            model: root.devices
+            model: root.keys
             delegate: ColumnLayout {
                 id: row
-                required property var modelData
-                objectName: "brightness-" + modelData.output
+                required property string modelData
+                readonly property var device: root.devices.find(each => each.output === modelData) || ({})
+                objectName: "brightness-" + modelData
                 Layout.fillWidth: true
                 Label {
-                    text: row.modelData.label + (row.modelData.kind === "ddc" ? "  " + qsTr("(DDC/CI)") : "")
+                    text: row.device.label + (row.device.kind === "ddc" ? "  " + qsTr("(DDC/CI)") : "")
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     Slider {
+                        id: level
                         objectName: "brightnessLevel"
                         Layout.fillWidth: true
                         // Never fully dark: the panel would look switched off.
                         from: 0.01
                         to: 1
-                        enabled: row.modelData.level >= 0
-                        value: Math.max(0.01, row.modelData.level)
-                        onPressedChanged: root.dragging += pressed ? 1 : -1
-                        onMoved: root.brightness.call("SetBrightness", [row.modelData.output, value])
+                        enabled: row.device.level >= 0
+                        onMoved: root.brightness.call("SetBrightness", [row.device.output, value])
+                        // The daemon's value, except while the user holds the slider.
+                        Binding on value {
+                            when: !level.pressed
+                            value: Math.max(0.01, row.device.level)
+                            restoreMode: Binding.RestoreNone
+                        }
                     }
                     Label {
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 3
-                        text: qsTr("%1%").arg(Math.round(Math.max(0, row.modelData.level) * 100))
+                        text: qsTr("%1%").arg(Math.round(level.value * 100))
                     }
                 }
             }

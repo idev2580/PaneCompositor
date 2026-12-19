@@ -8,6 +8,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
+#include <QMetaMethod>
 #include <QVariantMap>
 
 namespace pane::settings {
@@ -43,9 +44,40 @@ QString DaemonObject::interfaceName() const {
 	return QStringLiteral("org.pane.Settings.") + name_;
 }
 
+QVariantList DaemonObject::arguments(const QString& method, const QVariantList& args) {
+	// An interface made while the daemon was away has no introspection
+	// data; make it again.
+	if (!iface_->isValid()) {
+		delete iface_;
+		iface_ = new QDBusInterface{QString::fromLatin1(serviceName), path(),
+			interfaceName(), QDBusConnection::sessionBus(), this};
+	}
+	QVariantList result = fromQmlList(args);
+	// QML passes a whole number as an int, even for a double parameter
+	// (a volume of 1); QtDBus sends arguments with their own type, so
+	// they are converted to the parameter types of the method.
+	const QMetaObject* meta = iface_->metaObject();
+	for (int i = meta->methodOffset(); i < meta->methodCount(); ++i) {
+		const QMetaMethod each = meta->method(i);
+		if (QString::fromLatin1(each.name()) != method ||
+			each.parameterCount() != result.size()) {
+			continue;
+		}
+		for (int arg = 0; arg < result.size(); ++arg) {
+			const QMetaType wanted = each.parameterMetaType(arg);
+			if (wanted == QMetaType::fromType<double>() &&
+				result.at(arg).metaType() != wanted) {
+				result[arg] = result.at(arg).toDouble();
+			}
+		}
+		break;
+	}
+	return result;
+}
+
 QVariant DaemonObject::call(const QString& method, const QVariantList& args) {
 	const QDBusMessage reply =
-		iface_->callWithArgumentList(QDBus::Block, method, fromQmlList(args));
+		iface_->callWithArgumentList(QDBus::Block, method, arguments(method, args));
 	if (reply.type() != QDBusMessage::ReplyMessage) {
 		qWarning("pane-settings: %s.%s failed: %s", qPrintable(name_),
 			qPrintable(method), qPrintable(reply.errorMessage()));
@@ -59,7 +91,7 @@ QVariant DaemonObject::call(const QString& method, const QVariantList& args) {
 void DaemonObject::callLater(
 	const QString& tag, const QString& method, const QVariantList& args) {
 	auto* watcher = new QDBusPendingCallWatcher{
-		iface_->asyncCallWithArgumentList(method, fromQmlList(args)), this};
+		iface_->asyncCallWithArgumentList(method, arguments(method, args)), this};
 	connect(watcher, &QDBusPendingCallWatcher::finished, this,
 		[this, tag](QDBusPendingCallWatcher* finished) {
 			finished->deleteLater();
@@ -143,6 +175,10 @@ QVariant DaemonObject::fromQml(const QVariant& value) {
 		QVariantMap result;
 		const QVariantMap map = value.toMap();
 		for (auto it = map.cbegin(); it != map.cend(); ++it) {
+			// undefined and null cannot be sent over D-Bus.
+			if (!it.value().isValid() || it.value().isNull()) {
+				continue;
+			}
 			result.insert(it.key(), fromQml(it.value()));
 		}
 		return result;

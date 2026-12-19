@@ -29,6 +29,12 @@ private slots:
 		QCOMPARE(sent.value(QStringLiteral("priority")).toInt(), 5);
 	}
 
+	void nullEntriesAreDropped() {
+		const QVariantMap form{{QStringLiteral("a"), QVariant{}},
+			{QStringLiteral("b"), QVariant::fromValue(nullptr)}, {QStringLiteral("c"), 1}};
+		QCOMPARE(DaemonObject::fromQml(form).toMap().keys(), QStringList{QStringLiteral("c")});
+	}
+
 	void mixedArraysStayLists() {
 		const QVariantList mixed{QStringLiteral("a"), 1};
 		QCOMPARE(DaemonObject::fromQml(mixed).metaType(), QMetaType::fromType<QVariantList>());

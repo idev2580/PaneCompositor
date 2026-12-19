@@ -29,20 +29,38 @@ Kirigami.ScrollablePage {
     property bool scanning: false
     property var connections: []
     property var networks: []
+    // The lists' models hold only the keys, and change only when a row
+    // comes or goes, so a reload does not rebuild rows under the pointer;
+    // each row reads its values from connections / networks.
+    property var connectionKeys: []
+    property var newNetworkKeys: []
 
+    function setIfChanged(name, value) {
+        if (JSON.stringify(root[name]) !== JSON.stringify(value))
+            root[name] = value
+    }
+    function connectionOf(uuid) {
+        return connections.find(each => each.uuid === uuid) || ({})
+    }
+    function networkOf(ssid) {
+        return networks.find(each => each.ssid === ssid) || ({})
+    }
     function reload() {
         wifiAvailable = network.call("GetWifiAvailable") === true
         wifiEnabled = network.call("GetWifiEnabled") === true
         scanning = network.call("GetScanning") === true
-        connections = network.call("GetConnections") || []
-        networks = network.call("GetNetworks") || []
+        setIfChanged("connections", network.call("GetConnections") || [])
+        setIfChanged("networks", network.call("GetNetworks") || [])
+        setIfChanged("connectionKeys", connections.map(each => each.uuid))
+        setIfChanged("newNetworkKeys", networks.filter(each => !each.known).map(each => each.ssid))
         // The connection being edited was deleted elsewhere.
         if (editUuid !== "" && !connections.some(each => each.uuid === editUuid))
             editUuid = ""
     }
     function edit(uuid) {
-        newNetwork = null
+        // editing stays true throughout, so the editor is not rebuilt.
         editUuid = uuid
+        newNetwork = null
     }
     function add(row) {
         editUuid = ""
@@ -142,22 +160,23 @@ Kirigami.ScrollablePage {
 
             Kirigami.Heading { level: 3; text: qsTr("Saved Connections") }
             Label {
-                visible: root.connections.length === 0
+                visible: root.connectionKeys.length === 0
                 text: qsTr("No saved connections.")
             }
             Repeater {
                 objectName: "savedConnections"
-                model: root.connections
+                model: root.connectionKeys
                 delegate: ItemDelegate {
                     id: savedRow
-                    required property var modelData
-                    objectName: "connection-" + modelData.uuid
+                    required property string modelData
+                    readonly property var row: root.connectionOf(modelData)
+                    objectName: "connection-" + modelData
                     Layout.fillWidth: true
-                    onClicked: root.edit(modelData.uuid)
+                    onClicked: root.edit(modelData)
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing
                         IconImage {
-                            source: root.typeIcon(savedRow.modelData.type)
+                            source: root.typeIcon(savedRow.row.type)
                             sourceSize: Qt.size(22, 22)
                             color: savedRow.palette.text
                         }
@@ -167,29 +186,29 @@ Kirigami.ScrollablePage {
                             Label {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
-                                font.bold: savedRow.modelData.state === "connected"
-                                text: savedRow.modelData.name
+                                font.bold: savedRow.row.state === "connected"
+                                text: savedRow.row.name
                             }
                             Label {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                                 font.pointSize: Kirigami.Theme.smallFont.pointSize
                                 visible: text !== ""
-                                text: [root.stateText(savedRow.modelData.state),
-                                       savedRow.modelData.allUsers ? "" : qsTr("This user only")]
+                                text: [root.stateText(savedRow.row.state),
+                                       savedRow.row.allUsers ? "" : qsTr("This user only")]
                                     .filter(each => each !== "").join(" \u00B7 ")
                             }
                         }
                         ToolButton {
                             objectName: "connectionToggle"
-                            icon.source: savedRow.modelData.state === "connected"
+                            icon.source: savedRow.row.state === "connected"
                                 ? "qrc:/pane/icons/network-disconnect.svg" : "qrc:/pane/icons/network-connect.svg"
                             display: AbstractButton.IconOnly
-                            text: savedRow.modelData.state === "connected" ? qsTr("Disconnect") : qsTr("Connect")
+                            text: savedRow.row.state === "connected" ? qsTr("Disconnect") : qsTr("Connect")
                             ToolTip.visible: hovered
                             ToolTip.text: text
-                            onClicked: root.network.call(savedRow.modelData.state === "connected"
-                                ? "DeactivateConnection" : "ActivateConnection", [savedRow.modelData.uuid])
+                            onClicked: root.network.call(savedRow.row.state === "connected"
+                                ? "DeactivateConnection" : "ActivateConnection", [savedRow.row.uuid])
                         }
                         ToolButton {
                             icon.source: "qrc:/pane/icons/document-edit.svg"
@@ -197,7 +216,7 @@ Kirigami.ScrollablePage {
                             text: qsTr("Edit")
                             ToolTip.visible: hovered
                             ToolTip.text: text
-                            onClicked: root.edit(savedRow.modelData.uuid)
+                            onClicked: root.edit(savedRow.row.uuid)
                         }
                     }
                 }
@@ -234,28 +253,29 @@ Kirigami.ScrollablePage {
             }
             Repeater {
                 objectName: "newNetworks"
-                model: root.wifiEnabled ? root.networks.filter(each => !each.known) : []
+                model: root.wifiEnabled ? root.newNetworkKeys : []
                 delegate: ItemDelegate {
                     id: newRow
-                    required property var modelData
-                    objectName: "newNetwork-" + modelData.ssid
+                    required property string modelData
+                    readonly property var row: root.networkOf(modelData)
+                    objectName: "newNetwork-" + modelData
                     Layout.fillWidth: true
-                    onClicked: root.add(modelData)
+                    onClicked: root.add(row)
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing
                         IconImage {
-                            readonly property int bucket: newRow.modelData.strength >= 90 ? 100
-                                : newRow.modelData.strength >= 70 ? 80 : newRow.modelData.strength >= 50 ? 60
-                                : newRow.modelData.strength >= 30 ? 40 : newRow.modelData.strength >= 10 ? 20 : 0
+                            readonly property int bucket: newRow.row.strength >= 90 ? 100
+                                : newRow.row.strength >= 70 ? 80 : newRow.row.strength >= 50 ? 60
+                                : newRow.row.strength >= 30 ? 40 : newRow.row.strength >= 10 ? 20 : 0
                             source: "qrc:/pane/icons/network-wireless-" + bucket
-                                + (newRow.modelData.secured ? "-locked" : "") + ".svg"
+                                + (newRow.row.secured ? "-locked" : "") + ".svg"
                             sourceSize: Qt.size(22, 22)
                             color: newRow.palette.text
                         }
                         Label {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            text: newRow.modelData.ssid
+                            text: newRow.row.ssid
                         }
                         ToolButton {
                             icon.source: "qrc:/pane/icons/list-add.svg"
@@ -263,7 +283,7 @@ Kirigami.ScrollablePage {
                             text: qsTr("Add")
                             ToolTip.visible: hovered
                             ToolTip.text: text
-                            onClicked: root.add(newRow.modelData)
+                            onClicked: root.add(newRow.row)
                         }
                     }
                 }

@@ -18,6 +18,8 @@ namespace pane::shell {
 class KeyedListModel final : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    // Grows on every setRows(), for QML bindings that look rows up by key.
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
 public:
     explicit KeyedListModel(const QString& keyField, QObject* parent = nullptr);
     int rowCount(const QModelIndex& parent = {}) const override;
@@ -25,12 +27,17 @@ public:
     QHash<int, QByteArray> roleNames() const override;
     void setRows(const QVariantList& rows);
     const QList<QVariantMap>& rows() const { return rows_; }
+    int revision() const { return revision_; }
+    // Row index of the row whose key field is key, or -1.
+    Q_INVOKABLE int indexOf(const QString& key) const { return indexOfKey(key, 0); }
 Q_SIGNALS:
     void countChanged();
+    void revisionChanged();
 private:
     QString key(const QVariantMap& row) const;
     int indexOfKey(const QString& key, int from) const;
     QString keyField_;
     QList<QVariantMap> rows_;
+    int revision_{0};
 };
 }

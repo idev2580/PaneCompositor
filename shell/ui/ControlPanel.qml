@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 // Quick controls. Every control talks to the settings daemon through the
@@ -67,8 +68,16 @@ PanelWindow {
                             ? panel.network.activeSsid
                             : panel.network.activeState === "connecting"
                                 ? qsTr("Connecting to %1\u2026").arg(panel.network.activeSsid) : ""
+                        icon.source: panel.network.available && panel.network.enabled ? "qrc:/pane/icons/network-wireless-on.svg" : "qrc:/pane/icons/network-wireless-off.svg"
                         contentItem: ColumnLayout {
                             spacing: 0
+                            IconImage {
+                                objectName: "wifiToggleIcon"
+                                Layout.alignment: Qt.AlignHCenter
+                                source: wifiToggle.icon.source
+                                sourceSize: Qt.size(22, 22)
+                                color: wifiToggle.palette.buttonText
+                            }
                             Label {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
@@ -101,6 +110,8 @@ PanelWindow {
                         objectName: "wifiPageButton"
                         icon.source: "qrc:/pane/icons/go-next.svg"
                         display: AbstractButton.IconOnly
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
                         text: qsTr("Wi-Fi networks")
                         enabled: panel.network.available
                         onClicked: pages.push(wifiPage)
@@ -116,8 +127,16 @@ PanelWindow {
                         // Second, smaller line: how many devices are connected.
                         readonly property string detail: panel.bluetooth.connectedCount > 0
                             ? qsTr("%n connected", "", panel.bluetooth.connectedCount) : ""
+                        icon.source: "qrc:/pane/icons/network-bluetooth.svg"
                         contentItem: ColumnLayout {
                             spacing: 0
+                            IconImage {
+                                objectName: "bluetoothToggleIcon"
+                                Layout.alignment: Qt.AlignHCenter
+                                source: bluetoothToggle.icon.source
+                                sourceSize: Qt.size(22, 22)
+                                color: bluetoothToggle.palette.buttonText
+                            }
                             Label {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
@@ -147,6 +166,8 @@ PanelWindow {
                         objectName: "bluetoothPageButton"
                         icon.source: "qrc:/pane/icons/go-next.svg"
                         display: AbstractButton.IconOnly
+                        ToolTip.visible: hovered
+                        ToolTip.text: text
                         text: qsTr("Bluetooth devices")
                         enabled: panel.bluetooth.available
                         onClicked: pages.push(bluetoothPage)

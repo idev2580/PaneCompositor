@@ -61,6 +61,8 @@ private:
 	[[nodiscard]] QString path() const;
 	[[nodiscard]] QString interfaceName() const;
 	static QVariantList fromQmlList(const QVariantList& args);
+	// args for method, converted to its parameter types.
+	QVariantList arguments(const QString& method, const QVariantList& args);
 
 	QDBusInterface* iface_{nullptr};
 	QString name_;

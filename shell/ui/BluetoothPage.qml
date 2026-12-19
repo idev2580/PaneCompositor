@@ -41,7 +41,8 @@ ColumnLayout {
             id: deviceRow
             required property var modelData
             width: ListView.view.width
-            icon.name: modelData.icon
+            // The application's own icon: the session may have no icon theme.
+            icon.source: "qrc:/pane/icons/network-bluetooth.svg"
             // Second line: what is happening with the device, or why the
             // last attempt failed.
             readonly property string status: modelData.state === "pairing" ? qsTr("Pairing\u2026")

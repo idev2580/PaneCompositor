@@ -12,8 +12,10 @@ ColumnLayout {
     // Read once when opened, and again when the row changes state.
     property var info: ({})
     function refresh() { info = row.active && row.uuid ? detailsBox.page.network.details(row.uuid) : ({}) }
-    Component.onCompleted: refresh()
-    onRowChanged: refresh()
+    // Read when created and when the row changes afterwards.
+    property bool ready: false
+    Component.onCompleted: { ready = true; refresh() }
+    onRowChanged: if (ready) refresh()
     GridLayout {
         columns: 2
         columnSpacing: 12
@@ -58,8 +60,8 @@ ColumnLayout {
             icon.source: "qrc:/pane/icons/network-disconnect.svg"
             text: qsTr("Disconnect")
             onClicked: {
-                detailsBox.page.expandedSsid = ""
                 detailsBox.page.network.disconnectNetwork()
+                detailsBox.page.expandedSsid = ""
             }
         }
         Button {
@@ -67,8 +69,8 @@ ColumnLayout {
             icon.source: "qrc:/pane/icons/edit-delete-remove.svg"
             text: qsTr("Forget")
             onClicked: {
-                detailsBox.page.expandedSsid = ""
                 detailsBox.page.network.forget(detailsBox.row.uuid)
+                detailsBox.page.expandedSsid = ""
             }
         }
         Button {

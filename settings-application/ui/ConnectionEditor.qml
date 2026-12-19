@@ -45,6 +45,8 @@ ColumnLayout {
         error = ""
         passwordLoaded = false
         passwordField.text = ""
+        passwordField.edited = false
+        passwordReveal.checked = false
         if (isNew) {
             const row = newNetwork || ({})
             form = {
@@ -73,7 +75,7 @@ ColumnLayout {
     }
     function save() {
         const sent = Object.assign({}, form)
-        if (passwordField.text !== "" && !(passwordLoaded && !passwordField.edited))
+        if (hasPassword && passwordField.text !== "" && !(passwordLoaded && !passwordField.edited))
             sent.password = passwordField.text
         saving = true
         if (isNew) {
@@ -97,9 +99,12 @@ ColumnLayout {
     // Connection whose ConnectionUpdateFinished is awaited.
     property string pendingUuid: ""
 
-    Component.onCompleted: load()
-    onUuidChanged: load()
-    onNewNetworkChanged: if (isNew) load()
+    // Loaded when created, and again when another connection or network
+    // is chosen while the editor stays open.
+    property bool ready: false
+    Component.onCompleted: { ready = true; load() }
+    onUuidChanged: if (ready) load()
+    onNewNetworkChanged: if (ready && isNew) load()
     Connections {
         target: editor.network
         function onDaemonSignal(name, args) {
@@ -387,6 +392,7 @@ ColumnLayout {
     // IPv4 / IPv6, aligned with the form above.
     IpSettings {
         objectName: "ipv4Settings"
+        Layout.fillWidth: true
         twinFormLayouts: [mainForm]
         prefix: "ipv4"
         form: editor.form
@@ -395,6 +401,7 @@ ColumnLayout {
     }
     IpSettings {
         objectName: "ipv6Settings"
+        Layout.fillWidth: true
         twinFormLayouts: [mainForm]
         prefix: "ipv6"
         form: editor.form

@@ -10,12 +10,18 @@ ColumnLayout {
     required property var page
     property string ssid
     spacing: 4
-    onVisibleChanged: if (visible) {
+    // A box that appears, or that now asks for another network, starts
+    // empty, hidden and with the focus.
+    function reset() {
+        if (!visible) return
         passwordField.text = ""
-        passwordField.echoMode = TextInput.Password
+        reveal.checked = false
         // After the layout has placed the field.
         Qt.callLater(() => passwordField.forceActiveFocus())
     }
+    Component.onCompleted: reset()
+    onVisibleChanged: reset()
+    onSsidChanged: reset()
     Label { text: qsTr("Password for %1").arg(box.ssid) }
     RowLayout {
         Layout.fillWidth: true
@@ -23,7 +29,7 @@ ColumnLayout {
             id: passwordField
             objectName: "wifiPasswordField"
             Layout.fillWidth: true
-            echoMode: TextInput.Password
+            echoMode: reveal.checked ? TextInput.Normal : TextInput.Password
             // A new network's password follows the rules NetworkManager
             // checks: WPA-PSK 8 to 63 characters or 64 hex digits, WPA3
             // (SAE) any length, WEP a key or a passphrase of up to 64
@@ -37,6 +43,7 @@ ColumnLayout {
             onAccepted: if (connectButton.enabled) connectButton.clicked()
         }
         ToolButton {
+            id: reveal
             objectName: "wifiPasswordReveal"
             checkable: true
             icon.source: checked ? "qrc:/pane/icons/view-hidden.svg" : "qrc:/pane/icons/view-visible.svg"
@@ -44,7 +51,6 @@ ColumnLayout {
             text: checked ? qsTr("Hide password") : qsTr("Show password")
             ToolTip.visible: hovered
             ToolTip.text: text
-            onToggled: passwordField.echoMode = checked ? TextInput.Normal : TextInput.Password
         }
     }
     RowLayout {

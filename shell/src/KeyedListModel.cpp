@@ -68,5 +68,7 @@ void KeyedListModel::setRows(const QVariantList& rows) {
         }
     }
     if (rows_.size() != oldCount) Q_EMIT countChanged();
+    ++revision_;
+    Q_EMIT revisionChanged();
 }
 }

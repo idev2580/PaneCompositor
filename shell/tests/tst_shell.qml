@@ -344,19 +344,21 @@ TestCase {
         verify(!findChild(pages.currentItem, "wifiPassword").visible)
         compare(findChild(list.itemAtIndex(0), "networkStatus").text,
             "Enterprise network: set it up in Settings")
-        // Its setup button opens the settings application on a new profile.
-        const setup = findChild(list.itemAtIndex(0), "networkSetup")
-        verify(setup.visible)
-        verify(setup.icon.source.toString() !== "")
-        setup.clicked()
-        compare(network.calls, ["settings::Corp"])
-        network.calls = []
         // A network without a password (open or OWE) connects at once.
         list.itemAtIndex(1).clicked()
         compare(network.calls, ["connect:Free:"])
         verify(!findChild(pages.currentItem, "wifiPassword").visible)
         compare(findChild(list.itemAtIndex(0), "networkStatus").text, "")
-        shell.controls.hide()
+        // The enterprise network's setup button opens the settings
+        // application on a new profile, and the panel gets out of the way.
+        network.calls = []
+        list.itemAtIndex(0).clicked()
+        const setup = findChild(list.itemAtIndex(0), "networkSetup")
+        verify(setup.visible)
+        verify(setup.icon.source.toString().endsWith("configure.svg"))
+        setup.clicked()
+        compare(network.calls, ["settings::Corp"])
+        verify(!shell.controls.visible)
         tryCompare(pages, "depth", 1)
         network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
         network.calls = []

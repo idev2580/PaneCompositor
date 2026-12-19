@@ -170,11 +170,13 @@ Kirigami.ApplicationWindow {
             Component.onCompleted: {
                 // Only the first time the page opens.
                 reload()
-                if (root.startConnection !== "")
+                if (root.startConnection !== "" && connections.some(each => each.uuid === root.startConnection))
                     edit(root.startConnection)
                 else if (root.startNewWifi !== "")
+                    // The panel sends here the networks it cannot set up:
+                    // enterprise ones.
                     add(networks.find(each => each.ssid === root.startNewWifi)
-                        || {ssid: root.startNewWifi, secured: true, needsPassword: true, passwordKind: "psk", enterprise: false})
+                        || {ssid: root.startNewWifi, secured: true, needsPassword: false, passwordKind: "", enterprise: true})
                 root.startConnection = ""
                 root.startNewWifi = ""
             }

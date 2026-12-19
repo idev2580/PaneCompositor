@@ -30,10 +30,21 @@ ColumnLayout {
     property string expandedSsid: ""
     readonly property string requestedSsid: network.passwordRequestSsid
     readonly property string passwordSsid: requestedSsid !== "" ? requestedSsid : pendingSsid
-    // Rows now showing the password box. NetworkManager may ask for a
-    // network that has no row (a hidden one, or one scrolled away); its
-    // password box is then shown above the list.
-    property int passwordRows: 0
+    // Row index of a network in the list, or -1. networks is a
+    // KeyedListModel (or an array in the tests).
+    function rowOf(ssid) {
+        const rows = network.enabled ? network.networks : []
+        if (Array.isArray(rows)) return rows.findIndex(each => each.ssid === ssid)
+        return rows.revision >= 0 ? rows.indexOf(ssid) : -1
+    }
+    // NetworkManager may ask for a network that has no row (a hidden
+    // one); its password box is then shown above the list.
+    readonly property bool passwordSsidListed: passwordSsid !== "" && rowOf(passwordSsid) >= 0
+    // The row asking for a password is scrolled into view.
+    onPasswordSsidChanged: if (passwordSsidListed) Qt.callLater(() => {
+        const row = rowOf(passwordSsid)
+        if (row >= 0) list.positionViewAtIndex(row, ListView.Contain)
+    })
     // Strength icon name: Breeze buckets 0/20/40/60/80/100, with a lock
     // for secured networks.
     function strengthIcon(strength, secured) {
@@ -110,7 +121,7 @@ ColumnLayout {
     WifiPasswordBox {
         page: wifiPage
         objectName: "wifiPasswordTop"
-        visible: wifiPage.passwordSsid !== "" && wifiPage.passwordRows === 0
+        visible: wifiPage.passwordSsid !== "" && !wifiPage.passwordSsidListed
         Layout.fillWidth: true
         ssid: wifiPage.passwordSsid
     }
@@ -131,9 +142,6 @@ ColumnLayout {
             readonly property bool connecting: modelData.state === "connecting"
             readonly property bool showsPassword: wifiPage.passwordSsid !== ""
                 && wifiPage.passwordSsid === modelData.ssid
-            onShowsPasswordChanged: wifiPage.passwordRows += showsPassword ? 1 : -1
-            Component.onCompleted: if (showsPassword) ++wifiPage.passwordRows
-            Component.onDestruction: if (showsPassword) --wifiPage.passwordRows
             width: ListView.view.width
             spacing: 4
             // Only the top line is the tap target, so that taps in the

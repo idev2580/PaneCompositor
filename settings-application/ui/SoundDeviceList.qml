@@ -18,9 +18,16 @@ ColumnLayout {
     required property string setMuted
     // A device setting changed: re-read every device.
     signal changed
-    // Sliders being dragged; the page does not re-read devices meanwhile
-    // (that would rebuild the rows under the finger).
-    property int dragging: 0
+    // Device names: the list's model, changed only when a device comes or
+    // goes, so a volume change does not rebuild the rows (and the slider
+    // being dragged or the one with the keyboard focus).
+    property var keys: []
+    function syncKeys() {
+        const next = rows.map(each => each.device)
+        if (JSON.stringify(next) !== JSON.stringify(keys)) keys = next
+    }
+    onRowsChanged: syncKeys()
+    Component.onCompleted: syncKeys()
     Layout.fillWidth: true
     Kirigami.Heading { level: 3; text: list.heading }
     Label {
@@ -28,46 +35,52 @@ ColumnLayout {
         text: qsTr("No devices.")
     }
     Repeater {
-        model: list.rows
+        model: list.keys
         delegate: GridLayout {
             id: row
-            required property var modelData
-            objectName: "sound-" + modelData.device
+            required property string modelData
+            readonly property var device: list.rows.find(each => each.device === modelData) || ({})
+            objectName: "sound-" + modelData
             Layout.fillWidth: true
             columns: 3
             RadioButton {
                 objectName: "soundDefault"
                 Layout.columnSpan: 3
                 Layout.fillWidth: true
-                text: row.modelData.label
-                checked: row.modelData.default === true
+                text: row.device.label
+                checked: row.device.default === true
                 onToggled: {
-                    list.audio.call(list.setDefault, [row.modelData.device])
+                    list.audio.call(list.setDefault, [row.device.device])
                     list.changed()
                 }
             }
             Slider {
+                id: volume
                 objectName: "soundVolume"
                 Layout.fillWidth: true
-                Layout.columnSpan: 1
                 from: 0
                 to: 1
-                enabled: row.modelData.volume >= 0
-                value: Math.max(0, row.modelData.volume)
-                onPressedChanged: list.dragging += pressed ? 1 : -1
-                onMoved: list.audio.call(list.setVolume, [row.modelData.device, value])
+                enabled: row.device.volume >= 0
+                onMoved: list.audio.call(list.setVolume, [row.device.device, value])
+                // The daemon's value, except while the user holds the slider.
+                Binding on value {
+                    when: !volume.pressed
+                    value: Math.max(0, row.device.volume)
+                    restoreMode: Binding.RestoreNone
+                }
             }
             Label {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 3
-                text: qsTr("%1%").arg(Math.round(Math.max(0, row.modelData.volume) * 100))
+                text: qsTr("%1%").arg(Math.round(volume.value * 100))
             }
             Switch {
                 objectName: "soundMute"
                 text: qsTr("Mute")
-                checked: row.modelData.muted
+                checked: row.device.muted
                 onToggled: {
-                    list.audio.call(list.setMuted, [row.modelData.device, checked])
-                    checked = Qt.binding(() => row.modelData.muted)
+                    list.audio.call(list.setMuted, [row.device.device, checked])
+                    checked = Qt.binding(() => row.device.muted)
+                    list.changed()
                 }
             }
         }
