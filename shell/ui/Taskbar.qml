@@ -31,6 +31,16 @@ Item {
                 fillMode: Image.PreserveAspectFit
             }
         }
+        // Window count, kept from the former "ActiveApps (N)" label, in the
+        // corner like the taskbar's own count.
+        Label {
+            objectName: "activeAppsCount"
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 2
+            text: taskbar.windows.windows.length
+            font.pixelSize: 11
+        }
     }
     ListView {
         anchors.fill: parent

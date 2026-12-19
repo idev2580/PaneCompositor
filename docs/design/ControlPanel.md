@@ -554,7 +554,7 @@
 ### D50. 패널·상단 바 UI 정리 (요구사항 5, 6, 7, 8, 11, 22번)
 
 - 결정:
-  - 5번: 상단 바 Apps 버튼은 글자 대신 앱 격자 아이콘(`AppsIcon.qml`, 3x3 칸을 QML로 그림)을 쓴다. 세로 모드의 창 관리 버튼("ActiveApps (N)")은 글자 대신 Compositor 아이콘(`assets/compositor-icon.svg`, `shell/ui/icons/compositor-icon.svg`는 그 파일로의 심볼릭 링크)을 쓴다. 창 개수 글자는 버튼 글자와 함께 없어졌다.
+  - 5번: 상단 바 Apps 버튼은 글자 대신 앱 격자 아이콘(`AppsIcon.qml`, 3x3 칸을 QML로 그림)을 쓴다. 세로 모드의 창 관리 버튼("ActiveApps (N)")은 글자 대신 Compositor 아이콘(`assets/compositor-icon.svg`, `shell/ui/icons/compositor-icon.svg`는 그 파일로의 심볼릭 링크)을 쓴다. 창 개수는 작업 표시줄 앱 버튼처럼 아이콘 오른쪽 아래에 작은 숫자로 남긴다(기존 "ActiveApps (N)"의 N).
   - 6번: 빠른 설정 제목 줄 오른쪽에 톱니바퀴 아이콘 버튼(`GearIcon.qml`)을 두고, 비활성이던 "Open Settings" 버튼은 없앤다. 누르면 설정 앱 `pane-settings`를 실행하고 패널을 닫는다(`SettingsLauncher`: `PANE_SETTINGS_EXECUTABLE` → `pane-shell`과 같은 폴더의 `pane-settings` → PATH 순서, `QProcess::startDetached`).
   - 7번: 빠른 설정(밝기 슬라이더)과 알림 목록 사이에 1px 가로선(`notificationSeparator`)을 그린다.
   - 8번: 패널 레이어 표면을 오른쪽 360px에서 상단 바를 뺀 화면 전체로 넓힌다(네 변 고정, 바 쪽 여백). 패널은 오른쪽 360px에 그리고, 나머지는 투명한 `DismissArea`라 누르면 패널이 닫힌다. 패널 안의 빈 곳을 누르면 닫히지 않는다. 바깥을 누른 입력은 패널을 닫는 데 쓰이고 아래 창에는 전달되지 않는다(런처와 같다). 패널이 뜬 화면이 아닌 다른 모니터를 누르는 것은 감지하지 못한다.

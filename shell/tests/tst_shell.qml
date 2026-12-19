@@ -1208,14 +1208,21 @@ TestCase {
         verify(clock.visible)
         // The bar's content item takes the window width once it is shown.
         const content = clock.parent
-        content.width = shell.topBar.width
-        content.height = shell.topBar.height
-        verify(Math.abs(clock.x + clock.width / 2 - shell.topBar.width / 2) <= 0.5)
-        verify(/^\d{4}-\d{2}-\d{2}\(.+\) \d{2}:\d{2}$/.test(clock.text), clock.text)
-        const left = findChild(shell.topBar, "barLeftGroup")
-        verify(left.x + left.width <= clock.x)
-        const right = findChild(shell.topBar, "barRightGroup")
-        verify(right.x >= clock.x + clock.width)
+        const oldWidth = content.width
+        const oldHeight = content.height
+        try {
+            content.width = shell.topBar.width
+            content.height = shell.topBar.height
+            verify(Math.abs(clock.x + clock.width / 2 - shell.topBar.width / 2) <= 0.5)
+            verify(/^\d{4}-\d{2}-\d{2}\(.+\) \d{2}:\d{2}$/.test(clock.text), clock.text)
+            const left = findChild(shell.topBar, "barLeftGroup")
+            verify(left.x + left.width <= clock.x)
+            const right = findChild(shell.topBar, "barRightGroup")
+            verify(right.x >= clock.x + clock.width)
+        } finally {
+            content.width = oldWidth
+            content.height = oldHeight
+        }
     }
     function test_barButtonsUseIcons() {
         const apps = findChild(shell.topBar, "launcherButton")
@@ -1228,6 +1235,8 @@ TestCase {
             compare(button.text, "")
             const icon = findChild(button, "activeAppsIcon")
             tryCompare(icon, "status", Image.Ready)
+            windows.windows = [{id: 1, appId: "a", title: "A"}, {id: 2, appId: "b", title: "B"}]
+            compare(findChild(button, "activeAppsCount").text, "2")
         } finally { taskbar.portrait = oldPortrait }
     }
     function test_clockRefreshes() {
