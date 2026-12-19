@@ -3,6 +3,8 @@
 #include "pane/LogindInhibitor.hpp"
 #include "pane/PowerAction.hpp"
 
+#include <string_view>
+
 namespace pane {
 
 class Server;
@@ -11,11 +13,15 @@ class Server;
 // the matching logind inhibitor locks, and the screen-off state.
 //
 // Screens are turned off for two independent reasons: the power button
-// (every screen, toggled by each press) and a closed lid (internal panels
-// only). An output is off while either reason covers it. Turning a screen
-// off disables the wlroots output without touching its display settings
-// (see Output::setScreenOff), so turning it back on restores the same
-// mode, scale and transform.
+// (every screen; also SetScreenOff over D-Bus) and a closed lid
+// (internal panels only). An output is off while either reason covers
+// it. Turning a screen off disables the wlroots output without touching
+// its display settings (see Output::setScreenOff), so turning it back on
+// restores the same mode, scale and transform.
+//
+// On a real seat the compositor acts on an event only while it holds
+// the matching logind lock; without it logind would act as well, so the
+// event is left to logind (as with the System action).
 //
 // A later action such as suspend is one new PowerAction value plus one
 // case in handlePowerKey() and handleLidSwitch().
@@ -32,39 +38,44 @@ public:
 	[[nodiscard]] PowerAction lidCloseAction() const noexcept {
 		return lidCloseAction_;
 	}
-	// Return false for an action the event does not offer.
+	// Store the action. Return false for an action the event does not
+	// offer (nothing changes) or when the logind lock the action needs
+	// could not be taken (stored; the event stays with logind until a
+	// later attempt succeeds).
 	bool setPowerButtonAction(PowerAction action);
 	bool setLidCloseAction(PowerAction action);
 
 	// KEY_POWER press. Returns true when the compositor consumed the key;
-	// with the System action it returns false and the key reaches
-	// clients as before (logind acts on it independently).
+	// otherwise the key reaches clients as before and logind acts on it.
 	bool handlePowerKey();
 	// Lid switch toggle from libinput (closed = switch state on).
 	void handleLidSwitch(bool closed);
 
-	// True while the power button turned the screens off. Touch, pointer
-	// and key input (other than the power key) is dropped meanwhile so
-	// touches on a dark screen do not reach applications.
+	// True while every screen is off by the power button or SetScreenOff.
+	// Touch, pointer and key input (other than the power key) is dropped
+	// meanwhile so touches on a dark screen do not reach applications.
+	// This is also what GetScreenOff / ScreenOffChanged report.
+	[[nodiscard]] bool screenOff() const noexcept { return powerButtonOff_; }
 	[[nodiscard]] bool inputSuppressed() const noexcept {
 		return powerButtonOff_;
 	}
-	// True while any output is turned off by this class.
-	[[nodiscard]] bool screenOff() const noexcept {
-		return powerButtonOff_ || lidOff_;
-	}
 	// Turns every screen off or back on, the same as the power button's
-	// ScreenOff action. Other features (e.g. the lock screen) can reuse
-	// this path through org.pane.Compositor.Power.SetScreenOff.
-	void setScreenOff(bool off);
+	// ScreenOff action. Other features (e.g. the lock screen) reuse this
+	// path through org.pane.Compositor.Power.SetScreenOff. The power key
+	// turns screens off this way back on. Returns false when the screens
+	// cannot be turned off safely (the power-key lock was refused).
+	bool setScreenOff(bool off);
 
-	// Re-applies the screen-off state to every output. Called when an
-	// output appears so a monitor plugged in while dark stays dark.
+	// Whether an output with this connector name should be dark now.
+	[[nodiscard]] bool outputShouldBeOff(std::string_view name) const noexcept;
+	// Re-applies the screen-off state to every output.
 	void refreshOutputs();
 
 private:
-	void updateLocks();
-	void applyScreenState(bool wasOff);
+	// True when the compositor may act on the event guarded by `lock`.
+	[[nodiscard]] bool owns(const LogindInhibitor& lock) const noexcept;
+	bool updatePowerKeyLock();
+	bool updateLidSwitchLock();
 
 	Server& server_;
 	PowerAction powerButtonAction_{PowerAction::System};

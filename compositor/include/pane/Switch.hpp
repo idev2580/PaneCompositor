@@ -21,6 +21,9 @@ public:
 	Switch(const Switch&) = delete;
 	Switch& operator=(const Switch&) = delete;
 
+	// True for a libinput device with a lid switch.
+	[[nodiscard]] bool isLid() const noexcept { return lid_; }
+
 private:
 	Switch(Server& server, wlr_input_device* device) noexcept;
 
@@ -29,6 +32,7 @@ private:
 
 	Server& server_;
 	wlr_input_device* device_{};
+	bool lid_{};
 	SignalListener toggleListener_;
 	SignalListener destroyListener_;
 };

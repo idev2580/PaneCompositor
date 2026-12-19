@@ -29,6 +29,10 @@ bool LogindInhibitor::acquire() {
 			strerror(-result));
 		return false;
 	}
+	// The call runs on the compositor thread; logind answers at once
+	// (polkit is never interactive for Inhibit), so cap a hung logind
+	// at two seconds instead of sd-bus's default 25.
+	sd_bus_set_method_call_timeout(bus, 2'000'000);
 	sd_bus_error error = SD_BUS_ERROR_NULL;
 	sd_bus_message* reply = nullptr;
 	// Inhibit(in s what, in s who, in s why, in s mode, out h fd).

@@ -17,8 +17,9 @@ class Server;
 
 class Output final {
 public:
+	// `startOff`: the screens are off, so the new output starts dark.
 	static std::unique_ptr<Output> create(Server& server,
-		wlr_output* wlrOutput);
+		wlr_output* wlrOutput, bool startOff = false);
 	~Output();
 
 	Output(const Output&) = delete;
@@ -43,7 +44,11 @@ public:
 
 private:
 	Output(Server& server, wlr_output* wlrOutput) noexcept;
-	bool initialize();
+	bool initialize(bool startOff);
+	// The state that turns the screen back on (or keeps it disabled when
+	// configured so). Returns whether it enables the output.
+	bool fillWakeState(wlr_output_state& state) const;
+	[[nodiscard]] DisplayInfo reportedInfo() const;
 	void fillState(wlr_output_state& state, const DisplayConfig& config) const;
 	void mergePending(const DisplayConfig& config);
 

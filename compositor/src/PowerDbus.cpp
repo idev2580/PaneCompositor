@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstring>
 #include <poll.h>
+#include <ctime>
 
 namespace pane {
 
@@ -102,6 +103,11 @@ void PowerDbus::emitScreenOffChanged(bool off) {
 			"ScreenOffChanged", "b", off ? 1 : 0) < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit ScreenOffChanged");
 	}
+	if (bus_) {
+		// Emitted from input handlers, outside dispatch(): make sure the
+		// queued message is written out.
+		rearm();
+	}
 }
 
 void PowerDbus::dispatch() {
@@ -149,7 +155,15 @@ void PowerDbus::rearm() {
 		wl_event_source_timer_update(timerSource_, 0);
 		return;
 	}
-	const std::uint64_t millis = (timeout + 999) / 1000;
+	// sd_bus_get_timeout() returns an absolute CLOCK_MONOTONIC time in
+	// microseconds; the Wayland timer wants a relative delay.
+	timespec now{};
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	const std::uint64_t nowMicros =
+		static_cast<std::uint64_t>(now.tv_sec) * 1'000'000U +
+		static_cast<std::uint64_t>(now.tv_nsec) / 1000U;
+	const std::uint64_t delay = timeout > nowMicros ? timeout - nowMicros : 0;
+	const std::uint64_t millis = (delay + 999) / 1000;
 	const int clamped =
 		millis > static_cast<std::uint64_t>(INT32_MAX) ? INT32_MAX
 		: millis == 0                                            ? 1
@@ -211,11 +225,14 @@ int PowerDbus::methodSetPowerButtonAction(sd_bus_message* message,
 		result < 0) {
 		return result;
 	}
-	if (!self.server_.powerManager().setPowerButtonAction(action)) {
+	if (!isPowerButtonAction(action)) {
 		return sd_bus_error_setf(retError, SD_BUS_ERROR_INVALID_ARGS,
 			"The power button does not offer this action");
 	}
-	return sd_bus_reply_method_return(message, "b", 1);
+	// false: stored, but logind keeps the key (lock refused).
+	const bool applied =
+		self.server_.powerManager().setPowerButtonAction(action);
+	return sd_bus_reply_method_return(message, "b", applied ? 1 : 0);
 }
 
 int PowerDbus::methodGetLidCloseAction(sd_bus_message* message,
@@ -233,11 +250,13 @@ int PowerDbus::methodSetLidCloseAction(sd_bus_message* message,
 		result < 0) {
 		return result;
 	}
-	if (!self.server_.powerManager().setLidCloseAction(action)) {
+	if (!isLidCloseAction(action)) {
 		return sd_bus_error_setf(retError, SD_BUS_ERROR_INVALID_ARGS,
 			"Closing the lid does not offer this action");
 	}
-	return sd_bus_reply_method_return(message, "b", 1);
+	// false: stored, but logind keeps the lid switch (lock refused).
+	const bool applied = self.server_.powerManager().setLidCloseAction(action);
+	return sd_bus_reply_method_return(message, "b", applied ? 1 : 0);
 }
 
 int PowerDbus::methodGetScreenOff(sd_bus_message* message, void* userdata,
@@ -256,8 +275,8 @@ int PowerDbus::methodSetScreenOff(sd_bus_message* message, void* userdata,
 		return sd_bus_error_setf(retError, SD_BUS_ERROR_INVALID_ARGS,
 			"Expected screen off");
 	}
-	self.server_.powerManager().setScreenOff(off != 0);
-	return sd_bus_reply_method_return(message, "b", 1);
+	const bool done = self.server_.powerManager().setScreenOff(off != 0);
+	return sd_bus_reply_method_return(message, "b", done ? 1 : 0);
 }
 
 } // namespace pane

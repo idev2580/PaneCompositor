@@ -3,12 +3,12 @@
 #include <QObject>
 #include <QString>
 
-class QDBusInterface;
-
 namespace pane::daemon {
 
 // Blocking client for org.pane.Compositor.Power on the session bus:
 // pushes the stored power button and lid actions to the compositor.
+// A false result means the compositor is absent, rejected the value, or
+// stored it but could not take the logind lock the action needs.
 class PowerClient : public QObject {
 	Q_OBJECT
 
@@ -20,8 +20,6 @@ public:
 
 private:
 	bool call(const char* method, const QString& action);
-
-	QDBusInterface* iface_{nullptr};
 };
 
 } // namespace pane::daemon

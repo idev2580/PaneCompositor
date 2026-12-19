@@ -22,12 +22,31 @@ Kirigami.ScrollablePage {
         onBackRequested: root.backClicked()
     }
 
+    // ComboBox.currentValue is read-only: select by index, at start and
+    // whenever the daemon reports a change.
+    Connections {
+        target: root.powerClient
+
+        function onPowerButtonActionChanged() {
+            buttonCombo.select(root.powerClient.powerButtonAction)
+        }
+        function onLidCloseActionChanged() {
+            lidCombo.select(root.powerClient.lidCloseAction)
+        }
+    }
+
     Kirigami.FormLayout {
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Buttons and Lid")
         }
         ComboBox {
+            id: buttonCombo
+
+            function select(value) {
+                currentIndex = indexOfValue(value)
+            }
+
             objectName: "powerButtonCombo"
             Kirigami.FormData.label: qsTr("When the power button is pressed:")
             enabled: root.powerClient.available
@@ -37,10 +56,20 @@ Kirigami.ScrollablePage {
                 { value: "system", text: qsTr("System default") },
                 { value: "screen_off", text: qsTr("Turn screens off, press again to turn on") }
             ]
-            currentValue: root.powerClient.powerButtonAction
-            onActivated: root.powerClient.setPowerButtonAction(currentValue)
+            Component.onCompleted: select(root.powerClient.powerButtonAction)
+            // A refused change shows the value actually in effect again.
+            onActivated: {
+                if (!root.powerClient.setPowerButtonAction(currentValue))
+                    select(root.powerClient.powerButtonAction)
+            }
         }
         ComboBox {
+            id: lidCombo
+
+            function select(value) {
+                currentIndex = indexOfValue(value)
+            }
+
             objectName: "lidCloseCombo"
             Kirigami.FormData.label: qsTr("When the laptop lid is closed:")
             enabled: root.powerClient.available
@@ -51,8 +80,11 @@ Kirigami.ScrollablePage {
                 { value: "screen_off", text: qsTr("Turn the built-in screen off") },
                 { value: "ignore", text: qsTr("Do nothing") }
             ]
-            currentValue: root.powerClient.lidCloseAction
-            onActivated: root.powerClient.setLidCloseAction(currentValue)
+            Component.onCompleted: select(root.powerClient.lidCloseAction)
+            onActivated: {
+                if (!root.powerClient.setLidCloseAction(currentValue))
+                    select(root.powerClient.lidCloseAction)
+            }
         }
         Label {
             Layout.fillWidth: true

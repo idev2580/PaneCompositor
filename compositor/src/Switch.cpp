@@ -14,14 +14,17 @@ Switch::Switch(Server& server, wlr_input_device* device) noexcept
 std::unique_ptr<Switch> Switch::create(Server& server,
 		wlr_input_device* device) {
 	wlr_switch* switchDevice = wlr_switch_from_input_device(device);
-	if (!switchDevice) {
-		return nullptr;
-	}
 	auto result = std::unique_ptr<Switch>{new Switch{server, device}};
+	if (wlr_input_device_is_libinput(device)) {
+		libinput_device* handle = wlr_libinput_get_device_handle(device);
+		result->lid_ = handle &&
+			libinput_device_switch_has_switch(handle, LIBINPUT_SWITCH_LID) > 0;
+	}
 	result->toggleListener_.connect(switchDevice->events.toggle);
 	result->destroyListener_.connect(device->events.destroy);
-	wlr_log(WLR_INFO, "Configured switch %s",
-		device->name ? device->name : "(unnamed)");
+	wlr_log(WLR_INFO, "Configured switch %s%s",
+		device->name ? device->name : "(unnamed)",
+		result->lid_ ? " (lid)" : "");
 	return result;
 }
 

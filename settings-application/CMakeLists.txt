@@ -70,6 +70,15 @@ if(BUILD_TESTING)
     target_link_libraries(pane-settings-shell-client-test PRIVATE Qt6::Test Qt6::DBus)
     add_test(NAME pane-settings-shell-client COMMAND pane-settings-shell-client-test)
 
+    qt_add_executable(pane-settings-power-client-test
+        tests/PowerSettingsClientTest.cpp
+        src/PowerSettingsClient.cpp
+        include/pane/settings/PowerSettingsClient.hpp
+    )
+    target_include_directories(pane-settings-power-client-test PRIVATE include)
+    target_link_libraries(pane-settings-power-client-test PRIVATE Qt6::Test Qt6::DBus)
+    add_test(NAME pane-settings-power-client COMMAND pane-settings-power-client-test)
+
     find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
     qt_add_executable(pane-settings-navigation-test tests/main.cpp)
     target_link_libraries(pane-settings-navigation-test PRIVATE Qt6::QuickTest)

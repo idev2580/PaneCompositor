@@ -79,6 +79,11 @@ bool Keyboard::handleShortcut(std::uint32_t keysym) {
 void Keyboard::handleModifiers(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& keyboard = SignalListener::owner<Keyboard>(listener);
+	if (keyboard.server_.powerManager().inputSuppressed()) {
+		// Screens are off: clients get the modifiers when they come back
+		// on (PowerManager::setScreenOff -> resendKeyboardModifiers).
+		return;
+	}
 	wlr_seat_set_keyboard(keyboard.server_.seat(), keyboard.keyboard_);
 	wlr_seat_keyboard_notify_modifiers(keyboard.server_.seat(),
 		&keyboard.keyboard_->modifiers);

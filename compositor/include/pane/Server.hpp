@@ -101,6 +101,11 @@ public:
 	[[nodiscard]] bool hasSession() const noexcept { return session_; }
 	[[nodiscard]] std::vector<Output*> outputList() const;
 	void emitScreenOffChanged(bool off);
+	// Cancels touch contacts and a touch-driven grab (screens going dark).
+	void cancelTouchInput();
+	// Sends the seat keyboard's current modifiers to the focused client
+	// (they are not sent while the screens are dark).
+	void resendKeyboardModifiers();
 	[[nodiscard]] bool tapToClick() const;
 	void setTapToClick(bool enabled);
 

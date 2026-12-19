@@ -195,6 +195,9 @@ Server::~Server() {
 		sigtermSource_ = nullptr;
 	}
 
+	// Devices destroyed with the backend must not drive power actions
+	// (removeSwitch checks for null); this also releases logind locks.
+	powerManager_.reset();
 	if (backend_) {
 		wlr_backend_destroy(backend_);
 		backend_ = nullptr;
@@ -647,6 +650,19 @@ std::vector<Output*> Server::outputList() const {
 	return result;
 }
 
+void Server::cancelTouchInput() {
+	cursor_->cancelTouchGrab();
+	for (const auto& touch : touches_) {
+		touch->cancelAll();
+	}
+}
+
+void Server::resendKeyboardModifiers() {
+	if (wlr_keyboard* keyboard = wlr_seat_get_keyboard(seat_)) {
+		wlr_seat_keyboard_notify_modifiers(seat_, &keyboard->modifiers);
+	}
+}
+
 void Server::emitScreenOffChanged(bool off) {
 	if (powerDbus_) {
 		powerDbus_->emitScreenOffChanged(off);
@@ -721,7 +737,17 @@ void Server::removeKeyboard(Keyboard& keyboard) {
 	updateSeatCapabilities();
 }
 void Server::removeSwitch(Switch& device) {
+	const bool wasLid = device.isLid();
 	eraseOwned(switches_, device);
+	const bool lidLeft = std::any_of(switches_.begin(), switches_.end(),
+		[](const auto& other) { return other->isLid(); });
+	if (wasLid && !lidLeft && powerManager_) {
+		// The lid switch goes away on a VT switch and comes back on
+		// return; libinput then reports a closed lid again. Treat the
+		// lid as open meanwhile so a lid opened elsewhere does not keep
+		// the panel dark.
+		powerManager_->handleLidSwitch(false);
+	}
 }
 void Server::removeLayerSurface(LayerSurface& surface) {
 	eraseOwned(layerSurfaces_, surface);
@@ -735,14 +761,16 @@ void Server::handleOutputLayoutChange(wl_listener* listener, void*) {
 
 void Server::handleNewOutput(wl_listener* listener, void* data) {
 	auto& server = SignalListener::owner<Server>(listener);
-	auto output = Output::create(server, static_cast<wlr_output*>(data));
+	auto* wlrOutput = static_cast<wlr_output*>(data);
+	// A monitor plugged in while the screens are off stays off: it is
+	// created dark instead of being lit and then turned off.
+	auto output = Output::create(server, wlrOutput,
+		server.powerManager_->outputShouldBeOff(wlrOutput->name));
 	if (!output) {
 		wlr_log(WLR_ERROR, "Failed to configure a new output");
 		return;
 	}
 	server.outputs_.push_back(std::move(output));
-	// A monitor plugged in while the screens are off stays off.
-	server.powerManager_->refreshOutputs();
 	server.touchMapper_->refresh();
 	server.emitOutputsChanged();
 }

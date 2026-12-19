@@ -1,7 +1,7 @@
 #include "pane/daemon/PowerClient.hpp"
 
 #include <QDBusConnection>
-#include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusReply>
 #include <QDebug>
 
@@ -14,11 +14,7 @@ constexpr const char* interfaceName = "org.pane.Compositor.Power";
 
 } // namespace
 
-PowerClient::PowerClient(QObject* parent) : QObject{parent} {
-	iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
-		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
-		QDBusConnection::sessionBus(), this};
-}
+PowerClient::PowerClient(QObject* parent) : QObject{parent} {}
 
 bool PowerClient::setPowerButtonAction(const QString& action) {
 	return call("SetPowerButtonAction", action);
@@ -29,8 +25,16 @@ bool PowerClient::setLidCloseAction(const QString& action) {
 }
 
 bool PowerClient::call(const char* method, const QString& action) {
+	// A plain method call, not QDBusInterface: that introspects the
+	// compositor synchronously, and the daemon is constructed while the
+	// compositor waits for it without serving its bus (see commit
+	// 6d941f9 for CompositorClient/InputClient).
+	QDBusMessage message = QDBusMessage::createMethodCall(
+		QString::fromLatin1(serviceName), QString::fromLatin1(objectPath),
+		QString::fromLatin1(interfaceName), QString::fromLatin1(method));
+	message << action;
 	const QDBusReply<bool> reply =
-		iface_->call(QString::fromLatin1(method), action);
+		QDBusConnection::sessionBus().call(message);
 	if (!reply.isValid()) {
 		qWarning() << method << "failed:" << reply.error().message();
 		return false;

@@ -37,7 +37,9 @@ std::unique_ptr<PointerGestures> PointerGestures::create(Server& server,
 
 void PointerGestures::handleSwipeBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	if (gestures.server_.powerManager().inputSuppressed()) {
+	// Screens are off: drop the gesture, including its later events.
+	gestures.swipeActive_ = !gestures.server_.powerManager().inputSuppressed();
+	if (!gestures.swipeActive_) {
 		return;
 	}
 	const auto& event = *static_cast<wlr_pointer_swipe_begin_event*>(data);
@@ -47,7 +49,7 @@ void PointerGestures::handleSwipeBegin(wl_listener* listener, void* data) {
 
 void PointerGestures::handleSwipeUpdate(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	if (gestures.server_.powerManager().inputSuppressed()) {
+	if (!gestures.swipeActive_) {
 		return;
 	}
 	const auto& event = *static_cast<wlr_pointer_swipe_update_event*>(data);
@@ -57,9 +59,10 @@ void PointerGestures::handleSwipeUpdate(wl_listener* listener, void* data) {
 
 void PointerGestures::handleSwipeEnd(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	if (gestures.server_.powerManager().inputSuppressed()) {
+	if (!gestures.swipeActive_) {
 		return;
 	}
+	gestures.swipeActive_ = false;
 	const auto& event = *static_cast<wlr_pointer_swipe_end_event*>(data);
 	wlr_pointer_gestures_v1_send_swipe_end(gestures.gestures_,
 		gestures.server_.seat(), event.time_msec, event.cancelled);
@@ -67,7 +70,9 @@ void PointerGestures::handleSwipeEnd(wl_listener* listener, void* data) {
 
 void PointerGestures::handlePinchBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	if (gestures.server_.powerManager().inputSuppressed()) {
+	// Screens are off: drop the gesture, including its later events.
+	gestures.pinchActive_ = !gestures.server_.powerManager().inputSuppressed();
+	if (!gestures.pinchActive_) {
 		return;
 	}
 	const auto& event = *static_cast<wlr_pointer_pinch_begin_event*>(data);
@@ -77,7 +82,7 @@ void PointerGestures::handlePinchBegin(wl_listener* listener, void* data) {
 
 void PointerGestures::handlePinchUpdate(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	if (gestures.server_.powerManager().inputSuppressed()) {
+	if (!gestures.pinchActive_) {
 		return;
 	}
 	const auto& event = *static_cast<wlr_pointer_pinch_update_event*>(data);
@@ -87,9 +92,10 @@ void PointerGestures::handlePinchUpdate(wl_listener* listener, void* data) {
 
 void PointerGestures::handlePinchEnd(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	if (gestures.server_.powerManager().inputSuppressed()) {
+	if (!gestures.pinchActive_) {
 		return;
 	}
+	gestures.pinchActive_ = false;
 	const auto& event = *static_cast<wlr_pointer_pinch_end_event*>(data);
 	wlr_pointer_gestures_v1_send_pinch_end(gestures.gestures_,
 		gestures.server_.seat(), event.time_msec, event.cancelled);
@@ -97,7 +103,9 @@ void PointerGestures::handlePinchEnd(wl_listener* listener, void* data) {
 
 void PointerGestures::handleHoldBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	if (gestures.server_.powerManager().inputSuppressed()) {
+	// Screens are off: drop the gesture, including its later events.
+	gestures.holdActive_ = !gestures.server_.powerManager().inputSuppressed();
+	if (!gestures.holdActive_) {
 		return;
 	}
 	const auto& event = *static_cast<wlr_pointer_hold_begin_event*>(data);
@@ -107,9 +115,10 @@ void PointerGestures::handleHoldBegin(wl_listener* listener, void* data) {
 
 void PointerGestures::handleHoldEnd(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
-	if (gestures.server_.powerManager().inputSuppressed()) {
+	if (!gestures.holdActive_) {
 		return;
 	}
+	gestures.holdActive_ = false;
 	const auto& event = *static_cast<wlr_pointer_hold_end_event*>(data);
 	wlr_pointer_gestures_v1_send_hold_end(gestures.gestures_,
 		gestures.server_.seat(), event.time_msec, event.cancelled);

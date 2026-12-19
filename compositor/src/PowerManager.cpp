@@ -12,14 +12,17 @@ bool PowerManager::setPowerButtonAction(PowerAction action) {
 	if (!isPowerButtonAction(action)) {
 		return false;
 	}
+	const PowerAction previous = powerButtonAction_;
 	powerButtonAction_ = action;
-	updateLocks();
-	// Leaving ScreenOff while dark would leave no way to turn the
-	// screens back on, so switch them on.
-	if (action != PowerAction::ScreenOff && powerButtonOff_) {
+	const bool locked = updatePowerKeyLock();
+	// Leaving ScreenOff while dark (pressed off with that action) would
+	// leave no way back, so switch the screens on. A re-sent identical
+	// value must not wake screens turned off through SetScreenOff.
+	if (previous == PowerAction::ScreenOff &&
+		action != PowerAction::ScreenOff && powerButtonOff_) {
 		setScreenOff(false);
 	}
-	return true;
+	return locked;
 }
 
 bool PowerManager::setLidCloseAction(PowerAction action) {
@@ -27,25 +30,26 @@ bool PowerManager::setLidCloseAction(PowerAction action) {
 		return false;
 	}
 	lidCloseAction_ = action;
-	updateLocks();
-	const bool wasOff = screenOff();
-	if (action == PowerAction::ScreenOff) {
-		// Picking ScreenOff with the lid already closed applies it now.
-		lidOff_ = lidClosed_;
-	} else {
-		lidOff_ = false;
-	}
-	applyScreenState(wasOff);
-	return true;
+	const bool locked = updateLidSwitchLock();
+	// Picking ScreenOff with the lid already closed applies it now;
+	// any other action undoes it.
+	lidOff_ = action == PowerAction::ScreenOff && lidClosed_ &&
+		owns(lidSwitchLock_);
+	refreshOutputs();
+	return locked;
 }
 
 bool PowerManager::handlePowerKey() {
 	if (powerButtonOff_) {
-		// Screens turned off through SetScreenOff come back on with the
-		// power key whatever the action is.
+		// Screens turned off (by this key or SetScreenOff) come back on
+		// with the power key whatever the action is; setScreenOff(true)
+		// took the lock for that.
 		wlr_log(WLR_INFO, "Power key: turning screens on");
 		setScreenOff(false);
 		return true;
+	}
+	if (!owns(powerKeyLock_)) {
+		return false;
 	}
 	switch (powerButtonAction_) {
 	case PowerAction::System:
@@ -66,11 +70,10 @@ void PowerManager::handleLidSwitch(bool closed) {
 	}
 	lidClosed_ = closed;
 	wlr_log(WLR_INFO, "Lid %s", closed ? "closed" : "opened");
-	const bool wasOff = screenOff();
 	if (!closed) {
 		// Opening the lid undoes what closing it did.
 		lidOff_ = false;
-	} else {
+	} else if (owns(lidSwitchLock_)) {
 		switch (lidCloseAction_) {
 		case PowerAction::System:
 		case PowerAction::Ignore:
@@ -80,40 +83,69 @@ void PowerManager::handleLidSwitch(bool closed) {
 			break;
 		}
 	}
-	applyScreenState(wasOff);
+	refreshOutputs();
 }
 
-void PowerManager::setScreenOff(bool off) {
+bool PowerManager::setScreenOff(bool off) {
 	if (off == powerButtonOff_) {
-		return;
+		return true;
 	}
-	const bool wasOff = screenOff();
 	powerButtonOff_ = off;
-	applyScreenState(wasOff);
+	// While dark the power key must stay with the compositor even with
+	// the System action, or logind would power off on the wake press.
+	if (!updatePowerKeyLock() && off) {
+		powerButtonOff_ = false;
+		wlr_log(WLR_ERROR,
+			"Not turning screens off: the power key would stay with logind");
+		return false;
+	}
+	if (off) {
+		// Contacts and grabs started before must not keep driving
+		// clients while the screens are dark.
+		server_.cancelTouchInput();
+	}
+	refreshOutputs();
+	if (!off) {
+		// Modifier changes were not sent while dark.
+		server_.resendKeyboardModifiers();
+	}
+	server_.emitScreenOffChanged(off);
+	return true;
+}
+
+bool PowerManager::outputShouldBeOff(std::string_view name) const noexcept {
+	return powerButtonOff_ || (lidOff_ && isInternalConnector(name));
 }
 
 void PowerManager::refreshOutputs() {
 	for (Output* output : server_.outputList()) {
-		const bool internal = isInternalConnector(output->name());
-		output->setScreenOff(powerButtonOff_ || (lidOff_ && internal));
+		if (!output->setScreenOff(outputShouldBeOff(output->name()))) {
+			wlr_log(WLR_ERROR, "Output %s kept its previous power state",
+				output->name());
+		}
 	}
 }
 
-void PowerManager::applyScreenState(bool wasOff) {
-	refreshOutputs();
-	if (wasOff != screenOff()) {
-		server_.emitScreenOffChanged(screenOff());
-	}
+bool PowerManager::owns(const LogindInhibitor& lock) const noexcept {
+	// Only a compositor on a real seat receives the hardware keys, and
+	// only there does logind act on them too.
+	return !server_.hasSession() || lock.held();
 }
 
-void PowerManager::updateLocks() {
-	// Only a compositor on a real seat receives the hardware keys; a
-	// nested or headless one must not take them away from the host.
+bool PowerManager::updatePowerKeyLock() {
 	if (!server_.hasSession()) {
-		return;
+		// Nested or headless: never take the key away from the host.
+		return true;
 	}
-	powerKeyLock_.setHeld(powerButtonAction_ != PowerAction::System);
-	lidSwitchLock_.setHeld(lidCloseAction_ != PowerAction::System);
+	return powerKeyLock_.setHeld(
+		powerButtonAction_ != PowerAction::System || powerButtonOff_);
+}
+
+bool PowerManager::updateLidSwitchLock() {
+	if (!server_.hasSession()) {
+		return true;
+	}
+	return lidSwitchLock_.setHeld(lidCloseAction_ != PowerAction::System);
 }
 
 } // namespace pane

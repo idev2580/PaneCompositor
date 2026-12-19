@@ -30,6 +30,12 @@ private:
 
 	Server& server_;
 	wlr_pointer_gestures_v1* gestures_{};
+	// Whether the current gesture of each kind reached clients. A
+	// gesture begun while the screens are off is dropped whole, and one
+	// begun before keeps going so clients always see begin..end pairs.
+	bool swipeActive_{};
+	bool pinchActive_{};
+	bool holdActive_{};
 	SignalListener swipeBeginListener_;
 	SignalListener swipeUpdateListener_;
 	SignalListener swipeEndListener_;
