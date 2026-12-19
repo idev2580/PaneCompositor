@@ -15,7 +15,7 @@ xdg-shell 창 객체(`wlr_xdg_toplevel`)를 직접 읽는다.
 
 ## 2. 쓰는 라이브러리
 
-새 외부 라이브러리는 없다. wlroots 0.20에 들어 있는 Xwayland 지원(`wlr/xwayland/xwayland.h`)을 쓴다.
+Xwayland 자체는 새 외부 라이브러리 없이 wlroots 0.20에 들어 있는 Xwayland 지원(`wlr/xwayland/xwayland.h`)을 쓴다.
 wlroots 문서(헤더 주석)대로 이 지원은 세 부분이다:
 Xwayland 프로세스 실행·감시, `xwayland_shell_v1` 프로토콜, X11 창 관리자(XWM).
 컴포지터는 `DISPLAY`를 설정하고 `new_surface` 이벤트를 받아 창을 관리하면 된다.
@@ -25,7 +25,8 @@ Xwayland 프로세스 실행·감시, `xwayland_shell_v1` 프로토콜, X11 창 
 - 미니PC(빌드): wlroots가 Xwayland 지원을 켜고 빌드됐는지, xcb 개발 헤더
   (`xcb/xcb.h`, `xcb/xcb_ewmh.h`, `xcb/xcb_icccm.h`: wlroots 헤더가 포함함),
   `wayland-scanner`와 `wayland-protocols`(아래 X4의 xdg-output 프로토콜 코드 생성용)
-- 태블릿(실행): `Xwayland` 실행 파일
+- 미니PC(빌드): X6 제목줄 글자용 cairo, pango 개발 패키지
+- 태블릿(실행): `Xwayland` 실행 파일, cairo·pango 라이브러리
 - 없는 패키지가 있으면 zypper 명령으로 정리해 드린다.
 
 ## 3. 구조
@@ -122,7 +123,8 @@ Wayland 앱과 GTK의 X11 앱은 제목줄을 직접 그리지만, 많은 X11 �
   `decorations`가 `WLR_XWAYLAND_SURFACE_DECORATIONS_ALL`인 창)에는 컴포지터가 제목줄을 그린다.
   제목줄에는 끌기 영역과 최소화·최대화·닫기 아이콘 버튼을 둔다. 전체화면일 때는 그리지 않는다.
   (사용자 결정, 2026-12-20: "컴포지터가 제목줄을 그림")
-- 제목줄에 창 제목 글자를 넣을지(cairo·pango 사용 여부)는 따로 묻고 있다.
+- 제목줄에는 창 제목 글자도 넣는다. 글자는 cairo와 pango(pangocairo)로 그린다.
+  (사용자 결정, 2026-12-20: "글자 넣음 (cairo·pango 사용)")
 
 ## 5. 확인 방법
 
