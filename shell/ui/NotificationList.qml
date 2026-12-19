@@ -31,13 +31,20 @@ ColumnLayout {
         opacity: 0.7
     }
     ListView {
+        id: entries
         objectName: "notificationEntries"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
         spacing: 6
         model: notificationList.notifications.list
-        ScrollBar.vertical: ScrollBar { id: scrollBar }
+        // Always shown while entries are below the fold: the Basic style
+        // hides an AsNeeded bar shortly after the last interaction, which
+        // leaves no sign that more notifications are below.
+        ScrollBar.vertical: ScrollBar {
+            id: scrollBar
+            policy: entries.contentHeight > entries.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
+        }
         delegate: Frame {
             id: entry
             required property var modelData

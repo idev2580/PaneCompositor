@@ -544,7 +544,7 @@
 - 결정 (`shell/ui/ControlPanel.qml`, `shell/ui/NotificationList.qml`):
   - 빠른 제어 아래 남는 공간 전체에 받은 알림 목록을 둔다. 별도 창은 만들지 않는다.
   - 최신 알림이 위. 각 항목은 앱 이름, 요약(2줄까지), 본문(4줄까지, 일반 텍스트)과 닫기(✕) 버튼. 목록 위에 제목 "Notifications"와 "Clear All"(알림이 없으면 비활성).
-  - 알림이 없으면 "No notifications". 목록만 스크롤된다.
+  - 알림이 없으면 "No notifications". 목록만 스크롤되고, 목록이 넘치면 스크롤 바를 항상 보인다(`ScrollBar.AlwaysOn`).
   - 사용자가 정하지 않은 부분(내 판단): 하나씩 닫기, "Clear All", 표시하는 줄 수.
   - 상단 바 알림 원은 개수만 보인다. 누르는 동작은 요청에 없어 넣지 않았다(빠른 설정 버튼이 패널을 연다).
   - 닫기와 "Clear All"은 알림을 지우고 앱에 `NotificationClosed(id, 2)`(사용자가 닫음)를 보낸다.
