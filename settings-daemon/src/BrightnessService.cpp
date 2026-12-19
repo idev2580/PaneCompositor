@@ -74,6 +74,11 @@ BrightnessService::BrightnessService(
 }
 
 void BrightnessService::refresh() {
+	// Take in an external change whose event is still queued; the reset
+	// below would otherwise make that event look like no change.
+	if (backlight_) {
+		backlightChanged(backlight_->name());
+	}
 	backlight_ = BacklightDevice::find();
 	lastBacklight_.reset();
 	if (backlight_) {
@@ -152,6 +157,10 @@ void BrightnessService::backlightChanged(const QString& name) {
 	lastBacklight_ = value;
 	for (const Entry& each : entries_) {
 		if (each.edid.isEmpty()) {
+			// Stored like a value set from the panel, so restoring after a
+			// reboot or reconnect keeps it (D48).
+			store_->setBrightness(each.monitorId, *value);
+			store_->save();
 			emit BrightnessChanged(each.output);
 		}
 	}

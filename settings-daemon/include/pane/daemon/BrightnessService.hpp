@@ -60,7 +60,8 @@ private:
 	void rebuild();
 	void restoreStored();
 	// A backlight change event (BacklightMonitor); emits BrightnessChanged
-	// for the built-in output when its value differs from the last one seen.
+	// for the built-in output and stores the value when it differs from the
+	// last one seen.
 	void backlightChanged(const QString& name);
 	[[nodiscard]] const Entry* entry(const QString& output) const;
 

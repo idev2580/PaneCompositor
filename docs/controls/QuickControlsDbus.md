@@ -78,7 +78,7 @@ BluezQt로 BlueZ를 제어한다. 첫 번째 어댑터를 다룬다. 데몬은 �
   컴포지터 출력 정보의 `model`+`serial`과 ddcutil의 `model_name`+`serial_number`가 같으면 같은 모니터로 본다.
   시리얼이 없으면 그 모델을 가진 DDC 모니터가 하나뿐일 때만 연결한다.
 - 저장값은 데몬 시작·모니터 연결 때 다시 적용한다.
-- 내장 화면 밝기가 Pane 밖에서 바뀌면(커널이 보내는 backlight udev `change` 이벤트, libudev로 감시) 값이 달라졌을 때 `BrightnessChanged`를 보낸다. 이 값은 저장하지 않는다 (ControlPanel.md D48).
+- 내장 화면 밝기가 Pane 밖에서 바뀌면(커널이 보내는 backlight udev `change` 이벤트, libudev로 감시) 값이 달라졌을 때 그 값을 저장하고 `BrightnessChanged`를 보낸다 (ControlPanel.md D48).
 
 ## org.pane.Settings.Audio — `/org/pane/Settings/Audio`
 

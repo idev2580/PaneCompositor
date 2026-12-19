@@ -17,5 +17,5 @@
 2. 새 클래스 `BacklightMonitor`(별도 파일): powerdevil `UdevQt::Client`처럼 `udev_monitor_new_from_netlink(udev, "udev")`에 `backlight` 서브시스템 필터를 걸고, `udev_monitor_get_fd`를 `QSocketNotifier`로 감시한다. action이 `change`이면 장치의 sysname을 신호로 알린다.
 3. `BrightnessService`: 신호의 장치가 지금 쓰는 백라이트이면 sysfs 값을 다시 읽고, 마지막으로 본 값과 다를 때만 `BrightnessChanged(내장 출력)`을 보낸다. powerdevil `BacklightBrightness::onDeviceChanged`도 같은 값이면 무시한다. 데몬이 직접 쓴 값도 커널이 change 이벤트를 보내므로 같은 값 비교로 중복을 막는다.
 4. 셸은 이미 `BrightnessChanged`에서 다시 읽으므로 바꾸지 않는다.
-5. 외부에서 바뀐 값은 저장하지 않는다(사용자가 요구하지 않음).
+5. 외부에서 바뀐 값도 저장한다(결정 카드 "Pane 밖에서 바꾼 밝기도 저장해서 다음에 다시 적용할까요?"에 "저장한다" 선택, 2026-12-19).
 6. 검토 서브에이전트 3개 이상, 결정 기록 D48.

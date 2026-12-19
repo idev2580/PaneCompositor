@@ -18,7 +18,7 @@ namespace {
 // It does something only when the login's PAM stack ran pam_kwallet
 // (PAM_KWALLET5_LOGIN). It must finish, and that kwalletd must own its bus
 // name, before anything reads the keyring: otherwise D-Bus activation
-// starts a second, locked kwalletd. docs/design/ControlPanel.md D48.
+// starts a second, locked kwalletd. docs/design/ControlPanel.md D47.
 void startKWallet() {
 	if (qEnvironmentVariableIsEmpty("PAM_KWALLET5_LOGIN")) {
 		return;

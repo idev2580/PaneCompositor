@@ -520,19 +520,21 @@
   - `BacklightMonitor`(`settings-daemon/src/BacklightMonitor.cpp`)가 `udev_monitor_new_from_netlink(udev, "udev")`에 `backlight` 서브시스템 필터를 걸고, 소켓을 `QSocketNotifier`로 감시한다. action이 `change`이면 장치 이름(sysname)을 알린다.
   - `BrightnessService::backlightChanged`는 그 장치가 지금 쓰는 백라이트이면 sysfs 값을 다시 읽고, 마지막으로 본 값(`lastBacklight_`)과 다를 때만 `BrightnessChanged(내장 출력)`을 보낸다. 데몬이 직접 쓴 값(`SetBrightness`, 저장값 복원)은 쓴 직후 읽어 `lastBacklight_`에 넣으므로, 뒤따르는 커널 이벤트로 신호가 다시 나가지 않는다.
   - 셸은 이미 `BrightnessChanged`에서 다시 읽으므로 바꾸지 않았다.
-  - 외부에서 바뀐 값은 저장하지 않는다(요청에 없음).
+  - 외부에서 바뀐 값도 패널에서 정한 값처럼 모니터 ID로 저장한다(`backlightChanged`의 `store_->setBrightness`). 재부팅·화면 재연결 때 그 값이 다시 적용된다. 사용자 선택 "저장한다" (2026-12-19).
 - 이유:
   - 사용자 답 "7. 감시해야 하지 않아?"와 결정 카드 "libudev 추가 (powerdevil 방식)" (2026-12-19).
   - powerdevil이 같은 방식이다(`daemon/controllers/udevqtclient.cpp`, `backlightbrightness.cpp`의 `onDeviceChanged`, 같은 값이면 무시).
 - 한계:
   - 커널은 sysfs `brightness`에 쓸 때와 드라이버가 알릴 때만 이벤트를 보낸다. 드라이버에 알리지 않고 펌웨어가 바꾸면 감지하지 못한다(powerdevil도 같다).
   - systemd-udevd가 돌지 않으면 이벤트가 오지 않는다.
+  - 내장 화면(백라이트)만 해당한다. 외부 모니터(DDC)를 모니터 버튼이나 다른 프로그램으로 바꾼 값은 저장하지 않는다.
+  - 원시값 0과 1은 둘 다 0%로 읽혀(D35) 그 사이 변화는 감지하지 못한다. 0%로 저장된 값은 복원할 때 1%로 올린다(D42).
+  - 다른 프로그램이 잠깐 어둡게 한 값(유휴 시 화면 어둡게 하기 등)도 저장되므로, 그 상태에서 데몬이 끝나면 다음 시작 때 그 값이 적용된다.
+  - 설정 파일 저장은 `QSaveFile`로 바꿨다(`SettingsStore::save`). 밖에서 밝기가 바뀔 때마다 저장하므로, 저장 중 전원이 꺼져도 파일이 잘린 채 남지 않게 하기 위해서다.
 - 결정일: 2026-12-19
 
 ## 미결 사항
 
-- 사용자 결정 대기 (2026-12-19):
-  - 외부에서 바뀐 밝기를 저장할지 (D48. 저장하지 않으면 모니터 재연결·재부팅 때 마지막으로 Pane에서 정한 값이 다시 적용된다)
 - 진행 중: 알림 개수를 위한 알림 서버(`org.freedesktop.Notifications`)는 별도 작업으로 만든다 (사용자 선택, 2026-12-19, D44)
 
 ## 참고 문서

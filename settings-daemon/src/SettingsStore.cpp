@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 namespace pane::daemon {
@@ -149,8 +150,11 @@ bool SettingsStore::load() {
 
 bool SettingsStore::save() const {
 	QDir().mkpath(QFileInfo{filePath_}.absolutePath());
-	QFile file{filePath_};
-	if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+	// QSaveFile writes a temporary file and renames it on commit(), so a
+	// crash or power loss mid-write never leaves a truncated settings file
+	// (brightness changed outside Pane is saved on every change, D48).
+	QSaveFile file{filePath_};
+	if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
 		return false;
 	}
 	QJsonObject monitors;
@@ -185,7 +189,7 @@ bool SettingsStore::save() const {
 		root.insert(QStringLiteral("brightness"), brightness);
 	}
 	file.write(QJsonDocument{root}.toJson(QJsonDocument::Indented));
-	return true;
+	return file.commit();
 }
 
 void SettingsStore::setPrimary(const QString& primary) {
