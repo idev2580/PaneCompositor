@@ -145,8 +145,13 @@ TestCase {
         property bool present: false
         property real percentage: 0
     }
+    QtObject {
+        id: notifications
+        property int count: 0
+    }
     Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens
-        network: network; bluetooth: bluetooth; rotation: rotation; brightness: brightness; audio: audio; battery: battery }
+        network: network; bluetooth: bluetooth; rotation: rotation; brightness: brightness; audio: audio; battery: battery
+        notifications: notifications }
     function toggleLauncher() {
         shell.toggleLauncher()
         if (shell.launcher.visible) {
@@ -396,10 +401,12 @@ TestCase {
         const circle = findChild(bar, "notificationCircle")
         compare(circle.color, Qt.rgba(0, 0, 0, 0))
         verify(!findChild(bar, "notificationCount").visible)
-        bar.notificationCount = 3
+        notifications.count = 3
         verify(findChild(bar, "notificationCount").visible)
         compare(findChild(bar, "notificationCount").text, "3")
-        bar.notificationCount = 0
+        verify(!Qt.colorEqual(circle.color, "transparent"))
+        notifications.count = 0
+        verify(!findChild(bar, "notificationCount").visible)
         battery.present = false
         bluetooth.connectedCount = 0
         bluetooth.powered = false

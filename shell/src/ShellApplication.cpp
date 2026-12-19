@@ -11,7 +11,9 @@
 #include "pane/shell/BluetoothControl.hpp"
 #include "pane/shell/BrightnessControl.hpp"
 #include "pane/shell/NetworkControl.hpp"
+#include "pane/shell/NotificationServer.hpp"
 #include "pane/shell/RotationControl.hpp"
+#include <QDBusConnection>
 #include <QGuiApplication>
 #include <QMetaObject>
 #include <QQmlApplicationEngine>
@@ -45,6 +47,10 @@ int ShellApplication::run(int argc, char** argv) {
     BrightnessControl brightness;
     AudioControl audio;
     BatteryControl battery;
+    // Owns org.freedesktop.Notifications; when another server already
+    // owns it the count stays 0 (docs/design/Notifications.md).
+    NotificationServer notifications;
+    notifications.start(QDBusConnection::sessionBus());
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("applications"), QVariant::fromValue(&applications)},
         {QStringLiteral("windows"), QVariant::fromValue(&windows)},
@@ -56,7 +62,8 @@ int ShellApplication::run(int argc, char** argv) {
         {QStringLiteral("rotation"), QVariant::fromValue(&rotation)},
         {QStringLiteral("brightness"), QVariant::fromValue(&brightness)},
         {QStringLiteral("audio"), QVariant::fromValue(&audio)},
-        {QStringLiteral("battery"), QVariant::fromValue(&battery)}});
+        {QStringLiteral("battery"), QVariant::fromValue(&battery)},
+        {QStringLiteral("notifications"), QVariant::fromValue(&notifications)}});
     engine.loadFromModule(QStringLiteral("PaneShell"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
     QObject* root = engine.rootObjects().first();
