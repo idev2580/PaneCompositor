@@ -57,12 +57,23 @@ pane-settings "Calendar" 페이지 ─ 보여 줄 캘린더 선택 ─▶ ~/.con
 - 셸은 `pane-shellrc`가 바뀌면 설정을 다시 읽고(`KSharedConfig::reparseConfiguration`) 플러그인을 다시 만든다.
 - 이유: 작업 시 지침 1번 "설정앱에서 모든 설정을 다룰 수 있어야 함". 캘린더 목록을 얻으려면 Akonadi가 필요한데, 플러그인 쪽 화면을 쓰면 우리 프로그램이 Akonadi에 링크하지 않아도 된다.
 
-## 필요한 패키지 (일정 연동을 쓸 때만)
+## 필요한 패키지 (openSUSE 이름)
 
-- kdepim-addons: `pimevents` 플러그인과 캘린더 선택 화면
+빌드할 때 (미니PC):
+
+- kf6-kdeclarative-devel: `KF6CalendarEvents` (C1)
+- kf6-kconfig-devel: `KF6ConfigCore` (C3)
+
+일정 연동을 쓸 때 (실행하는 기기):
+
+- kdepim-addons: `pimevents` 플러그인 (`/usr/lib64/qt6/plugins/plasmacalendarplugins/pimevents.so`)
+- kdepim-addons-imports: 캘린더 선택 화면 QML 모듈 `org.kde.CalendarEventsPlugin` (C3)
+- kf6-kirigami-addons, kf6-kitemmodels: 캘린더 선택 화면이 쓰는 QML 모듈
 - kdepim-runtime: Akonadi Google 리소스
-- akonadi-server
-- Merkuro 또는 KOrganizer: Google 계정을 추가하는 KDE 앱
+- akonadi
+- KOrganizer 또는 Merkuro: Google 계정을 추가하는 KDE 앱
+
+2026-12-20 미니PC 확인: kdepim-addons, kdepim-runtime, akonadi, akonadi-calendar, korganizer는 설치돼 있다. kf6-kdeclarative-devel, kf6-kconfig-devel, kdepim-addons-imports, kf6-kirigami-addons, kf6-kitemmodels는 없다.
 
 ## 원문에 없어서 넣지 않는 것
 
