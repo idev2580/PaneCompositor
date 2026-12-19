@@ -8,10 +8,15 @@ import QtQuick.Controls
 DismissArea {
     id: zone
     objectName: "launcherExitZone"
-    Accessible.role: Accessible.Button
-    Accessible.name: qsTr("Close")
+    // Side the sheet is on, and its corner radius: the dimming reaches
+    // under the sheet's rounded corners so no undimmed wedge shows there.
+    // The zone must be declared before the sheet so the sheet covers it.
+    required property bool sheetAbove
+    property int sheetRadius: 0
     Rectangle {
         anchors.fill: parent
+        anchors.topMargin: zone.sheetAbove ? -zone.sheetRadius : 0
+        anchors.bottomMargin: zone.sheetAbove ? 0 : -zone.sheetRadius
         color: "#99000000"
     }
     Button {
@@ -24,6 +29,9 @@ DismissArea {
         icon.width: 24
         icon.height: 24
         display: AbstractButton.TextBesideIcon
+        // Keep a click from leaving focus here, where Space on the next
+        // open would close the launcher.
+        focusPolicy: Qt.TabFocus
         spacing: 10
         leftPadding: 20
         rightPadding: 24

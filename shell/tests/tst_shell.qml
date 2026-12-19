@@ -995,6 +995,19 @@ TestCase {
         verify(shell.launcher.visible)
         verify(shell.launcher.requestedOpen)
     }
+    function test_gapBetweenFavoritesDoesNotClose() {
+        applications.favorites = [
+            {appId: "first", name: "First", iconName: "", iconSource: "", favorite: true},
+            {appId: "second", name: "Second", iconName: "", iconSource: "", favorite: true}]
+        toggleLauncher()
+        const view = findChild(shell.launcher, "favoritesView")
+        const first = findChild(view, "favoriteTile-first")
+        // Halfway into the gap right of the first tile.
+        mouseClick(first, first.width + view.gap / 2, first.height / 2)
+        wait(50)
+        verify(shell.launcher.requestedOpen)
+        compare(applications.lastLaunchedRow, -1)
+    }
     function test_exitZoneCloses() {
         toggleLauncher()
         const zone = findChild(shell.launcher, "launcherExitZone")
@@ -1003,6 +1016,10 @@ TestCase {
         toggleLauncher()
         const button = findChild(shell.launcher, "launcherExitButton")
         verify(button.icon.name.length > 0)
+        // The button sits in the middle of the zone.
+        const centre = button.mapToItem(zone, button.width / 2, button.height / 2)
+        verify(Math.abs(centre.x - zone.width / 2) < 1)
+        verify(Math.abs(centre.y - zone.height / 2) < 1)
         mouseClick(button, button.width / 2, button.height / 2)
         tryCompare(shell.launcher, "visible", false)
     }
@@ -1032,6 +1049,8 @@ TestCase {
             compare(zoneTop.y, data.position === "top" ? data.h - data.extent : 0)
             compare(sheetTop.y, data.position === "top" ? 0 : data.extent)
             compare(sheet.color, shell.topBar.color)
+            mouseClick(zone, 5, 5)
+            tryCompare(shell.launcher, "visible", false)
         } finally {
             shell.launcher.width = oldWidth
             shell.launcher.height = oldHeight

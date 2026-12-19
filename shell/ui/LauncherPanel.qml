@@ -34,6 +34,8 @@ PanelWindow {
         fromBottom: !panel.barOnTop
         onClosed: { if (!panel.requestedOpen) panel.hide() }
         LauncherExitZone {
+            sheetAbove: panel.barOnTop
+            sheetRadius: sheet.radius
             y: panel.barOnTop ? panel.height - height : 0
             width: panel.width
             height: panel.exitZoneExtent
@@ -42,6 +44,7 @@ PanelWindow {
         // The sheet: same colour as the bar, so it reads as the bar's
         // extended area. Corners toward the exit zone are rounded.
         Rectangle {
+            id: sheet
             objectName: "launcherSheet"
             y: panel.barOnTop ? 0 : panel.exitZoneExtent
             width: panel.width
