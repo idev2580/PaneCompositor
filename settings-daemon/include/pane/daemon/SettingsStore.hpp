@@ -16,7 +16,8 @@ namespace pane::daemon {
 // File layout: {"version": 2, "primary": "<monitor id or legacy name>",
 //   "monitors": {"<id>": {...}}, "outputs": {"<legacy name>": {...}},
 //   "inputs": {"tap_to_click": true},
-//   "shell": {"bar_position": "top", "bar_monitors": "primary"},
+//   "shell": {"bar_position": "top", "bar_monitors": "primary",
+//             "color_scheme": "dark"},
 //   "brightness": {"<monitor id>": 0.0-1.0}}.
 // "outputs" only holds unmigrated version-1 entries; each entry moves to
 // "monitors" (minus x/y) the next time its connector is connected.

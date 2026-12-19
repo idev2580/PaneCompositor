@@ -15,6 +15,9 @@ bool isValidPosition(const QString& position) {
 bool isValidMonitors(const QString& monitors) {
     return monitors == QStringLiteral("all") || monitors == QStringLiteral("primary");
 }
+bool isValidColorScheme(const QString& scheme) {
+    return scheme == QStringLiteral("dark") || scheme == QStringLiteral("light");
+}
 }
 ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
     iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
@@ -26,6 +29,9 @@ ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
     QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
         QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
         QStringLiteral("BarMonitorsChanged"), this, SLOT(onDaemonChanged()));
+    QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+        QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+        QStringLiteral("ColorSchemeChanged"), this, SLOT(onDaemonChanged()));
     connect(QDBusConnection::sessionBus().interface(),
         &QDBusConnectionInterface::serviceOwnerChanged, this,
         &ShellSettings::onServiceOwnerChanged);
@@ -39,7 +45,22 @@ ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
     });
 }
 void ShellSettings::refresh() {
-    setAvailable(queryDaemon());
+    const bool answered = queryDaemon();
+    if (answered) queryColorScheme();
+    setAvailable(answered);
+}
+// Kept apart from the bar values: a colour scheme the daemon cannot give
+// leaves the previous colours, it does not take the bars away.
+void ShellSettings::queryColorScheme() {
+    const QDBusReply<QString> scheme = iface_->call(QStringLiteral("GetColorScheme"));
+    if (!scheme.isValid() || !isValidColorScheme(scheme.value())) {
+        qWarning("Settings daemon gave no valid colour scheme; keeping previous");
+        return;
+    }
+    if (colorScheme_ != scheme.value()) {
+        colorScheme_ = scheme.value();
+        Q_EMIT colorSchemeChanged();
+    }
 }
 void ShellSettings::onDaemonChanged() {
     refresh();

@@ -12,26 +12,32 @@ class ShellSettings final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString barPosition READ barPosition NOTIFY barPositionChanged)
     Q_PROPERTY(QString barMonitors READ barMonitors NOTIFY barMonitorsChanged)
+    // "dark" or "light" (requirement 23); empty until the daemon answers.
+    Q_PROPERTY(QString colorScheme READ colorScheme NOTIFY colorSchemeChanged)
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
 public:
     explicit ShellSettings(QObject* parent = nullptr);
     QString barPosition() const { return barPosition_; }
     QString barMonitors() const { return barMonitors_; }
+    QString colorScheme() const { return colorScheme_; }
     bool available() const { return available_; }
     Q_INVOKABLE void refresh();
 Q_SIGNALS:
     void barPositionChanged();
     void barMonitorsChanged();
+    void colorSchemeChanged();
     void availableChanged();
 private Q_SLOTS:
     void onDaemonChanged();
     void onServiceOwnerChanged(const QString& name, const QString& oldOwner, const QString& newOwner);
 private:
     bool queryDaemon();
+    void queryColorScheme();
     void setAvailable(bool available);
     QDBusInterface* iface_{nullptr};
     QString barPosition_;
     QString barMonitors_;
+    QString colorScheme_;
     bool available_{false};
 };
 }

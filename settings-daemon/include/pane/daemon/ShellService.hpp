@@ -22,10 +22,14 @@ public slots:
 	bool SetBarPosition(const QString& position);
 	QString GetBarMonitors();
 	bool SetBarMonitors(const QString& monitors);
+	// "dark" or "light": the shell colour scheme (requirement 23).
+	QString GetColorScheme();
+	bool SetColorScheme(const QString& scheme);
 
 signals:
 	void BarPositionChanged();
 	void BarMonitorsChanged();
+	void ColorSchemeChanged();
 
 private:
 	SettingsStore* store_;

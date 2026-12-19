@@ -7,6 +7,7 @@ namespace {
 
 constexpr const char* barPositionKey = "bar_position";
 constexpr const char* barMonitorsKey = "bar_monitors";
+constexpr const char* colorSchemeKey = "color_scheme";
 
 bool isValidPosition(const QString& position) {
 	return position == QStringLiteral("top") ||
@@ -16,6 +17,11 @@ bool isValidPosition(const QString& position) {
 bool isValidMonitors(const QString& monitors) {
 	return monitors == QStringLiteral("all") ||
 		monitors == QStringLiteral("primary");
+}
+
+bool isValidColorScheme(const QString& scheme) {
+	return scheme == QStringLiteral("dark") ||
+		scheme == QStringLiteral("light");
 }
 
 } // namespace
@@ -54,6 +60,25 @@ bool ShellService::SetBarMonitors(const QString& monitors) {
 		QVariantMap{{QString::fromLatin1(barMonitorsKey), monitors}});
 	store_->save();
 	emit BarMonitorsChanged();
+	return true;
+}
+
+QString ShellService::GetColorScheme() {
+	const QString scheme = store_->shellConfig()
+		.value(QString::fromLatin1(colorSchemeKey), QStringLiteral("dark"))
+		.toString();
+	// A hand-edited file may hold anything; the shell only knows these two.
+	return isValidColorScheme(scheme) ? scheme : QStringLiteral("dark");
+}
+
+bool ShellService::SetColorScheme(const QString& scheme) {
+	if (!isValidColorScheme(scheme)) {
+		return false;
+	}
+	store_->updateShellConfig(
+		QVariantMap{{QString::fromLatin1(colorSchemeKey), scheme}});
+	store_->save();
+	emit ColorSchemeChanged();
 	return true;
 }
 

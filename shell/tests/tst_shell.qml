@@ -61,6 +61,7 @@ TestCase {
         id: shellSettings
         property string barPosition: "top"
         property string barMonitors: "primary"
+        property string colorScheme: "dark"
         property bool available: true
     }
     QtObject {
@@ -178,6 +179,7 @@ TestCase {
         windows.centeredIds = []
         shellSettings.barPosition = "top"
         shellSettings.barMonitors = "primary"
+        shellSettings.colorScheme = "dark"
         barScreens.targets = [{screen: null, name: "test", portrait: false, width: 1000}]
         barScreens.configuredBars = []
         barScreens.repositionedBars = []
@@ -991,6 +993,21 @@ TestCase {
         const view = findChild(shell.launcher, "favoritesView")
         mouseClick(view, view.width - 30, view.height - 20)
         tryCompare(shell.launcher, "visible", false)
+    }
+    // Requirement 23: the colour scheme setting switches every panel live.
+    function test_colorSchemeFollowsSetting() {
+        verify(Theme.dark)
+        const darkBackground = Theme.background
+        compare(shell.topBar.color, darkBackground)
+        shellSettings.colorScheme = "light"
+        verify(!Theme.dark)
+        verify(!Qt.colorEqual(Theme.background, darkBackground))
+        compare(shell.topBar.color, Theme.background)
+        compare(shell.controls.palette.button, Theme.surface)
+        compare(shell.controls.palette.dark, Theme.accent)
+        shellSettings.colorScheme = "dark"
+        verify(Theme.dark)
+        compare(shell.topBar.color, darkBackground)
     }
     function test_revealAndMatchingColors() {
         shell.toggleLauncher()
