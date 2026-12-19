@@ -13,6 +13,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 컴포지터 | `org.pane.Compositor.Inputs` | `/org/pane/Compositor/Inputs` | `org.pane.Compositor.Inputs` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Windows` | `org.pane.Compositor.Windows` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Shell` | `org.pane.Compositor.Shell` |
+| 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Screenshot` | `org.pane.Compositor.Screenshot` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Display` | `org.pane.Settings.Display` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Inputs` | `org.pane.Settings.Inputs` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shell` | `org.pane.Settings.Shell` |
@@ -64,6 +65,24 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 소비자 | 용도 |
 |---|---|
 | 셸 `CompositorEvents` | 구독 후 `Main.toggleLauncher()` 호출 |
+
+### Screenshot (`org.pane.Compositor.Screenshot`)
+
+| 메서드 | 방향 |
+|---|---|
+| `TakeFullScreen() → s` | 전체화면 캡처. 저장한 PNG 파일 경로를 돌려준다 |
+
+- 모든 출력을 화면 배치 그대로 한 장의 PNG로 저장한다. 실제 캡처는 grim(1)이
+  wlr-screencopy 프로토콜로 한다. 컴포지터는 grim이 끝난 뒤에 응답한다.
+- 저장 위치: `<사진 폴더>/Screenshots/Screenshot_<yyyy><MM><dd>_<hh><mm><ss>.png`
+  (KDE Spectacle 기본값). 사진 폴더는 `user-dirs.dirs`의 `XDG_PICTURES_DIR`,
+  없으면 `~/Pictures`. 같은 이름이 있으면 `_1`, `_2`…를 붙인다.
+- 오류: 캡처 중에 또 부르면 `org.pane.Compositor.Screenshot.Busy`, 저장 실패(grim
+  미설치 포함)는 `org.pane.Compositor.Screenshot.Failed`.
+
+| 소비자 | 용도 |
+|---|---|
+| (예정) 단축키 | Print Screen·커스텀 단축키 (요구사항 16번 구조가 나온 뒤 연결) |
 
 ## 데몬 제공 API (정책 저장소)
 

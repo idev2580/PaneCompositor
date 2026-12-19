@@ -4,6 +4,7 @@
 #include "pane/DisplayConfigWire.hpp"
 #include "pane/Output.hpp"
 #include "pane/Server.hpp"
+#include "pane/ScreenshotDbus.hpp"
 #include "pane/ShellDbus.hpp"
 #include "pane/WindowsDbus.hpp"
 #include "pane/Wlroots.hpp"
@@ -196,6 +197,10 @@ bool DisplayDbus::initialize() {
 	if (!windowsDbus_) {
 		return false;
 	}
+	screenshotDbus_ = ScreenshotDbus::attach(bus_, server_);
+	if (!screenshotDbus_) {
+		return false;
+	}
 	busError = sd_bus_request_name(bus_, serviceName, 0);
 	if (busError < 0) {
 		wlr_log(WLR_ERROR, "Failed to own %s (%s), D-Bus disabled",
@@ -219,6 +224,8 @@ bool DisplayDbus::initialize() {
 }
 
 DisplayDbus::~DisplayDbus() {
+	// Answers a screenshot call still waiting while the bus is open.
+	screenshotDbus_.reset();
 	if (ioSource_) {
 		wl_event_source_remove(ioSource_);
 		ioSource_ = nullptr;

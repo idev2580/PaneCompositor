@@ -155,8 +155,11 @@ bool Server::createProtocolGlobals() {
 	dataDeviceManager_ = wlr_data_device_manager_create(display_);
 	xdgShell_ = wlr_xdg_shell_create(display_, 6);
 	layerShell_ = wlr_layer_shell_v1_create(display_, 5);
+	// wlr-screencopy-unstable-v1: grim(1) reads the outputs through it
+	// for full-screen screenshots (ScreenshotDbus).
+	screencopyManager_ = wlr_screencopy_manager_v1_create(display_);
 	return foreignToplevelManager_ && compositor_ && subcompositor_ && dataDeviceManager_ && xdgShell_ &&
-		layerShell_;
+		layerShell_ && screencopyManager_;
 }
 
 Server::~Server() {

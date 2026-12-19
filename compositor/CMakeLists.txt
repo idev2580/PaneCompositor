@@ -91,6 +91,9 @@ add_executable(pane-compositor
     src/WindowsDbus.cpp
     src/BusWait.cpp
     src/ShellDbus.cpp
+    src/ScreenshotDbus.cpp
+    src/ScreenshotPath.cpp
+    src/GrimCapture.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
@@ -203,4 +206,10 @@ if(BUILD_TESTING)
     target_compile_features(pane-cursor-shape-fallbacks-test PRIVATE cxx_std_20)
     target_include_directories(pane-cursor-shape-fallbacks-test PRIVATE include)
     add_test(NAME pane-cursor-shape-fallbacks COMMAND pane-cursor-shape-fallbacks-test)
+
+    add_executable(pane-screenshot-path-test
+        tests/ScreenshotPathTest.cpp src/ScreenshotPath.cpp)
+    target_compile_features(pane-screenshot-path-test PRIVATE cxx_std_20)
+    target_include_directories(pane-screenshot-path-test PRIVATE include)
+    add_test(NAME pane-screenshot-path COMMAND pane-screenshot-path-test)
 endif()

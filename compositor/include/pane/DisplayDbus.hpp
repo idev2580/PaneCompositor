@@ -13,6 +13,7 @@ struct wl_event_source;
 namespace pane {
 
 class Server;
+class ScreenshotDbus;
 class ShellDbus;
 class WindowsDbus;
 
@@ -74,6 +75,7 @@ private:
 	wl_event_source* timerSource_{};
 	std::unique_ptr<ShellDbus> shellDbus_;
 	std::unique_ptr<WindowsDbus> windowsDbus_;
+	std::unique_ptr<ScreenshotDbus> screenshotDbus_;
 };
 
 } // namespace pane

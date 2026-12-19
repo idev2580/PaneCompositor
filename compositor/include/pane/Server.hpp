@@ -30,6 +30,7 @@ struct wlr_renderer;
 struct wlr_scene;
 struct wlr_scene_output_layout;
 struct wlr_scene_tree;
+struct wlr_screencopy_manager_v1;
 struct wlr_seat;
 struct wlr_seat_client;
 struct wlr_session;
@@ -193,6 +194,7 @@ private:
 	wlr_xdg_shell* xdgShell_{};
 	wlr_layer_shell_v1* layerShell_{};
 	wlr_xdg_output_manager_v1* xdgOutputManager_{};
+	wlr_screencopy_manager_v1* screencopyManager_{};
 	wlr_output_layout* outputLayout_{};
 	wlr_scene* scene_{};
 	wlr_scene_tree* backgroundLayer_{};
