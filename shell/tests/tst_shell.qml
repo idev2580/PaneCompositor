@@ -1049,6 +1049,8 @@ TestCase {
             compare(zoneTop.y, data.position === "top" ? data.h - data.extent : 0)
             compare(sheetTop.y, data.position === "top" ? 0 : data.extent)
             compare(sheet.color, shell.topBar.color)
+            // The launcher covers the whole screen: the strip is opaque.
+            compare(findChild(zone, "launcherExitZoneBackground").color.a, 1)
             mouseClick(zone, 5, 5)
             tryCompare(shell.launcher, "visible", false)
         } finally {

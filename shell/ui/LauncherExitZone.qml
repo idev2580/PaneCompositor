@@ -1,23 +1,25 @@
 import QtQuick
 import QtQuick.Controls
 
-// Exit zone of the launcher (docs/design/LauncherExitZone.md): the strip
-// outside the launcher sheet, where the desktop shows through dimmed. A
-// tap anywhere in it closes the launcher; the Close button in its middle
-// marks it. A swipe that starts here does not close (DismissArea).
+// Exit zone of the launcher (docs/design/LauncherExitZone.md): an opaque
+// strip, darker than the sheet, on the edge away from the bar. The
+// launcher still covers the whole screen; nothing behind it shows. A tap
+// anywhere in the strip closes the launcher; the Close button in its
+// middle marks it. A swipe that starts here does not close (DismissArea).
 DismissArea {
     id: zone
     objectName: "launcherExitZone"
-    // Side the sheet is on, and its corner radius: the dimming reaches
-    // under the sheet's rounded corners so no undimmed wedge shows there.
-    // The zone must be declared before the sheet so the sheet covers it.
+    // Side the sheet is on, and its corner radius: the strip colour reaches
+    // under the sheet's rounded corners so nothing behind the launcher
+    // shows there. Declare the zone before the sheet so the sheet covers it.
     required property bool sheetAbove
     property int sheetRadius: 0
     Rectangle {
+        objectName: "launcherExitZoneBackground"
         anchors.fill: parent
         anchors.topMargin: zone.sheetAbove ? -zone.sheetRadius : 0
         anchors.bottomMargin: zone.sheetAbove ? 0 : -zone.sheetRadius
-        color: "#99000000"
+        color: "#0f1115"
     }
     Button {
         id: close
