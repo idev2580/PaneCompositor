@@ -3,7 +3,7 @@
 - 관련 요청: `prompts/dev-prompt-54.md` 16번 "모든 단축키는 커스컴 가능해야 함. 설정앱."
 - 분류와 답: `docs/design/RequirementsPlan.md` 7절 답 5 "기존 단축키까지만 일단 구현"
 - 브랜치: `qt-j-shortcuts` 브랜치 (qt 브랜치에서 갈라짐, qt 브랜치에는 아직 합치지 않음)
-- 상태: 설계안. 사용자 확인 전. 아래 "여쭤볼 것"의 답을 받으면 결정 기록에 옮긴다.
+- 상태: 사용자 확인 완료 (2026-12-20 05:46 KST, 질문 4개 답). 구현 중.
 
 ## 범위
 
@@ -41,8 +41,8 @@
 
 ### 컴포지터
 
-- `ShortcutAction` 목록: 동작 하나 = 동작 ID, 표시 이름, 기본 키 목록, 잠긴 동안에도 동작하는지 여부, 실행 함수. 기본값의 단일 출처는 컴포지터다.
-- 잠금 (15번과 맞춤): 단축키를 실행하는 곳은 `ShortcutTable`의 실행 함수 한 곳뿐이다. 그 자리에서 화면이 잠겨 있고 동작이 "잠긴 동안에도 동작"이 아니면 실행하지 않는다. "잠긴 동안에도 동작"은 VT 전환만 켠다. 잠긴 동안에는 키 캡처도 시작하지 않는다. 잠금 여부 확인 함수(`Server::isLocked`)는 `qt-i-lockscreen` 브랜치가 만든다.
+- `ShortcutAction` 목록: 동작 하나 = 동작 ID, 표시 이름, 기본 키 목록, 실행 함수. 기본값의 단일 출처는 컴포지터다.
+- 잠금 (15번과 맞춤): 단축키를 실행하는 곳은 `ShortcutTable`의 실행 함수 한 곳뿐이다. 화면이 잠겨 있으면 그 자리에서 아무 동작도 실행하지 않는다. VT 전환은 이 표 밖의 고정 코드라서(D2) 잠긴 동안에도 동작한다. 잠긴 동안에는 키 캡처도 시작하지 않는다. 잠금 여부 확인 함수(`Server::isLocked`)는 `qt-i-lockscreen` 브랜치가 만든다.
 - `ShortcutTable`: 동작 ID → 현재 키 목록. 키 하나는 두 군데 이상에 묶일 수 없다.
 - `Keyboard::handleShortcut`의 고정 코드를 없애고, 눌린 키를 `ShortcutTable`에서 찾아 동작을 실행한다.
 - 키 비교 방법: 수정자(Ctrl, Alt, Shift, Win)를 뺀 키맵의 기본 키심(레벨 0)과 수정자 조합이 정확히 같을 때만 일치. Caps Lock, Num Lock은 무시. 이렇게 하면 Ctrl+Alt+F1이 키맵 번역(`XF86Switch_VT_1`)과 상관없이 "Ctrl+Alt+F1"로 잡힌다. 실제 구현 전에 xkbcommon 문서로 함수 동작을 확인한다.
@@ -68,19 +68,21 @@
 | 메서드/시그널 | 설명 |
 |---|---|
 | `ListActions() → a(ssasas)` | 동작 ID, 표시 이름, 기본 키 목록, 현재 키 목록 |
-| `SetKeys(s id, as keys) → b` | 한 동작의 키 목록 교체. 형식 오류나 다른 동작과 겹치면 거부 |
-| `StartCapture() → b` / `CancelCapture()` | 키 캡처 시작/취소 |
+| `SetOverrides(a{sas} overrides) → b` | 기본값과 다른 동작 전체를 한 번에 교체 (없는 동작은 기본값). 하나라도 형식 오류, 고정 키(Ctrl+Alt+F1~F12), 두 동작 겹침이 있으면 아무것도 바꾸지 않고 거부. 모르는 동작 ID는 건너뜀 |
+| `StartCapture() → b` / `CancelCapture()` | 키 캡처 시작/취소. 잠긴 동안이나 이미 캡처 중이면 시작 거부 |
 | `Captured(s key)` | 캡처된 키 조합 |
 | `ShortcutsChanged()` | 키 목록이 바뀜 |
+
+한 번에 교체하는 이유: 사용자가 Alt+F1을 "다음 창"에서 다른 동작으로 옮겼다면 저장값은 `{"window.focus_next": [], "다른 동작": ["Alt+F1"]}`이다. 하나씩 적용하면 순서에 따라 겹침으로 거부될 수 있다.
 
 데몬 `org.pane.Settings.Shortcuts` (`/org/pane/Settings/Shortcuts`):
 
 | 메서드/시그널 | 설명 |
 |---|---|
-| `GetShortcuts() → a(ssasas)` | 컴포지터 `ListActions`를 그대로 전달 |
-| `SetShortcut(s id, as keys) → b` | 컴포지터에 적용, 성공하면 저장 |
-| `ResetShortcut(s id) → b` | 저장값을 지우고 기본값으로 적용 |
-| `StartCapture() → b` / `CancelCapture()` / `Captured(s)` | 컴포지터에 그대로 전달 |
+| `GetShortcuts() → aa{sv}` | 동작마다 `id`, `label`, `default_keys`, `keys` |
+| `SetShortcuts(a{sv} changes) → b` | `{동작 ID: 키 목록}` 여러 개를 한 번에 바꿈 (키 옮기기는 두 동작을 한 번에). 컴포지터가 받아들이면 저장 |
+| `ResetShortcut(s id) → b` | 저장값을 지우고 기본값으로 |
+| `StartCapture() → b` / `CancelCapture()` / `Captured(s)` | 컴포지터에 그대로 전달. 캡처를 시작한 프로그램이 버스에서 사라지면 데몬이 캡처를 취소 |
 | `ShortcutsChanged()` | 변경 알림 |
 
 ### 설정앱
@@ -112,15 +114,34 @@
 | `launcher.toggle` | Open or close the launcher | Win |
 | `window.focus_next` | Focus the next window | Alt+F1 |
 | `session.quit` | Quit the compositor | Alt+Esc |
-| `vt.switch_1` ~ `vt.switch_12` | Switch to virtual console N | Ctrl+Alt+F1 ~ F12 (질문 2의 답에 따름) |
 
-## 여쭤볼 것
+## 여쭤본 것과 답 (2026-12-20 05:46 KST)
 
-1. 지금 런처는 Win 키를 누르는 순간 열린다. 이대로면 나중에 Win+L, Ctrl+Win+화살표를 누를 때마다 런처가 같이 열린다. KDE처럼 "Win 키만 눌렀다 뗐을 때(다른 키를 같이 안 눌렀을 때)" 열리게 바꿀까요?
-2. Ctrl+Alt+F1~F12 가상 콘솔 전환도 설정앱에서 바꿀 수 있게 할까요, 고정으로 둘까요?
-3. 창 안에서만 쓰는 Esc(패널 닫기, 인증 창 취소)는 전역 단축키가 아니라서 이번 목록에서 뺄까요?
-4. 한 동작에 키를 여러 개 붙일 수 있게 할까요 (예: 스크린샷 = Print 와 다른 키 둘 다), 하나만 붙이게 할까요?
+| 번호 | 질문 | 답 (원문) |
+|---|---|---|
+| 1 | Win 키만 눌렀다 뗐을 때(다른 키를 같이 누르지 않았을 때) 런처가 열리게 바꿀까요? | ㅇㅇ |
+| 2 | Ctrl+Alt+F1~F12 가상 콘솔 전환도 설정앱에서 바꿀 수 있게 할까요, 고정으로 둘까요? | 고정 |
+| 3 | 창 안에서만 쓰는 Esc(패널 닫기, 인증 창 취소)는 이번 목록에서 뺄까요? | ㅇㅇ |
+| 4 | 한 동작에 키를 여러 개 붙일 수 있게 할까요, 하나만 붙이게 할까요? | 여러개 |
 
 ## 결정 기록
 
-(답을 받으면 여기에 적는다.)
+### D1. Win 단독 단축키는 뗄 때 실행한다 (답 1)
+
+- Win 키만 눌렀다 뗐고 그 사이 다른 키를 누르지 않았으면 그때 실행한다. 누르는 순간에는 실행하지 않는다.
+- 일반화: 수정자 키(Ctrl, Alt, Shift, Win)만으로 된 단축키는 모두 이 방식으로 동작한다.
+- 수정자 키 자체는 앱에 그대로 전달한다 (뗄 때 실행되는 단축키는 키를 가로채지 않는다).
+
+### D2. 가상 콘솔 전환은 고정 (답 2)
+
+- Ctrl+Alt+F1~F12는 지금 코드 그대로 고정이고 설정앱 목록에 나오지 않는다.
+- 이 키들은 다른 동작에 붙일 수 없다 (설정하면 거부).
+- 화면이 잠겨 있어도, 키 캡처 중이어도 동작한다.
+
+### D3. 창 안의 Esc는 범위 밖 (답 3)
+
+- `PanelWindow.qml`, `AuthenticationDialog.qml`의 Esc는 건드리지 않는다.
+
+### D4. 한 동작에 키 여러 개 (답 4)
+
+- 저장 형식과 D-Bus 모두 동작마다 키 목록이다. 설정앱은 키마다 칩 하나와 지우기 버튼을 두고, 키 추가 버튼으로 더 붙인다.
