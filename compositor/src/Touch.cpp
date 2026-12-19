@@ -1,6 +1,7 @@
 #include "pane/Touch.hpp"
 
 #include "pane/Cursor.hpp"
+#include "pane/PowerManager.hpp"
 #include "pane/Server.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
@@ -91,6 +92,11 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 	auto& event = *static_cast<wlr_touch_down_event*>(data);
 	if (!touch.isOwnEvent(event.touch) ||
 		touch.points_.contains(event.touch_id)) {
+		return;
+	}
+	// Screens are off: the contact is never tracked, so its motion and
+	// up events are dropped too.
+	if (touch.server_.powerManager().inputSuppressed()) {
 		return;
 	}
 	double lx = 0.0, ly = 0.0, sx = 0.0, sy = 0.0;

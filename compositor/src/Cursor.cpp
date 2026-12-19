@@ -4,6 +4,7 @@
 #include "pane/CursorShapeFallbacks.hpp"
 #include "pane/PointerGestures.hpp"
 #include "pane/MaximizePreview.hpp"
+#include "pane/PowerManager.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
 
@@ -309,9 +310,30 @@ void Cursor::finishInteractive() {
 	if (maximize && view) view->maximize(output);
 }
 
+bool Cursor::dropButton(const wlr_pointer_button_event& event) {
+	if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
+		if (!server_.powerManager().inputSuppressed()) {
+			return false;
+		}
+		// Screens are off: drop the press and, later, its release.
+		droppedButtons_.push_back(event.button);
+		return true;
+	}
+	const auto dropped = std::find(
+		droppedButtons_.begin(), droppedButtons_.end(), event.button);
+	if (dropped == droppedButtons_.end()) {
+		return false;
+	}
+	droppedButtons_.erase(dropped);
+	return true;
+}
+
 void Cursor::handleMotion(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_motion_event*>(data);
+	if (cursor.server_.powerManager().inputSuppressed()) {
+		return;
+	}
 	wlr_cursor_move(cursor.cursor_, &event->pointer->base,
 		event->delta_x, event->delta_y);
 	cursor.processMotion(event->time_msec);
@@ -320,6 +342,9 @@ void Cursor::handleMotion(wl_listener* listener, void* data) {
 void Cursor::handleMotionAbsolute(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_motion_absolute_event*>(data);
+	if (cursor.server_.powerManager().inputSuppressed()) {
+		return;
+	}
 	wlr_cursor_warp_absolute(cursor.cursor_, &event->pointer->base,
 		event->x, event->y);
 	cursor.processMotion(event->time_msec);
@@ -328,6 +353,9 @@ void Cursor::handleMotionAbsolute(wl_listener* listener, void* data) {
 void Cursor::handleButton(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_button_event*>(data);
+	if (cursor.dropButton(*event)) {
+		return;
+	}
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) cursor.lastPressedButton_ = event->button;
 	wlr_seat_pointer_notify_button(cursor.server_.seat(), event->time_msec,
 		event->button, event->state);
@@ -350,6 +378,9 @@ void Cursor::handleButton(wl_listener* listener, void* data) {
 void Cursor::handleAxis(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_axis_event*>(data);
+	if (cursor.server_.powerManager().inputSuppressed()) {
+		return;
+	}
 	wlr_seat_pointer_notify_axis(cursor.server_.seat(), event->time_msec,
 		event->orientation, event->delta, event->delta_discrete,
 		event->source, event->relative_direction);

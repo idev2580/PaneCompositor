@@ -91,6 +91,11 @@ add_executable(pane-compositor
     src/WindowsDbus.cpp
     src/BusWait.cpp
     src/ShellDbus.cpp
+    src/PowerAction.cpp
+    src/LogindInhibitor.cpp
+    src/PowerManager.cpp
+    src/PowerDbus.cpp
+    src/Switch.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
@@ -203,4 +208,10 @@ if(BUILD_TESTING)
     target_compile_features(pane-cursor-shape-fallbacks-test PRIVATE cxx_std_20)
     target_include_directories(pane-cursor-shape-fallbacks-test PRIVATE include)
     add_test(NAME pane-cursor-shape-fallbacks COMMAND pane-cursor-shape-fallbacks-test)
+
+    add_executable(pane-power-action-test
+        tests/PowerActionTest.cpp src/PowerAction.cpp)
+    target_compile_features(pane-power-action-test PRIVATE cxx_std_20)
+    target_include_directories(pane-power-action-test PRIVATE include)
+    add_test(NAME pane-power-action COMMAND pane-power-action-test)
 endif()

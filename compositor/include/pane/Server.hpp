@@ -53,6 +53,9 @@ class Pointer;
 class Popup;
 class SettingsDaemonProcess;
 class PolkitAgentProcess;
+class PowerDbus;
+class PowerManager;
+class Switch;
 class ShellProcess;
 class View;
 class Touch;
@@ -90,6 +93,14 @@ public:
 	[[nodiscard]] InputManager& inputManager() const noexcept {
 		return *inputManager_;
 	}
+	[[nodiscard]] PowerManager& powerManager() const noexcept {
+		return *powerManager_;
+	}
+	// True on a real seat (DRM/libinput through a wlroots session),
+	// false for nested and headless backends.
+	[[nodiscard]] bool hasSession() const noexcept { return session_; }
+	[[nodiscard]] std::vector<Output*> outputList() const;
+	void emitScreenOffChanged(bool off);
 	[[nodiscard]] bool tapToClick() const;
 	void setTapToClick(bool enabled);
 
@@ -161,6 +172,7 @@ public:
 	[[nodiscard]] bool soleTouchPoint(std::int32_t& seatId,
 		wlr_seat_client*& client, double& lx, double& ly) const noexcept;
 	void removeKeyboard(Keyboard& keyboard);
+	void removeSwitch(Switch& device);
 	void removeLayerSurface(LayerSurface& surface);
 
 private:
@@ -206,6 +218,8 @@ private:
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<TouchMapper> touchMapper_;
 	std::unique_ptr<InputManager> inputManager_;
+	std::unique_ptr<PowerManager> powerManager_;
+	std::unique_ptr<PowerDbus> powerDbus_;
 	std::unique_ptr<ShellProcess> shellProcess_;
 	std::unique_ptr<SettingsDaemonProcess> settingsDaemon_;
 	std::unique_ptr<PolkitAgentProcess> polkitAgent_;
@@ -222,6 +236,7 @@ private:
 	TouchPressRing touchPresses_;
 	TouchPointTracker touchPoints_;
 	std::list<std::unique_ptr<Keyboard>> keyboards_;
+	std::list<std::unique_ptr<Switch>> switches_;
 	std::list<std::unique_ptr<LayerSurface>> layerSurfaces_;
 
 	SignalListener outputLayoutChangeListener_;

@@ -42,6 +42,8 @@ qt_add_executable(pane-settings-daemon
     src/PulseAudioClient.cpp
     src/AudioService.cpp
     src/BatteryService.cpp
+    src/PowerClient.cpp
+    src/PowerService.cpp
     include/pane/daemon/Daemon.hpp
     include/pane/daemon/DisplayService.hpp
     include/pane/daemon/CompositorClient.hpp
@@ -53,6 +55,8 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/InputClient.hpp
     include/pane/daemon/InputService.hpp
     include/pane/daemon/ShellService.hpp
+    include/pane/daemon/PowerClient.hpp
+    include/pane/daemon/PowerService.hpp
     include/pane/daemon/OutputKind.hpp
     include/pane/daemon/CompositorConfigKeys.hpp
     include/pane/daemon/NetworkService.hpp
@@ -149,6 +153,19 @@ if(BUILD_TESTING)
     target_include_directories(pane-shell-service-test PRIVATE include)
     target_link_libraries(pane-shell-service-test PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
     add_test(NAME pane-shell-service COMMAND pane-shell-service-test)
+
+    qt_add_executable(pane-power-service-test
+        tests/PowerServiceTest.cpp
+        src/PowerService.cpp
+        src/PowerClient.cpp
+        src/SettingsStore.cpp
+        include/pane/daemon/PowerService.hpp
+        include/pane/daemon/PowerClient.hpp
+        include/pane/daemon/SettingsStore.hpp
+    )
+    target_include_directories(pane-power-service-test PRIVATE include)
+    target_link_libraries(pane-power-service-test PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
+    add_test(NAME pane-power-service COMMAND pane-power-service-test)
 
     qt_add_executable(pane-output-kind-test
         tests/OutputKindTest.cpp

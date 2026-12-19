@@ -13,6 +13,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 컴포지터 | `org.pane.Compositor.Inputs` | `/org/pane/Compositor/Inputs` | `org.pane.Compositor.Inputs` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Windows` | `org.pane.Compositor.Windows` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Shell` | `org.pane.Compositor.Shell` |
+| 컴포지터 | `org.pane.Compositor.Power` | `/org/pane/Compositor/Power` | `org.pane.Compositor.Power` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Display` | `org.pane.Settings.Display` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Inputs` | `org.pane.Settings.Inputs` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shell` | `org.pane.Settings.Shell` |
@@ -20,6 +21,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Bluetooth` | `org.pane.Settings.Bluetooth` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Brightness` | `org.pane.Settings.Brightness` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Audio` | `org.pane.Settings.Audio` |
+| 데몬 | `org.pane.Settings` | `/org/pane/Settings/Power` | `org.pane.Settings.Power` |
 
 ## 컴포지터 제공 API
 
@@ -44,6 +46,21 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 소비자 | 용도 |
 |---|---|
 | 데몬 `InputClient` | 저장값 적용, 변경 전파 |
+
+### Power (`org.pane.Compositor.Power`)
+
+[전원 버튼과 덮개 동작](design/Power.md). 동작 값: `system` / `screen_off` / `ignore`.
+
+| 메서드/시그널 | 방향 |
+|---|---|
+| `GetPowerButtonAction() → s` / `SetPowerButtonAction(s) → b` | 조회/적용 (`system`, `screen_off`) |
+| `GetLidCloseAction() → s` / `SetLidCloseAction(s) → b` | 조회/적용 (`system`, `screen_off`, `ignore`) |
+| `GetScreenOff() → b` / `SetScreenOff(b) → b` | 화면 꺼짐 조회/모든 화면 끄기·켜기 |
+| `ScreenOffChanged(b)` | 화면이 꺼지거나 켜짐 |
+
+| 소비자 | 용도 |
+|---|---|
+| 데몬 `PowerClient` | 저장값 적용 |
 
 ### Windows (`org.pane.Compositor.Windows`)
 
@@ -100,6 +117,18 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | 설정 앱 `shellClient` | Shell 설정 UI 읽기/쓰기 |
 | 셸 `ShellSettings` | 읽기 전용 구독, 바 위치·모니터 모드 실시간 반영 |
+
+### Settings.Power (`org.pane.Settings.Power`)
+
+| 메서드/시그널 | 방향 |
+|---|---|
+| `GetPowerButtonAction() → s` / `SetPowerButtonAction(s) → b` | 조회/저장 후 컴포지터에 적용 |
+| `GetLidCloseAction() → s` / `SetLidCloseAction(s) → b` | 조회/저장 후 컴포지터에 적용 |
+| `PowerButtonActionChanged()` / `LidCloseActionChanged()` | 변경 알림 |
+
+| 소비자 | 용도 |
+|---|---|
+| 설정 앱 `powerClient` | Power 설정 UI 읽기/쓰기 |
 
 ### Settings.Network / Bluetooth / Brightness / Audio — [빠른 제어 API](controls/QuickControlsDbus.md) 참조
 

@@ -7,6 +7,8 @@
 #include <string>
 
 struct wlr_output;
+struct wlr_output_mode;
+struct wlr_output_state;
 struct wlr_scene_output;
 
 namespace pane {
@@ -30,9 +32,20 @@ public:
 	[[nodiscard]] DisplayInfo info(bool primary) const;
 	bool apply(const DisplayConfig& config);
 
+	// Turns the screen off (disables the wlroots output) or back on for
+	// PowerManager, separately from the display settings' `enabled`.
+	// While off, apply() keeps mode/scale/transform/enabled changes and
+	// commits them when the screen comes back on; info() keeps reporting
+	// the configured state so settings clients do not see a disabled
+	// monitor. Returns false when the commit failed.
+	bool setScreenOff(bool off);
+	[[nodiscard]] bool screenOff() const noexcept { return screenOff_; }
+
 private:
 	Output(Server& server, wlr_output* wlrOutput) noexcept;
 	bool initialize();
+	void fillState(wlr_output_state& state, const DisplayConfig& config) const;
+	void mergePending(const DisplayConfig& config);
 
 	static void handleFrame(wl_listener* listener, void* data);
 	static void handleRequestState(wl_listener* listener, void* data);
@@ -41,6 +54,15 @@ private:
 	Server& server_;
 	wlr_output* wlrOutput_{};
 	wlr_scene_output* sceneOutput_{};
+	bool screenOff_{};
+	// State saved when the screen was turned off.
+	bool configuredEnabled_{};
+	wlr_output_mode* savedMode_{};
+	int savedWidth_{};
+	int savedHeight_{};
+	int savedRefresh_{};
+	// Display settings applied while the screen was off.
+	DisplayConfig pending_{};
 	SignalListener frameListener_;
 	SignalListener requestStateListener_;
 	SignalListener destroyListener_;

@@ -12,6 +12,7 @@ Kirigami.ApplicationWindow {
     required property var displayClient
     required property var inputClient
     required property var shellClient
+    required property var powerClient
 
     width: 960
     height: 640
@@ -62,6 +63,8 @@ Kirigami.ApplicationWindow {
             return inputsPage
         if (id === "shell")
             return shellPage
+        if (id === "power")
+            return powerPage
         return placeholderPage
     }
 
@@ -132,6 +135,17 @@ Kirigami.ApplicationWindow {
             onBackClicked: root.pageStack.goBack()
             objectName: "shellPage"
             shellClient: root.shellClient
+        }
+    }
+
+    Component {
+        id: powerPage
+
+        PowerDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "powerPage"
+            powerClient: root.powerClient
         }
     }
 

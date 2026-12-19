@@ -11,8 +11,11 @@
 #include "pane/Pointer.hpp"
 #include "pane/Popup.hpp"
 #include "pane/PolkitAgentProcess.hpp"
+#include "pane/PowerDbus.hpp"
+#include "pane/PowerManager.hpp"
 #include "pane/SettingsDaemonProcess.hpp"
 #include "pane/ShellProcess.hpp"
+#include "pane/Switch.hpp"
 #include "pane/View.hpp"
 #include "pane/Touch.hpp"
 #include "pane/TouchMapper.hpp"
@@ -122,11 +125,17 @@ bool Server::initialize() {
 	}
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
+	powerManager_ = std::make_unique<PowerManager>(*this);
 	// The inputs name is owned before the display one: the settings
 	// daemon waits on the display service, which then implies inputs.
 	inputDbus_ = InputDbus::create(*this);
 	if (!inputDbus_) {
 		wlr_log(WLR_INFO, "Continuing without the input D-Bus API");
+	}
+	// Owned before the display name for the same reason as inputs.
+	powerDbus_ = PowerDbus::create(*this);
+	if (!powerDbus_) {
+		wlr_log(WLR_INFO, "Continuing without the power D-Bus API");
 	}
 	displayDbus_ = DisplayDbus::create(*this);
 	if (!displayDbus_) {
@@ -162,6 +171,7 @@ bool Server::createProtocolGlobals() {
 Server::~Server() {
 	terminate();
 	displayDbus_.reset();
+	powerDbus_.reset();
 	inputDbus_.reset();
 	polkitAgent_.reset();
 	settingsDaemon_.reset();
@@ -193,6 +203,7 @@ Server::~Server() {
 	pointers_.clear();
 	touches_.clear();
 	keyboards_.clear();
+	switches_.clear();
 	popups_.clear();
 	views_.clear();
 	layerSurfaces_.clear();
@@ -627,6 +638,21 @@ void Server::emitTapToClickChanged() {
 	}
 }
 
+std::vector<Output*> Server::outputList() const {
+	std::vector<Output*> result;
+	result.reserve(outputs_.size());
+	for (const auto& output : outputs_) {
+		result.push_back(output.get());
+	}
+	return result;
+}
+
+void Server::emitScreenOffChanged(bool off) {
+	if (powerDbus_) {
+		powerDbus_->emitScreenOffChanged(off);
+	}
+}
+
 void Server::emitOutputChanged(const std::string& name) {
 	if (displayDbus_) {
 		displayDbus_->emitOutputChanged(name);
@@ -694,6 +720,9 @@ void Server::removeKeyboard(Keyboard& keyboard) {
 	eraseOwned(keyboards_, keyboard);
 	updateSeatCapabilities();
 }
+void Server::removeSwitch(Switch& device) {
+	eraseOwned(switches_, device);
+}
 void Server::removeLayerSurface(LayerSurface& surface) {
 	eraseOwned(layerSurfaces_, surface);
 }
@@ -712,6 +741,8 @@ void Server::handleNewOutput(wl_listener* listener, void* data) {
 		return;
 	}
 	server.outputs_.push_back(std::move(output));
+	// A monitor plugged in while the screens are off stays off.
+	server.powerManager_->refreshOutputs();
 	server.touchMapper_->refresh();
 	server.emitOutputsChanged();
 }
@@ -744,6 +775,10 @@ void Server::handleNewInput(wl_listener* listener, void* data) {
 		server.touchMapper_->refresh();
 		server.updateSeatCapabilities();
 		server.emitTouchDevicesChanged();
+	} else if (device->type == WLR_INPUT_DEVICE_SWITCH) {
+		if (auto switchDevice = Switch::create(server, device)) {
+			server.switches_.push_back(std::move(switchDevice));
+		}
 	} else {
 		wlr_log(WLR_INFO, "Ignoring unsupported input device %s",
 			device->name ? device->name : "(unnamed)");

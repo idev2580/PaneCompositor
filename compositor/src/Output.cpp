@@ -72,6 +72,11 @@ DisplayModeList Output::modes() const {
 	if (!wlrOutput_) {
 		return {};
 	}
+	if (screenOff_ && configuredEnabled_) {
+		return withCurrentModeReport(collectModes(&wlrOutput_->modes,
+										 savedMode_),
+			savedWidth_, savedHeight_, savedRefresh_);
+	}
 	return withCurrentModeReport(
 		collectModes(&wlrOutput_->modes, wlrOutput_->current_mode),
 		wlrOutput_->width, wlrOutput_->height, wlrOutput_->refresh);
@@ -96,6 +101,16 @@ DisplayInfo Output::info(bool primary) const {
 	result.transform =
 		static_cast<std::uint32_t>(wlrOutput_->transform);
 	result.enabled = wlrOutput_->enabled;
+	if (screenOff_) {
+		// Report the configured state, not the temporary power state.
+		result.enabled =
+			pending_.hasEnabled ? pending_.enabled : configuredEnabled_;
+		if (configuredEnabled_) {
+			result.width = savedWidth_;
+			result.height = savedHeight_;
+			result.refresh = savedRefresh_;
+		}
+	}
 	wlr_box box{};
 	wlr_output_layout_get_box(server_.outputLayout(), wlrOutput_, &box);
 	result.x = box.x;
@@ -103,12 +118,8 @@ DisplayInfo Output::info(bool primary) const {
 	return result;
 }
 
-bool Output::apply(const DisplayConfig& config) {
-	if (!wlrOutput_) {
-		return false;
-	}
-	wlr_output_state state{};
-	wlr_output_state_init(&state);
+void Output::fillState(wlr_output_state& state,
+	const DisplayConfig& config) const {
 	if (config.hasEnabled) {
 		wlr_output_state_set_enabled(&state, config.enabled);
 	}
@@ -154,15 +165,112 @@ bool Output::apply(const DisplayConfig& config) {
 		wlr_output_state_set_transform(&state,
 			static_cast<wl_output_transform>(config.transform));
 	}
-	const bool committed = wlr_output_commit_state(wlrOutput_, &state);
-	wlr_output_state_finish(&state);
-	if (!committed) {
+}
+
+void Output::mergePending(const DisplayConfig& config) {
+	if (config.hasMode) {
+		pending_.hasMode = true;
+		pending_.width = config.width;
+		pending_.height = config.height;
+		pending_.refresh = config.refresh;
+	}
+	if (config.hasScale) {
+		pending_.hasScale = true;
+		pending_.scale = config.scale;
+	}
+	if (config.hasTransform) {
+		pending_.hasTransform = true;
+		pending_.transform = config.transform;
+	}
+	if (config.hasEnabled) {
+		pending_.hasEnabled = true;
+		pending_.enabled = config.enabled;
+	}
+}
+
+bool Output::apply(const DisplayConfig& config) {
+	if (!wlrOutput_) {
 		return false;
+	}
+	if (screenOff_) {
+		// Keep the screen dark; setScreenOff(false) commits these.
+		mergePending(config);
+	} else {
+		wlr_output_state state{};
+		wlr_output_state_init(&state);
+		fillState(state, config);
+		const bool committed = wlr_output_commit_state(wlrOutput_, &state);
+		wlr_output_state_finish(&state);
+		if (!committed) {
+			return false;
+		}
 	}
 	if (config.hasPosition) {
 		wlr_output_layout_add(server_.outputLayout(), wlrOutput_, config.x,
 			config.y);
 	}
+	return true;
+}
+
+bool Output::setScreenOff(bool off) {
+	if (!wlrOutput_ || off == screenOff_) {
+		return true;
+	}
+	if (off) {
+		configuredEnabled_ = wlrOutput_->enabled;
+		savedMode_ = wlrOutput_->current_mode;
+		savedWidth_ = wlrOutput_->width;
+		savedHeight_ = wlrOutput_->height;
+		savedRefresh_ = wlrOutput_->refresh;
+		pending_ = DisplayConfig{};
+		if (configuredEnabled_) {
+			wlr_output_state state{};
+			wlr_output_state_init(&state);
+			wlr_output_state_set_enabled(&state, false);
+			const bool committed =
+				wlr_output_commit_state(wlrOutput_, &state);
+			wlr_output_state_finish(&state);
+			if (!committed) {
+				wlr_log(WLR_ERROR, "Failed to turn off output %s",
+					wlrOutput_->name);
+				return false;
+			}
+		}
+		screenOff_ = true;
+		wlr_log(WLR_INFO, "Turned off output %s", wlrOutput_->name);
+		return true;
+	}
+	screenOff_ = false;
+	const bool enable =
+		pending_.hasEnabled ? pending_.enabled : configuredEnabled_;
+	wlr_output_state state{};
+	wlr_output_state_init(&state);
+	if (enable) {
+		// Restore the mode in use before the screen went off; a mode
+		// chosen meanwhile (pending_) overrides it in fillState().
+		if (savedMode_) {
+			wlr_output_state_set_mode(&state, savedMode_);
+		} else if (savedWidth_ > 0 && savedHeight_ > 0) {
+			wlr_output_state_set_custom_mode(&state, savedWidth_,
+				savedHeight_, savedRefresh_);
+		}
+	}
+	DisplayConfig config = pending_;
+	config.hasEnabled = true;
+	config.enabled = enable;
+	fillState(state, config);
+	const bool committed = wlr_output_commit_state(wlrOutput_, &state);
+	wlr_output_state_finish(&state);
+	pending_ = DisplayConfig{};
+	savedMode_ = nullptr;
+	if (!committed) {
+		wlr_log(WLR_ERROR, "Failed to turn on output %s", wlrOutput_->name);
+		return false;
+	}
+	if (enable) {
+		wlr_output_schedule_frame(wlrOutput_);
+	}
+	wlr_log(WLR_INFO, "Turned on output %s", wlrOutput_->name);
 	return true;
 }
 
@@ -182,6 +290,13 @@ void Output::handleFrame(wl_listener* listener, void* data) {
 void Output::handleRequestState(wl_listener* listener, void* data) {
 	auto& output = SignalListener::owner<Output>(listener);
 	auto* event = static_cast<wlr_output_event_request_state*>(data);
+	if (output.screenOff_) {
+		// A backend request (e.g. the nested window resized) must not
+		// light up a screen that the power settings turned off.
+		wlr_log(WLR_DEBUG, "Ignoring a state request for dark output %s",
+			output.wlrOutput_->name);
+		return;
+	}
 	wlr_output_commit_state(output.wlrOutput_, event->state);
 }
 

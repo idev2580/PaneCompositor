@@ -12,7 +12,8 @@ Kirigami.ScrollablePage {
     readonly property var sections: [
         { "id": "display", "title": qsTr("Display Settings") },
         { "id": "inputs", "title": qsTr("Inputs") },
-        { "id": "shell", "title": qsTr("Shell") }
+        { "id": "shell", "title": qsTr("Shell") },
+        { "id": "power", "title": qsTr("Power") }
     ]
 
     signal selected(string id)

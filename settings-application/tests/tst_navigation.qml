@@ -153,12 +153,33 @@ TestCase {
         }
     }
 
+    // Fake power client. Mirrors the C++ PowerSettingsClient API.
+    QtObject {
+        id: fakePowerClient
+
+        property string powerButtonAction: "system"
+        property string lidCloseAction: "system"
+        property bool available: true
+
+        function refresh() {
+        }
+        function setPowerButtonAction(action) {
+            powerButtonAction = action
+            return true
+        }
+        function setLidCloseAction(action) {
+            lidCloseAction = action
+            return true
+        }
+    }
+
     Main {
         id: appWin
 
         displayClient: fakeClient
         inputClient: fakeInputClient
         shellClient: fakeShellClient
+        powerClient: fakePowerClient
         width: 960
         height: 640
         visible: true
@@ -256,6 +277,9 @@ TestCase {
         fakeShellClient.barPosition = "top"
         fakeShellClient.barMonitors = "primary"
         fakeShellClient.available = true
+        fakePowerClient.powerButtonAction = "system"
+        fakePowerClient.lidCloseAction = "system"
+        fakePowerClient.available = true
         appWin.currentCategory = ""
         appWin.rebuildPages()
         tryCompare(appWin, "width", 960)
@@ -345,6 +369,47 @@ TestCase {
         monitors.activated(monitors.currentIndex)
         tryCompare(fakeShellClient, "barMonitors", "all")
         shoot("wide-shell.png")
+    }
+
+    function test_selectPowerWide() {
+        clickRow("power")
+        let button = null
+        let lid = null
+        tryVerify(function () {
+            button = findChild(detailPage(), "powerButtonCombo")
+            lid = findChild(detailPage(), "lidCloseCombo")
+            return button !== null && lid !== null
+        })
+        verify(button.visible)
+        verify(lid.visible)
+        compare(button.currentValue, "system")
+        compare(lid.currentValue, "system")
+        compare(button.count, 2)
+        compare(lid.count, 3)
+        button.currentIndex = 1
+        button.activated(button.currentIndex)
+        tryCompare(fakePowerClient, "powerButtonAction", "screen_off")
+        lid.currentIndex = 2
+        lid.activated(lid.currentIndex)
+        tryCompare(fakePowerClient, "lidCloseAction", "ignore")
+        // A value changed elsewhere (daemon signal) shows up in the combo.
+        fakePowerClient.lidCloseAction = "screen_off"
+        tryCompare(lid, "currentValue", "screen_off")
+        shoot("wide-power.png")
+    }
+
+    function test_narrowPowerDetail() {
+        goNarrow()
+        clickRow("power")
+        tryVerify(function () {
+            return appWin.detailOpen
+        })
+        tryVerify(function () {
+            const combo = findChild(detailPage(), "powerButtonCombo")
+            return combo !== null && combo.visible
+        })
+        verify(findChild(detailPage(), "lidCloseCombo") !== null)
+        pressBack()
     }
 
     function test_narrowShellDetail() {

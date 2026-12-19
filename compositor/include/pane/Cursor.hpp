@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 struct wlr_cursor;
 struct wlr_cursor_shape_manager_v1;
@@ -79,6 +80,10 @@ private:
 	void processMotion(std::uint32_t timeMsec);
 	void updateMaximizePreview();
 	void finishInteractive();
+	// True when a button event must not reach clients because the power
+	// settings turned the screens off (the press, and that press's
+	// release even after the screens are back on).
+	bool dropButton(const wlr_pointer_button_event& event);
 	static void handleMotion(wl_listener* listener, void* data);
 	static void handleMotionAbsolute(wl_listener* listener, void* data);
 	static void handleButton(wl_listener* listener, void* data);
@@ -95,6 +100,7 @@ private:
 	MaximizeGesture maximizeGesture_;
 	std::uint32_t lastPressedButton_{};
 	std::uint32_t moveButton_{};
+	std::vector<std::uint32_t> droppedButtons_;
 	wlr_xcursor_manager* xcursorManager_{};
 	wlr_cursor_shape_manager_v1* shapeManager_{};
 	CursorMode mode_{CursorMode::Passthrough};

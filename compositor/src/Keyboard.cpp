@@ -1,5 +1,6 @@
 #include "pane/Keyboard.hpp"
 
+#include "pane/PowerManager.hpp"
 #include "pane/Server.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
@@ -92,6 +93,20 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 			keyboard.suppressedKeys_[event->keycode]) {
 		keyboard.suppressedKeys_[event->keycode] = false;
 		handled = true;
+	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
+			event->keycode == KEY_POWER &&
+			keyboard.server_.powerManager().handlePowerKey()) {
+		// Matched by evdev code, not keysym: the power key is KEY_POWER
+		// whatever the keymap says.
+		handled = true;
+		keyboard.suppressedKeys_[event->keycode] = true;
+	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
+			keyboard.server_.powerManager().inputSuppressed()) {
+		// Screens are off: drop the press and its release.
+		handled = true;
+		if (event->keycode <= KEY_MAX) {
+			keyboard.suppressedKeys_[event->keycode] = true;
+		}
 	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
 		const xkb_keysym_t* symbols = nullptr;
 		const int count = xkb_state_key_get_syms(keyboard.keyboard_->xkb_state,
