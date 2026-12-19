@@ -355,7 +355,7 @@ TestCase {
         list.itemAtIndex(0).clicked()
         const setup = findChild(list.itemAtIndex(0), "networkSetup")
         verify(setup.visible)
-        verify(setup.icon.source.toString().endsWith("configure.svg"))
+        verify(setup.icon.source.toString().endsWith("settings.svg"))
         setup.clicked()
         compare(network.calls, ["settings::Corp"])
         verify(!shell.controls.visible)
@@ -367,14 +367,14 @@ TestCase {
         shell.toggleControls()
         const pages = findChild(shell.controls, "controlPages")
         const open = findChild(shell.controls, "wifiPageButton")
-        verify(open.icon.source.toString().endsWith("go-next.svg"))
+        verify(open.icon.source.toString().endsWith("chevron_right.svg"))
         open.clicked()
         tryCompare(pages, "depth", 2)
         const page = pages.currentItem
         // Buttons are icons, not words (the user's rule).
-        verify(findChild(page, "wifiBackButton").icon.source.toString().endsWith("go-previous.svg"))
+        verify(findChild(page, "wifiBackButton").icon.source.toString().endsWith("arrow_back.svg"))
         const refresh = findChild(page, "wifiRefreshButton")
-        verify(refresh.icon.source.toString().endsWith("view-refresh.svg"))
+        verify(refresh.icon.source.toString().endsWith("refresh.svg"))
         verify(refresh.visible)
         verify(!findChild(page, "wifiScanBusy").visible)
         // While a scan runs a spinner takes the refresh button's place.
@@ -411,7 +411,8 @@ TestCase {
         const list = findChild(pages.currentItem, "wifiNetworks")
         tryVerify(function() { return list.itemAtIndex(1) !== null })
         compare(findChild(list.itemAtIndex(1), "networkStatus").text, "Saved")
-        verify(findChild(list.itemAtIndex(0), "networkStrength").source.toString().endsWith("network-wireless-80-locked.svg"))
+        verify(findChild(list.itemAtIndex(0), "networkStrength").source.toString().endsWith("signal_wifi_4_bar.svg"))
+        verify(findChild(list.itemAtIndex(0), "networkLock").visible)
         network.calls = []
         // A tap on the connected network shows its details instead of
         // disconnecting at once.
@@ -421,7 +422,7 @@ TestCase {
         verify(details.visible)
         compare(findChild(details.item, "networkIpv4").text, "192.168.0.5/24")
         const disconnect = findChild(details.item, "networkDisconnect")
-        verify(disconnect.icon.source.toString().endsWith("network-disconnect.svg"))
+        verify(disconnect.icon.source.toString().endsWith("link_off.svg"))
         disconnect.clicked()
         compare(network.calls[network.calls.length - 1], "disconnect")
         // A saved network that is not connected: Forget from its details.
@@ -552,7 +553,7 @@ TestCase {
             compare(notifications.calls, ["dismiss:7"])
             const clear = findChild(list, "clearNotifications")
             // Clear All is a broom, the close button an icon too.
-            verify(clear.icon.source.toString().endsWith("edit-clear-all.svg"))
+            verify(clear.icon.source.toString().endsWith("cleaning_services.svg"))
             verify(clear.enabled)
             clear.clicked()
             compare(notifications.calls, ["dismiss:7", "dismissAll"])

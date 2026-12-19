@@ -45,12 +45,13 @@ ColumnLayout {
         const row = rowOf(passwordSsid)
         if (row >= 0) list.positionViewAtIndex(row, ListView.Contain)
     })
-    // Strength icon name: Breeze buckets 0/20/40/60/80/100, with a lock
-    // for secured networks.
-    function strengthIcon(strength, secured) {
-        const bucket = strength >= 90 ? 100 : strength >= 70 ? 80 : strength >= 50 ? 60
-            : strength >= 30 ? 40 : strength >= 10 ? 20 : 0
-        return "qrc:/pane/icons/network-wireless-" + bucket + (secured ? "-locked" : "") + ".svg"
+    // Strength icon: Material Symbols' five Wi-Fi levels. A secured
+    // network also shows the lock icon beside it.
+    function strengthIcon(strength) {
+        const name = strength >= 80 ? "signal_wifi_4_bar" : strength >= 60 ? "network_wifi_3_bar"
+            : strength >= 40 ? "network_wifi_2_bar" : strength >= 20 ? "network_wifi_1_bar"
+            : "signal_wifi_0_bar"
+        return "qrc:/pane/icons/" + name + ".svg"
     }
     function openSettings(uuid, ssid) {
         if (network.openSettings(uuid, ssid)) settingsOpened()
@@ -69,7 +70,7 @@ ColumnLayout {
         Layout.fillWidth: true
         ToolButton {
             objectName: "wifiBackButton"
-            icon.source: "qrc:/pane/icons/go-previous.svg"
+            icon.source: "qrc:/pane/icons/arrow_back.svg"
             display: AbstractButton.IconOnly
             text: qsTr("Back")
             ToolTip.visible: hovered
@@ -87,7 +88,7 @@ ColumnLayout {
                 objectName: "wifiRefreshButton"
                 anchors.fill: parent
                 visible: !wifiPage.network.scanning
-                icon.source: "qrc:/pane/icons/view-refresh.svg"
+                icon.source: "qrc:/pane/icons/refresh.svg"
                 display: AbstractButton.IconOnly
                 text: qsTr("Scan for networks")
                 ToolTip.visible: hovered
@@ -171,10 +172,18 @@ ColumnLayout {
                     spacing: 8
                     IconImage {
                         objectName: "networkStrength"
-                        source: wifiPage.strengthIcon(networkRow.modelData.strength,
-                            networkRow.modelData.secured)
+                        source: wifiPage.strengthIcon(networkRow.modelData.strength)
                         sourceSize: Qt.size(22, 22)
                         color: rowButton.palette.text
+                        IconImage {
+                            objectName: "networkLock"
+                            visible: networkRow.modelData.secured === true
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            source: "qrc:/pane/icons/lock.svg"
+                            sourceSize: Qt.size(11, 11)
+                            color: rowButton.palette.text
+                        }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -213,7 +222,7 @@ ColumnLayout {
                     ToolButton {
                         objectName: "networkSetup"
                         visible: wifiPage.setupSsid === networkRow.modelData.ssid && !networkRow.modelData.known
-                        icon.source: "qrc:/pane/icons/configure.svg"
+                        icon.source: "qrc:/pane/icons/settings.svg"
                         display: AbstractButton.IconOnly
                         text: qsTr("Set up in Settings")
                         ToolTip.visible: hovered
@@ -226,7 +235,7 @@ ColumnLayout {
                         visible: networkRow.modelData.known
                         checkable: true
                         checked: networkRow.expanded
-                        icon.source: "qrc:/pane/icons/configure.svg"
+                        icon.source: "qrc:/pane/icons/settings.svg"
                         display: AbstractButton.IconOnly
                         text: qsTr("Details")
                         ToolTip.visible: hovered
@@ -257,7 +266,7 @@ ColumnLayout {
         objectName: "hiddenNetworkButton"
         visible: !hiddenForm.visible
         enabled: wifiPage.network.enabled
-        icon.source: "qrc:/pane/icons/list-add.svg"
+        icon.source: "qrc:/pane/icons/add.svg"
         text: qsTr("Hidden Network\u2026")
         onClicked: hiddenForm.visible = true
     }

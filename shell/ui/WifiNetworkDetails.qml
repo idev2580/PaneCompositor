@@ -57,7 +57,7 @@ ColumnLayout {
         Button {
             objectName: "networkDisconnect"
             visible: detailsBox.row.active
-            icon.source: "qrc:/pane/icons/network-disconnect.svg"
+            icon.source: "qrc:/pane/icons/link_off.svg"
             text: qsTr("Disconnect")
             onClicked: {
                 detailsBox.page.network.disconnectNetwork()
@@ -66,7 +66,7 @@ ColumnLayout {
         }
         Button {
             objectName: "networkForget"
-            icon.source: "qrc:/pane/icons/edit-delete-remove.svg"
+            icon.source: "qrc:/pane/icons/delete.svg"
             text: qsTr("Forget")
             onClicked: {
                 detailsBox.page.network.forget(detailsBox.row.uuid)
@@ -75,7 +75,7 @@ ColumnLayout {
         }
         Button {
             objectName: "networkSettings"
-            icon.source: "qrc:/pane/icons/document-edit.svg"
+            icon.source: "qrc:/pane/icons/edit.svg"
             text: qsTr("Edit")
             onClicked: detailsBox.page.openSettings(detailsBox.row.uuid, detailsBox.row.ssid)
         }

@@ -18,7 +18,7 @@ ColumnLayout {
         Button {
             objectName: "clearNotifications"
             // A broom, as the user asked for Clear All.
-            icon.source: "qrc:/pane/icons/edit-clear-all.svg"
+            icon.source: "qrc:/pane/icons/cleaning_services.svg"
             display: AbstractButton.IconOnly
             text: qsTr("Clear All")
             ToolTip.visible: hovered
@@ -94,7 +94,7 @@ ColumnLayout {
                 ToolButton {
                     objectName: "dismissNotification"
                     Layout.alignment: Qt.AlignTop
-                    icon.source: "qrc:/pane/icons/window-close.svg"
+                    icon.source: "qrc:/pane/icons/close.svg"
                     display: AbstractButton.IconOnly
                     text: qsTr("Close")
                     onClicked: notificationList.notifications.dismiss(entry.modelData.id)

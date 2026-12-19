@@ -503,7 +503,7 @@ TestCase {
         goNarrow()
         clickRow("shell")
         const back = findBack()
-        verify(back.icon.source.toString().endsWith("go-previous.svg"))
+        verify(back.icon.source.toString().endsWith("arrow_back.svg"))
         pressBack()
     }
 
@@ -519,7 +519,7 @@ TestCase {
         verify(findChild(detailPage(), "newNetwork-Corp") !== null)
         verify(findChild(detailPage(), "newNetwork-Home") === null)
         verify(fakeNetwork.calls.indexOf("RequestScan") >= 0)
-        verify(findChild(detailPage(), "networkRescan").icon.source.toString().endsWith("view-refresh.svg"))
+        verify(findChild(detailPage(), "networkRescan").icon.source.toString().endsWith("refresh.svg"))
         shoot("wide-network.png")
     }
 
@@ -597,7 +597,7 @@ TestCase {
             forget = findChild(detailPage(), "connectionForget")
             return forget !== null && forget.visible
         })
-        verify(forget.icon.source.toString().endsWith("edit-delete-remove.svg"))
+        verify(forget.icon.source.toString().endsWith("delete.svg"))
         forget.clicked()
         const dialog = findChild(detailPage(), "forgetDialog")
         tryCompare(dialog, "opened", true)

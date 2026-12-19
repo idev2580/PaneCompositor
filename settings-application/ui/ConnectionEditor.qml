@@ -363,7 +363,7 @@ ColumnLayout {
                 id: passwordReveal
                 objectName: "connectionPasswordReveal"
                 checkable: true
-                icon.source: checked ? "qrc:/pane/icons/view-hidden.svg" : "qrc:/pane/icons/view-visible.svg"
+                icon.source: checked ? "qrc:/pane/icons/visibility_off.svg" : "qrc:/pane/icons/visibility.svg"
                 display: AbstractButton.IconOnly
                 text: checked ? qsTr("Hide password") : qsTr("Show password")
                 ToolTip.visible: hovered
@@ -421,20 +421,20 @@ ColumnLayout {
         Button {
             objectName: "connectionForget"
             visible: !editor.isNew
-            icon.source: "qrc:/pane/icons/edit-delete-remove.svg"
+            icon.source: "qrc:/pane/icons/delete.svg"
             text: qsTr("Forget")
             onClicked: forgetDialog.open()
         }
         Button {
             objectName: "connectionCancel"
-            icon.source: "qrc:/pane/icons/dialog-cancel.svg"
+            icon.source: "qrc:/pane/icons/cancel.svg"
             text: qsTr("Cancel")
             onClicked: editor.closed()
         }
         Button {
             objectName: "connectionSave"
             enabled: !editor.saving
-            icon.source: editor.isNew ? "qrc:/pane/icons/network-connect.svg" : "qrc:/pane/icons/dialog-ok-apply.svg"
+            icon.source: editor.isNew ? "qrc:/pane/icons/link.svg" : "qrc:/pane/icons/check.svg"
             text: editor.isNew ? qsTr("Connect") : qsTr("Apply")
             onClicked: editor.save()
         }
@@ -450,12 +450,12 @@ ColumnLayout {
         footer: DialogButtonBox {
             Button {
                 objectName: "forgetConfirm"
-                icon.source: "qrc:/pane/icons/edit-delete-remove.svg"
+                icon.source: "qrc:/pane/icons/delete.svg"
                 text: qsTr("Forget")
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
             Button {
-                icon.source: "qrc:/pane/icons/dialog-cancel.svg"
+                icon.source: "qrc:/pane/icons/cancel.svg"
                 text: qsTr("Cancel")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }

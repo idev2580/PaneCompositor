@@ -17,7 +17,7 @@ ColumnLayout {
         Layout.fillWidth: true
         ToolButton {
             objectName: "bluetoothBackButton"
-            icon.source: "qrc:/pane/icons/go-previous.svg"
+            icon.source: "qrc:/pane/icons/arrow_back.svg"
             display: AbstractButton.IconOnly
             text: qsTr("Back")
             ToolTip.visible: hovered
@@ -42,7 +42,7 @@ ColumnLayout {
             required property var modelData
             width: ListView.view.width
             // The application's own icon: the session may have no icon theme.
-            icon.source: "qrc:/pane/icons/network-bluetooth.svg"
+            icon.source: "qrc:/pane/icons/bluetooth.svg"
             // Second line: what is happening with the device, or why the
             // last attempt failed.
             readonly property string status: modelData.state === "pairing" ? qsTr("Pairing\u2026")
@@ -65,7 +65,7 @@ ColumnLayout {
             Menu {
                 id: forgetMenu
                 MenuItem {
-                    icon.source: "qrc:/pane/icons/edit-delete-remove.svg"
+                    icon.source: "qrc:/pane/icons/delete.svg"
                     text: qsTr("Forget")
                     onTriggered: bluetoothPage.bluetooth.forget(deviceRow.modelData.address)
                 }
@@ -118,7 +118,7 @@ ColumnLayout {
         RowLayout {
             Button {
                 objectName: "pairingCancel"
-                icon.source: "qrc:/pane/icons/dialog-cancel.svg"
+                icon.source: "qrc:/pane/icons/cancel.svg"
                 text: qsTr("Cancel")
                 onClicked: bluetoothPage.bluetooth.replyPairing(false)
             }
@@ -127,7 +127,7 @@ ColumnLayout {
                 objectName: "pairButton"
                 visible: pairingBox.request.kind !== "display"
                 enabled: !pairingCode.wanted || pairingCode.acceptableInput
-                icon.source: "qrc:/pane/icons/dialog-ok.svg"
+                icon.source: "qrc:/pane/icons/check.svg"
                 text: pairingBox.request.kind === "service" ? qsTr("Allow") : qsTr("Pair")
                 onClicked: {
                     if (pairingCode.wanted) bluetoothPage.bluetooth.providePairingCode(pairingCode.text)

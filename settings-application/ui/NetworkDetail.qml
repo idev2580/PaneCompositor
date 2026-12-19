@@ -71,9 +71,9 @@ Kirigami.ScrollablePage {
         newNetwork = null
     }
     function typeIcon(type) {
-        return type === "wifi" ? "qrc:/pane/icons/network-wireless-100.svg"
-            : type === "ethernet" ? "qrc:/pane/icons/network-connect.svg"
-            : "qrc:/pane/icons/configure.svg"
+        return type === "wifi" ? "qrc:/pane/icons/wifi.svg"
+            : type === "ethernet" ? "qrc:/pane/icons/lan.svg"
+            : "qrc:/pane/icons/settings.svg"
     }
     function stateText(state) {
         return state === "connected" ? qsTr("Connected")
@@ -202,7 +202,7 @@ Kirigami.ScrollablePage {
                         ToolButton {
                             objectName: "connectionToggle"
                             icon.source: savedRow.row.state === "connected"
-                                ? "qrc:/pane/icons/network-disconnect.svg" : "qrc:/pane/icons/network-connect.svg"
+                                ? "qrc:/pane/icons/link_off.svg" : "qrc:/pane/icons/link.svg"
                             display: AbstractButton.IconOnly
                             text: savedRow.row.state === "connected" ? qsTr("Disconnect") : qsTr("Connect")
                             ToolTip.visible: hovered
@@ -211,7 +211,7 @@ Kirigami.ScrollablePage {
                                 ? "DeactivateConnection" : "ActivateConnection", [savedRow.row.uuid])
                         }
                         ToolButton {
-                            icon.source: "qrc:/pane/icons/document-edit.svg"
+                            icon.source: "qrc:/pane/icons/edit.svg"
                             display: AbstractButton.IconOnly
                             text: qsTr("Edit")
                             ToolTip.visible: hovered
@@ -234,7 +234,7 @@ Kirigami.ScrollablePage {
                         objectName: "networkRescan"
                         anchors.fill: parent
                         visible: !root.scanning
-                        icon.source: "qrc:/pane/icons/view-refresh.svg"
+                        icon.source: "qrc:/pane/icons/refresh.svg"
                         display: AbstractButton.IconOnly
                         text: qsTr("Scan for networks")
                         ToolTip.visible: hovered
@@ -264,13 +264,19 @@ Kirigami.ScrollablePage {
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing
                         IconImage {
-                            readonly property int bucket: newRow.row.strength >= 90 ? 100
-                                : newRow.row.strength >= 70 ? 80 : newRow.row.strength >= 50 ? 60
-                                : newRow.row.strength >= 30 ? 40 : newRow.row.strength >= 10 ? 20 : 0
-                            source: "qrc:/pane/icons/network-wireless-" + bucket
-                                + (newRow.row.secured ? "-locked" : "") + ".svg"
+                            source: "qrc:/pane/icons/" + (newRow.row.strength >= 80 ? "signal_wifi_4_bar"
+                                : newRow.row.strength >= 60 ? "network_wifi_3_bar" : newRow.row.strength >= 40 ? "network_wifi_2_bar"
+                                : newRow.row.strength >= 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar") + ".svg"
                             sourceSize: Qt.size(22, 22)
                             color: newRow.palette.text
+                            IconImage {
+                                visible: newRow.row.secured === true
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                source: "qrc:/pane/icons/lock.svg"
+                                sourceSize: Qt.size(11, 11)
+                                color: newRow.palette.text
+                            }
                         }
                         Label {
                             Layout.fillWidth: true
@@ -278,7 +284,7 @@ Kirigami.ScrollablePage {
                             text: newRow.row.ssid
                         }
                         ToolButton {
-                            icon.source: "qrc:/pane/icons/list-add.svg"
+                            icon.source: "qrc:/pane/icons/add.svg"
                             display: AbstractButton.IconOnly
                             text: qsTr("Add")
                             ToolTip.visible: hovered
@@ -291,7 +297,7 @@ Kirigami.ScrollablePage {
             Button {
                 objectName: "addHiddenNetwork"
                 visible: root.wifiAvailable
-                icon.source: "qrc:/pane/icons/list-add.svg"
+                icon.source: "qrc:/pane/icons/add.svg"
                 text: qsTr("Add Hidden Network\u2026")
                 onClicked: root.add({ssid: "", hidden: true, secured: true, needsPassword: true, passwordKind: "psk", enterprise: false})
             }

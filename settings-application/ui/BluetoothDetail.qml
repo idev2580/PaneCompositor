@@ -116,7 +116,7 @@ Kirigami.ScrollablePage {
                     id: renameAdapter
                     objectName: "bluetoothAdapterRename"
                     enabled: adapterField.text.trim() !== "" && adapterField.text !== root.adapterName
-                    icon.source: "qrc:/pane/icons/edit-rename.svg"
+                    icon.source: "qrc:/pane/icons/drive_file_rename_outline.svg"
                     display: AbstractButton.IconOnly
                     text: qsTr("Rename")
                     ToolTip.visible: hovered
@@ -171,7 +171,7 @@ Kirigami.ScrollablePage {
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing
                         IconImage {
-                            source: "qrc:/pane/icons/network-bluetooth.svg"
+                            source: "qrc:/pane/icons/bluetooth.svg"
                             sourceSize: Qt.size(22, 22)
                             color: deviceButton.palette.text
                         }
@@ -202,9 +202,9 @@ Kirigami.ScrollablePage {
                         }
                         ToolButton {
                             objectName: "deviceConnect"
-                            icon.source: deviceRow.device.connected ? "qrc:/pane/icons/network-disconnect.svg"
-                                : deviceRow.device.paired ? "qrc:/pane/icons/network-connect.svg"
-                                : "qrc:/pane/icons/list-add.svg"
+                            icon.source: deviceRow.device.connected ? "qrc:/pane/icons/link_off.svg"
+                                : deviceRow.device.paired ? "qrc:/pane/icons/link.svg"
+                                : "qrc:/pane/icons/add.svg"
                             display: AbstractButton.IconOnly
                             text: deviceRow.device.connected ? qsTr("Disconnect")
                                 : deviceRow.device.paired ? qsTr("Connect") : qsTr("Pair")
@@ -217,7 +217,7 @@ Kirigami.ScrollablePage {
                             objectName: "deviceMore"
                             checkable: true
                             checked: deviceRow.open
-                            icon.source: "qrc:/pane/icons/configure.svg"
+                            icon.source: "qrc:/pane/icons/settings.svg"
                             display: AbstractButton.IconOnly
                             text: qsTr("Details")
                             ToolTip.visible: hovered
@@ -254,7 +254,7 @@ Kirigami.ScrollablePage {
                     id: renameDevice
                     objectName: "deviceRename"
                     enabled: nameField.text.trim() !== "" && nameField.text !== root.openDevice.name
-                    icon.source: "qrc:/pane/icons/edit-rename.svg"
+                    icon.source: "qrc:/pane/icons/drive_file_rename_outline.svg"
                     display: AbstractButton.IconOnly
                     text: qsTr("Rename")
                     ToolTip.visible: hovered
@@ -288,7 +288,7 @@ Kirigami.ScrollablePage {
             Button {
                 objectName: "deviceForget"
                 visible: root.openDevice.paired
-                icon.source: "qrc:/pane/icons/edit-delete-remove.svg"
+                icon.source: "qrc:/pane/icons/delete.svg"
                 text: qsTr("Forget")
                 onClicked: {
                     root.openAddress = ""

@@ -24,7 +24,7 @@ RowLayout {
     ToolButton {
         objectName: "backButton"
         visible: root.showBack
-        icon.source: "qrc:/pane/icons/go-previous.svg"
+        icon.source: "qrc:/pane/icons/arrow_back.svg"
         display: AbstractButton.IconOnly
         text: qsTr("Back")
         ToolTip.visible: hovered

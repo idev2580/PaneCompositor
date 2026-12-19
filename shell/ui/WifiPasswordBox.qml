@@ -46,7 +46,7 @@ ColumnLayout {
             id: reveal
             objectName: "wifiPasswordReveal"
             checkable: true
-            icon.source: checked ? "qrc:/pane/icons/view-hidden.svg" : "qrc:/pane/icons/view-visible.svg"
+            icon.source: checked ? "qrc:/pane/icons/visibility_off.svg" : "qrc:/pane/icons/visibility.svg"
             display: AbstractButton.IconOnly
             text: checked ? qsTr("Hide password") : qsTr("Show password")
             ToolTip.visible: hovered
@@ -57,7 +57,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignRight
         Button {
             objectName: "wifiPasswordCancel"
-            icon.source: "qrc:/pane/icons/dialog-cancel.svg"
+            icon.source: "qrc:/pane/icons/cancel.svg"
             text: qsTr("Cancel")
             onClicked: {
                 if (box.page.requestedSsid !== "") box.page.network.cancelPasswordRequest()
@@ -67,7 +67,7 @@ ColumnLayout {
         Button {
             id: connectButton
             objectName: "wifiConnectButton"
-            icon.source: "qrc:/pane/icons/network-connect.svg"
+            icon.source: "qrc:/pane/icons/link.svg"
             text: qsTr("Connect")
             enabled: passwordField.acceptableInput
             onClicked: {

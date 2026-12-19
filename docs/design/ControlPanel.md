@@ -551,10 +551,11 @@
 - 이유: 사용자 말 "아니 애초에 컨트롤 패널 아래에 넓은 공간 있잖아. 설마 그 태평양같이 넓은 부분을 비워두고 ... 별개 트레이로 만들려 했어?" (2026-12-20). 위 "기본 아이디어" 참고.
 - 결정일: 2026-12-20
 
-### D50. 버튼에는 아이콘을 쓴다 (Breeze 아이콘을 저장소에 넣는다)
+### D50. 버튼에는 아이콘을 쓴다 (Material Symbols를 저장소에 넣는다)
 
-- 결정: 셸과 설정 앱의 버튼은 아이콘을 쓴다. 아이콘은 KDE Breeze 아이콘(LGPL, `assets/icons/COPYING-ICONS`)의 22px SVG를 `assets/icons/`에 복사해 두고 `assets/icons/PaneIcons.cmake`로 두 프로그램에 `qrc:/pane/icons/<이름>.svg`로 넣는다. 아이콘 테마가 없는 Pane 세션에서도 보이게 하기 위해서다.
-  - 뒤로가기 `go-previous`, 스캔 `view-refresh`(스캔 중에는 그 자리에 BusyIndicator), Clear All `edit-clear-all`(빗자루), 알림 닫기 `window-close`, 페이지 열기 `go-next`.
+- 결정: 셸과 설정 앱의 버튼은 아이콘을 쓴다. 아이콘은 Google Material Symbols(Apache License 2.0, `assets/icons/LICENSE`)의 Outlined 24px SVG를 `assets/icons/`에 복사해 두고 `assets/icons/PaneIcons.cmake`로 두 프로그램에 `qrc:/pane/icons/<이름>.svg`로 넣는다. 아이콘 테마가 없는 Pane 세션에서도 보이게 하기 위해서다. 어디서 가져올지는 사용자가 골랐다(2026-12-20, 결정 카드에서 "Material Symbols (Google)").
+  - 뒤로가기 `arrow_back`, 스캔 `refresh`(스캔 중에는 그 자리에 BusyIndicator), Clear All `cleaning_services`(빗자루), 알림 닫기 `close`, 페이지 열기 `chevron_right`.
+  - Wi-Fi 세기는 `signal_wifi_0_bar`, `network_wifi_1_bar`~`network_wifi_3_bar`, `signal_wifi_4_bar` 다섯 단계이고, 보안 네트워크는 그 위 오른쪽 아래에 `lock`을 겹쳐 그린다(Material Symbols에 4칸+자물쇠 아이콘이 없어서).
   - 머리줄의 뒤로가기·새로고침·Clear All은 아이콘만, 동작 버튼(연결, 취소, 삭제 등)은 아이콘과 글자를 같이 쓴다. 아이콘만 있는 버튼은 툴팁에 이름을 보인다.
 - 이유: 사용자 말 "버튼 ... "Back", "Scan" 이지랄하지 말고 뒤로가기 아이콘에 새로고침 아이콘 쓰면 되잖아. 아이콘 안쓴 버튼은 앞으로 없는 버튼 취급할 것. Clear All은 빗자루 아이콘." (dev-prompt-54 10번)
 - 결정일: 2026-12-20
@@ -568,7 +569,7 @@
 ### D52. 패널 Wi-Fi 페이지의 동작
 
 - 결정 (`shell/ui/WifiPage.qml`, `WifiPasswordBox.qml`, `WifiNetworkDetails.qml`):
-  - 각 줄: 신호 세기 아이콘(자물쇠 포함), 이름, 상태(연결됨/연결 중/실패 이유/저장됨), 연결 중이면 BusyIndicator.
+  - 각 줄: 신호 세기 아이콘(보안 네트워크는 자물쇠를 겹침), 이름, 상태(연결됨/연결 중/실패 이유/저장됨), 연결 중이면 BusyIndicator.
   - 비밀번호 상자는 그 네트워크 줄 바로 아래에 열린다(목록 아래 따로 있던 것을 옮김). 보기/숨기기 버튼이 있다. 목록에 없는 네트워크(숨김)를 NetworkManager가 물으면 목록 위에 연다.
   - 연결된 네트워크를 누르면 바로 끊지 않고 상세(신호, 보안, 주파수, 속도, IPv4/IPv6)와 끊기·삭제(Forget)·편집 버튼을 연다. 저장된 다른 네트워크는 오른쪽 버튼으로 같은 상세를 연다.
   - 머리줄에 Wi-Fi 스위치가 있다.

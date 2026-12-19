@@ -68,7 +68,7 @@ PanelWindow {
                             ? panel.network.activeSsid
                             : panel.network.activeState === "connecting"
                                 ? qsTr("Connecting to %1\u2026").arg(panel.network.activeSsid) : ""
-                        icon.source: panel.network.available && panel.network.enabled ? "qrc:/pane/icons/network-wireless-on.svg" : "qrc:/pane/icons/network-wireless-off.svg"
+                        icon.source: panel.network.available && panel.network.enabled ? "qrc:/pane/icons/wifi.svg" : "qrc:/pane/icons/wifi_off.svg"
                         contentItem: ColumnLayout {
                             spacing: 0
                             IconImage {
@@ -108,7 +108,7 @@ PanelWindow {
                     }
                     ToolButton {
                         objectName: "wifiPageButton"
-                        icon.source: "qrc:/pane/icons/go-next.svg"
+                        icon.source: "qrc:/pane/icons/chevron_right.svg"
                         display: AbstractButton.IconOnly
                         ToolTip.visible: hovered
                         ToolTip.text: text
@@ -127,7 +127,7 @@ PanelWindow {
                         // Second, smaller line: how many devices are connected.
                         readonly property string detail: panel.bluetooth.connectedCount > 0
                             ? qsTr("%n connected", "", panel.bluetooth.connectedCount) : ""
-                        icon.source: "qrc:/pane/icons/network-bluetooth.svg"
+                        icon.source: "qrc:/pane/icons/bluetooth.svg"
                         contentItem: ColumnLayout {
                             spacing: 0
                             IconImage {
@@ -164,7 +164,7 @@ PanelWindow {
                     }
                     ToolButton {
                         objectName: "bluetoothPageButton"
-                        icon.source: "qrc:/pane/icons/go-next.svg"
+                        icon.source: "qrc:/pane/icons/chevron_right.svg"
                         display: AbstractButton.IconOnly
                         ToolTip.visible: hovered
                         ToolTip.text: text
