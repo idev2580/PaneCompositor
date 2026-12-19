@@ -4,7 +4,7 @@ A simple, lightweight, configuratble and automatable compositor + shell project 
 
 ## Convention
 
-- Before do actual development, always write and summarize the user prompt into prompts directory as a markdown file, named `dev-prompt-{number}.md`. Count the number from 0.
+- Before do actual development, always write and summarize the user prompt into prompts directory as a markdown file, named `prompt-yyyymmdd-hh24miss-{title}.md`.
     - Summary might be changed during the conversation.
     - Summary should contain 'what to implement' and the plan for implementation
 - Except for `prompts` directory, if you want to change any file, you must ask the user to allow that change.
