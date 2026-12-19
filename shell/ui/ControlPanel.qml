@@ -99,7 +99,9 @@ PanelWindow {
                     }
                     ToolButton {
                         objectName: "wifiPageButton"
-                        text: "\u203A"
+                        icon.source: "qrc:/pane/icons/go-next.svg"
+                        display: AbstractButton.IconOnly
+                        text: qsTr("Wi-Fi networks")
                         enabled: panel.network.available
                         onClicked: pages.push(wifiPage)
                     }
@@ -143,7 +145,9 @@ PanelWindow {
                     }
                     ToolButton {
                         objectName: "bluetoothPageButton"
-                        text: "\u203A"
+                        icon.source: "qrc:/pane/icons/go-next.svg"
+                        display: AbstractButton.IconOnly
+                        text: qsTr("Bluetooth devices")
                         enabled: panel.bluetooth.available
                         onClicked: pages.push(bluetoothPage)
                     }
@@ -205,6 +209,7 @@ PanelWindow {
             objectName: "wifiPage"
             network: panel.network
             onBackRequested: pages.pop()
+            onSettingsOpened: panel.visible = false
         }
     }
     Component {

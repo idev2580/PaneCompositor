@@ -1,5 +1,8 @@
 #include "pane/shell/NetworkControl.hpp"
+#include <QCoreApplication>
 #include <QDBusArgument>
+#include <QFileInfo>
+#include <QProcess>
 #include <QVariantMap>
 namespace pane::shell {
 NetworkControl::NetworkControl(QObject* parent)
@@ -11,11 +14,13 @@ NetworkControl::NetworkControl(QObject* parent)
     watch("NetworksChanged", SLOT(reloadNetworks()));
     watch("PasswordRequested", SLOT(reloadState()));
     watch("PasswordRequestEnded", SLOT(reloadState()));
+    watch("ScanningChanged", SLOT(reloadScanning()));
     reload();
 }
 void NetworkControl::reload() {
     reloadState();
     reloadNetworks();
+    reloadScanning();
 }
 void NetworkControl::reloadState() {
     available_ = call("GetWifiAvailable").toBool();
@@ -30,6 +35,13 @@ void NetworkControl::reloadState() {
 }
 void NetworkControl::reloadNetworks() {
     networks_->setRows(callMapList("GetNetworks"));
+}
+void NetworkControl::reloadScanning() {
+    const bool scanning = call("GetScanning").toBool();
+    if (scanning != scanning_) {
+        scanning_ = scanning;
+        Q_EMIT scanningChanged();
+    }
 }
 void NetworkControl::setEnabled(bool enabled) {
     call("SetWifiEnabled", {enabled});
@@ -51,5 +63,21 @@ bool NetworkControl::providePassword(const QString& password) {
 }
 void NetworkControl::cancelPasswordRequest() {
     call("CancelPasswordRequest", {passwordRequestSsid_});
+}
+bool NetworkControl::forget(const QString& uuid) {
+    return call("ForgetConnection", {uuid}).toBool();
+}
+QVariantMap NetworkControl::details(const QString& uuid) {
+    return qdbus_cast<QVariantMap>(call("GetConnectionDetails", {uuid}));
+}
+bool NetworkControl::openSettings(const QString& uuid, const QString& ssid) {
+    // The settings application is built next to the shell; installed, it
+    // is on PATH like the shell itself.
+    QString program = QCoreApplication::applicationDirPath() + QStringLiteral("/pane-settings");
+    if (!QFileInfo{program}.isExecutable()) program = QStringLiteral("pane-settings");
+    QStringList args{QStringLiteral("--page"), QStringLiteral("network")};
+    if (!uuid.isEmpty()) args << QStringLiteral("--connection") << uuid;
+    else if (!ssid.isEmpty()) args << QStringLiteral("--new-wifi") << ssid;
+    return QProcess::startDetached(program, args);
 }
 }

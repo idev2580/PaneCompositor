@@ -15,7 +15,15 @@ ColumnLayout {
     Component.onDestruction: bluetooth.stopDiscovery()
     RowLayout {
         Layout.fillWidth: true
-        Button { text: qsTr("Back"); onClicked: bluetoothPage.backRequested() }
+        ToolButton {
+            objectName: "bluetoothBackButton"
+            icon.source: "qrc:/pane/icons/go-previous.svg"
+            display: AbstractButton.IconOnly
+            text: qsTr("Back")
+            ToolTip.visible: hovered
+            ToolTip.text: text
+            onClicked: bluetoothPage.backRequested()
+        }
         Label { text: qsTr("Bluetooth"); font.bold: true; Layout.fillWidth: true }
         BusyIndicator { running: bluetoothPage.bluetooth.discovering; implicitWidth: 24; implicitHeight: 24 }
     }
@@ -56,6 +64,7 @@ ColumnLayout {
             Menu {
                 id: forgetMenu
                 MenuItem {
+                    icon.source: "qrc:/pane/icons/edit-delete-remove.svg"
                     text: qsTr("Forget")
                     onTriggered: bluetoothPage.bluetooth.forget(deviceRow.modelData.address)
                 }
@@ -106,12 +115,18 @@ ColumnLayout {
             onAccepted: pairButton.clicked()
         }
         RowLayout {
-            Button { objectName: "pairingCancel"; text: qsTr("Cancel"); onClicked: bluetoothPage.bluetooth.replyPairing(false) }
+            Button {
+                objectName: "pairingCancel"
+                icon.source: "qrc:/pane/icons/dialog-cancel.svg"
+                text: qsTr("Cancel")
+                onClicked: bluetoothPage.bluetooth.replyPairing(false)
+            }
             Button {
                 id: pairButton
                 objectName: "pairButton"
                 visible: pairingBox.request.kind !== "display"
                 enabled: !pairingCode.wanted || pairingCode.acceptableInput
+                icon.source: "qrc:/pane/icons/dialog-ok.svg"
                 text: pairingBox.request.kind === "service" ? qsTr("Allow") : qsTr("Pair")
                 onClicked: {
                     if (pairingCode.wanted) bluetoothPage.bluetooth.providePairingCode(pairingCode.text)
