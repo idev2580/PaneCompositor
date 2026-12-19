@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pane/MainColor.hpp"
 #include "pane/SignalListener.hpp"
 #include "pane/TouchMapping.hpp"
 #include "pane/TouchPointTracker.hpp"
@@ -92,6 +93,9 @@ public:
 	}
 	[[nodiscard]] bool tapToClick() const;
 	void setTapToClick(bool enabled);
+	// Main colour of the colour scheme, used by the maximize preview.
+	[[nodiscard]] MainColor mainColor() const noexcept { return mainColor_; }
+	void setMainColor(MainColor color) noexcept { mainColor_ = color; }
 
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return foreignToplevelManager_; }
 	[[nodiscard]] wlr_box placementArea(wlr_output* output = nullptr) const noexcept;
@@ -212,6 +216,7 @@ private:
 	std::unique_ptr<DisplayDbus> displayDbus_;
 	std::unique_ptr<InputDbus> inputDbus_;
 	std::string primaryOutputName_;
+	MainColor mainColor_{MainColor::Purple};
 
 	std::list<std::unique_ptr<Output>> outputs_;
 	std::list<std::unique_ptr<View>> views_;

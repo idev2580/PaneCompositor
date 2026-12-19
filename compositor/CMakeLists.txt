@@ -67,6 +67,7 @@ add_executable(pane-compositor
     src/Cursor.cpp
     src/MaximizeGesture.cpp
     src/MaximizePreview.cpp
+    src/MainColor.cpp
     src/WindowRestoreAnimation.cpp
     src/Touch.cpp
     src/TouchId.cpp
@@ -184,6 +185,12 @@ if(BUILD_TESTING)
     target_compile_features(pane-touch-press-ring-test PRIVATE cxx_std_20)
     target_include_directories(pane-touch-press-ring-test PRIVATE include)
     add_test(NAME pane-touch-press-ring COMMAND pane-touch-press-ring-test)
+
+    add_executable(pane-main-color-test
+        tests/MainColorTest.cpp src/MainColor.cpp)
+    target_compile_features(pane-main-color-test PRIVATE cxx_std_20)
+    target_include_directories(pane-main-color-test PRIVATE include)
+    add_test(NAME pane-main-color COMMAND pane-main-color-test)
 
     add_executable(pane-bus-wait-test
         tests/BusWaitTest.cpp src/BusWait.cpp)

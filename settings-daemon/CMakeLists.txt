@@ -25,6 +25,7 @@ qt_add_executable(pane-settings-daemon
     src/RotationOffset.cpp
     src/TouchRestore.cpp
     src/InputClient.cpp
+    src/CompositorShellClient.cpp
     src/InputService.cpp
     src/ShellService.cpp
     src/OutputKind.cpp
@@ -51,6 +52,7 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/RotationOffset.hpp
     include/pane/daemon/TouchRestore.hpp
     include/pane/daemon/InputClient.hpp
+    include/pane/daemon/CompositorShellClient.hpp
     include/pane/daemon/InputService.hpp
     include/pane/daemon/ShellService.hpp
     include/pane/daemon/OutputKind.hpp

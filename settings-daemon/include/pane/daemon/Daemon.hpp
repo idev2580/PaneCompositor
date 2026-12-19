@@ -11,6 +11,7 @@ class BrightnessService;
 class CompositorClient;
 class DisplayService;
 class InputClient;
+class CompositorShellClient;
 class InputService;
 class NetworkService;
 class SensorMonitor;
@@ -32,12 +33,14 @@ private slots:
 	void applyStoredConfigs();
 	void applyStoredTouch();
 	void applyStoredInputs();
+	void applyStoredMainColor();
 	void applyOrientation(unsigned transform);
 
 private:
 	SettingsStore* store_;
 	CompositorClient* client_;
 	InputClient* inputClient_;
+	CompositorShellClient* compositorShell_;
 	SensorMonitor* sensor_;
 	DisplayService* service_;
 	InputService* inputService_;

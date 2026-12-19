@@ -61,9 +61,14 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | `ToggleLauncher()` | Super 키 입력 (`Keyboard` → `Server::toggleLauncher`) |
 
+| 메서드 | 값 |
+|---|---|
+| `SetMainColor(s) → b` | `"purple"` / `"blue"`. 창 최대화 미리보기 색을 바꾼다. 모르는 이름이면 `false` |
+
 | 소비자 | 용도 |
 |---|---|
 | 셸 `CompositorEvents` | 구독 후 `Main.toggleLauncher()` 호출 |
+| 데몬 `CompositorShellClient` | 시작할 때와 메인 색이 바뀔 때 저장된 메인 색을 `SetMainColor`로 전달 |
 
 ## 데몬 제공 API (정책 저장소)
 

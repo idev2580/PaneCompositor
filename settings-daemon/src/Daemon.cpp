@@ -7,6 +7,7 @@
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/DisplayService.hpp"
 #include "pane/daemon/InputClient.hpp"
+#include "pane/daemon/CompositorShellClient.hpp"
 #include "pane/daemon/InputService.hpp"
 #include "pane/daemon/MonitorId.hpp"
 #include "pane/daemon/NetworkService.hpp"
@@ -51,6 +52,7 @@ Daemon::Daemon(QObject* parent) : QObject{parent} {
 	qInfo() << "Startup: new InputClient begin";
 	inputClient_ = new InputClient{this};
 	qInfo() << "Startup: new InputClient done";
+	compositorShell_ = new CompositorShellClient{this};
 	qInfo() << "Startup: new SensorMonitor begin";
 	sensor_ = new SensorMonitor{this};
 	qInfo() << "Startup: new SensorMonitor done";
@@ -142,6 +144,8 @@ bool Daemon::start() {
 		&DisplayService::TouchDevicesChanged);
 	connect(inputClient_, &InputClient::tapToClickChanged, inputService_,
 		&InputService::TapToClickChanged);
+	connect(shellService_, &ShellService::MainColorChanged, this,
+		&Daemon::applyStoredMainColor);
 	connect(sensor_, &SensorMonitor::orientationChanged, this,
 		&Daemon::applyOrientation);
 	qInfo() << "Startup: waiting for compositor";
@@ -151,6 +155,7 @@ bool Daemon::start() {
 		qInfo() << "Startup: compositor found, applying stored configs";
 		applyStoredConfigs();
 		applyStoredInputs();
+		applyStoredMainColor();
 	}
 	// Unlike the compositor, the quick control backends are optional:
 	// each one reports itself unavailable instead of failing startup.
@@ -266,6 +271,10 @@ void Daemon::applyStoredInputs() {
 							 .value(QStringLiteral("tap_to_click"), true)
 							 .toBool();
 	inputClient_->setTapToClick(enabled);
+}
+
+void Daemon::applyStoredMainColor() {
+	compositorShell_->setMainColor(shellService_->GetMainColor());
 }
 
 void Daemon::applyOrientation(unsigned transform) {
