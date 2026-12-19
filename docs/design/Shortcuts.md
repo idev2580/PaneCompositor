@@ -41,7 +41,8 @@
 
 ### 컴포지터
 
-- `ShortcutAction` 목록: 동작 하나 = 동작 ID, 표시 이름, 기본 키 목록, 실행 함수. 기본값의 단일 출처는 컴포지터다.
+- `ShortcutAction` 목록: 동작 하나 = 동작 ID, 표시 이름, 기본 키 목록, 잠긴 동안에도 동작하는지 여부, 실행 함수. 기본값의 단일 출처는 컴포지터다.
+- 잠금 (15번과 맞춤): 단축키를 실행하는 곳은 `ShortcutTable`의 실행 함수 한 곳뿐이다. 그 자리에서 화면이 잠겨 있고 동작이 "잠긴 동안에도 동작"이 아니면 실행하지 않는다. "잠긴 동안에도 동작"은 VT 전환만 켠다. 잠긴 동안에는 키 캡처도 시작하지 않는다. 잠금 여부 확인 함수(`Server::isLocked`)는 `qt-i-lockscreen` 브랜치가 만든다.
 - `ShortcutTable`: 동작 ID → 현재 키 목록. 키 하나는 두 군데 이상에 묶일 수 없다.
 - `Keyboard::handleShortcut`의 고정 코드를 없애고, 눌린 키를 `ShortcutTable`에서 찾아 동작을 실행한다.
 - 키 비교 방법: 수정자(Ctrl, Alt, Shift, Win)를 뺀 키맵의 기본 키심(레벨 0)과 수정자 조합이 정확히 같을 때만 일치. Caps Lock, Num Lock은 무시. 이렇게 하면 Ctrl+Alt+F1이 키맵 번역(`XF86Switch_VT_1`)과 상관없이 "Ctrl+Alt+F1"로 잡힌다. 실제 구현 전에 xkbcommon 문서로 함수 동작을 확인한다.
