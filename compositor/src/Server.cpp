@@ -11,6 +11,7 @@
 #include "pane/Pointer.hpp"
 #include "pane/Popup.hpp"
 #include "pane/PolkitAgentProcess.hpp"
+#include "pane/ScreencopyAccess.hpp"
 #include "pane/SettingsDaemonProcess.hpp"
 #include "pane/ShellProcess.hpp"
 #include "pane/View.hpp"
@@ -77,6 +78,9 @@ bool Server::initialize() {
 	if (!allocator_ || !createProtocolGlobals()) {
 		return false;
 	}
+	// Installed before any client connects (wl_display_set_global_filter).
+	screencopyAccess_ =
+		std::make_unique<ScreencopyAccess>(display_, screencopyManager_);
 
 	outputLayout_ = wlr_output_layout_create(display_);
 	scene_ = wlr_scene_create();
@@ -156,7 +160,8 @@ bool Server::createProtocolGlobals() {
 	xdgShell_ = wlr_xdg_shell_create(display_, 6);
 	layerShell_ = wlr_layer_shell_v1_create(display_, 5);
 	// wlr-screencopy-unstable-v1: grim(1) reads the outputs through it
-	// for full-screen screenshots (ScreenshotDbus).
+	// for full-screen screenshots (ScreenshotDbus). Only grim may use it
+	// (ScreencopyAccess).
 	screencopyManager_ = wlr_screencopy_manager_v1_create(display_);
 	return foreignToplevelManager_ && compositor_ && subcompositor_ && dataDeviceManager_ && xdgShell_ &&
 		layerShell_ && screencopyManager_;

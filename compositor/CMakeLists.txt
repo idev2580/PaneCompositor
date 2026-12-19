@@ -94,6 +94,7 @@ add_executable(pane-compositor
     src/ScreenshotDbus.cpp
     src/ScreenshotPath.cpp
     src/GrimCapture.cpp
+    src/ScreencopyAccess.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)

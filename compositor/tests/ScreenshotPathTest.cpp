@@ -50,6 +50,25 @@ int main() {
 			"/home/tester/사진",
 		"A CRLF line and a non-ASCII folder must be read");
 
+	require(sp::picturesDirectory(home,
+				"XDG_PICTURES_DIR=\"$HOME/My \\\"Pics\\\" \\$x\"\n") ==
+			"/home/tester/My \"Pics\" $x",
+		"Backslash escapes must be undone");
+	require(sp::picturesDirectory(home,
+				"XDG_PICTURES_DIR=\"$HOME/Shots\" # note\n") ==
+			"/home/tester/Shots",
+		"Text after the closing quote must be ignored");
+	require(sp::picturesDirectory(home,
+				"  XDG_PICTURES_DIR = \"/srv/pics\"\n") == "/srv/pics",
+		"Blanks around '=' must be skipped");
+	require(sp::picturesDirectory(home, "XDG_PICTURES_DIR=\"$HOMEx\"\n") ==
+			"/home/tester/Pictures",
+		"$HOME without a slash must be rejected");
+	require(sp::picturesDirectory(home,
+				"XDG_PICTURES_DIR=\"$HOME/A\"\nXDG_PICTURES_DIR=\"$HOME/B\"\n") ==
+			"/home/tester/B",
+		"The last entry must win");
+
 	require(sp::fileName(sampleTime()) == "Screenshot_20261220_050709.png",
 		"The file name must follow Screenshot_<yyyy><MM><dd>_<hh><mm><ss>");
 	require(sp::fileName(sampleTime(), "_2") ==
@@ -60,17 +79,25 @@ int main() {
 	const char* made = ::mkdtemp(pattern);
 	require(made != nullptr, "mkdtemp failed");
 	const std::filesystem::path directory{made};
-	require(sp::unusedFile(directory, sampleTime()) ==
-			directory / "Screenshot_20261220_050709.png",
+	std::error_code error;
+	const auto first = sp::reserveFile(directory, sampleTime(), error);
+	require(!error && first == directory / "Screenshot_20261220_050709.png",
 		"A free name must be used as is");
-	std::ofstream{directory / "Screenshot_20261220_050709.png"} << 'x';
-	require(sp::unusedFile(directory, sampleTime()) ==
-			directory / "Screenshot_20261220_050709_1.png",
+	require(std::filesystem::is_regular_file(first),
+		"A reserved name must exist as a file");
+	const auto second = sp::reserveFile(directory, sampleTime(), error);
+	require(!error &&
+			second == directory / "Screenshot_20261220_050709_1.png",
 		"A taken name must get the _1 suffix");
-	std::ofstream{directory / "Screenshot_20261220_050709_1.png"} << 'x';
-	require(sp::unusedFile(directory, sampleTime()) ==
-			directory / "Screenshot_20261220_050709_2.png",
-		"Taken suffixes must be skipped");
+	std::filesystem::create_symlink(directory / "missing",
+		directory / "Screenshot_20261220_050709_2.png");
+	const auto third = sp::reserveFile(directory, sampleTime(), error);
+	require(!error &&
+			third == directory / "Screenshot_20261220_050709_3.png",
+		"A dangling symlink must count as taken");
+	const auto none =
+		sp::reserveFile(directory / "absent", sampleTime(), error);
+	require(none.empty() && error, "A missing folder must report an error");
 	std::filesystem::remove_all(directory);
 	return EXIT_SUCCESS;
 }

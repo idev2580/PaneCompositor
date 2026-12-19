@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 
 struct sd_bus;
@@ -28,23 +29,27 @@ public:
 	static constexpr const char* interfaceName =
 		"org.pane.Compositor.Screenshot";
 
-	// Attaches the object to an already-open bus. Returns nullptr when
-	// the export fails; the caller keeps running without this object.
+	// Attaches the object to an already-open bus. `replied` runs after a
+	// reply sent outside the bus dispatch (the capture finishing), so the
+	// bus owner can watch the bus fd for writing if the reply was queued.
+	// Returns nullptr when the export fails; the caller keeps running
+	// without this object.
 	static std::unique_ptr<ScreenshotDbus> attach(
-		sd_bus* bus, Server& server);
+		sd_bus* bus, Server& server, std::function<void()> replied);
 	~ScreenshotDbus();
 
 	ScreenshotDbus(const ScreenshotDbus&) = delete;
 	ScreenshotDbus& operator=(const ScreenshotDbus&) = delete;
 
 private:
-	explicit ScreenshotDbus(Server& server) noexcept;
+	ScreenshotDbus(Server& server, std::function<void()> replied) noexcept;
 
 	static int methodTakeFullScreen(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 	void finishCapture(bool saved);
 
 	Server& server_;
+	std::function<void()> replied_;
 	sd_bus_slot* slot_{};
 	// The running capture and the call waiting for its reply.
 	std::unique_ptr<GrimCapture> capture_;

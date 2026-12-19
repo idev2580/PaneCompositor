@@ -54,6 +54,7 @@ class Pointer;
 class Popup;
 class SettingsDaemonProcess;
 class PolkitAgentProcess;
+class ScreencopyAccess;
 class ShellProcess;
 class View;
 class Touch;
@@ -90,6 +91,9 @@ public:
 	}
 	[[nodiscard]] InputManager& inputManager() const noexcept {
 		return *inputManager_;
+	}
+	[[nodiscard]] ScreencopyAccess& screencopyAccess() const noexcept {
+		return *screencopyAccess_;
 	}
 	[[nodiscard]] bool tapToClick() const;
 	void setTapToClick(bool enabled);
@@ -205,6 +209,9 @@ private:
 	wlr_scene_output_layout* sceneOutputLayout_{};
 	wlr_seat* seat_{};
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager_{};
+	// Destroyed after the display, so its global filter stays valid
+	// while the display destroys clients and globals.
+	std::unique_ptr<ScreencopyAccess> screencopyAccess_;
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<TouchMapper> touchMapper_;
 	std::unique_ptr<InputManager> inputManager_;

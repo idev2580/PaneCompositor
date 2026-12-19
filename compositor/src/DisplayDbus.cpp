@@ -197,7 +197,8 @@ bool DisplayDbus::initialize() {
 	if (!windowsDbus_) {
 		return false;
 	}
-	screenshotDbus_ = ScreenshotDbus::attach(bus_, server_);
+	screenshotDbus_ = ScreenshotDbus::attach(
+		bus_, server_, [this] { rearm(); });
 	if (!screenshotDbus_) {
 		return false;
 	}

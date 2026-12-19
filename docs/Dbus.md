@@ -74,6 +74,9 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 
 - 모든 출력을 화면 배치 그대로 한 장의 PNG로 저장한다. 실제 캡처는 grim(1)이
   wlr-screencopy 프로토콜로 한다. 컴포지터는 grim이 끝난 뒤에 응답한다.
+  grim이 15초 안에 끝나지 않으면 강제로 끝내고 실패로 응답한다.
+- wlr-screencopy는 컴포지터가 직접 띄운 grim만 쓸 수 있다. 다른 Wayland
+  클라이언트에는 그 전역 객체가 보이지 않는다.
 - 저장 위치: `<사진 폴더>/Screenshots/Screenshot_<yyyy><MM><dd>_<hh><mm><ss>.png`
   (KDE Spectacle 기본값). 사진 폴더는 `user-dirs.dirs`의 `XDG_PICTURES_DIR`,
   없으면 `~/Pictures`. 같은 이름이 있으면 `_1`, `_2`…를 붙인다.

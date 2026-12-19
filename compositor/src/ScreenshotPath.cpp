@@ -1,55 +1,72 @@
 #include "pane/ScreenshotPath.hpp"
 
-#include <cstdio>
+#include <cerrno>
+#include <cstdlib>
+#include <fcntl.h>
+#include <fstream>
+#include <iterator>
+#include <pwd.h>
 #include <sstream>
-#include <system_error>
+#include <unistd.h>
 
 namespace pane::screenshot_path {
 
 namespace {
 
-// One line of user-dirs.dirs: XDG_PICTURES_DIR="$HOME/Pictures" or an
-// absolute path in quotes (xdg-user-dirs format). Returns false for any
-// other line.
+void skipBlanks(std::string_view& text) {
+	while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) {
+		text.remove_prefix(1);
+	}
+}
+
+bool consume(std::string_view& text, std::string_view prefix) {
+	if (text.substr(0, prefix.size()) != prefix) {
+		return false;
+	}
+	text.remove_prefix(prefix.size());
+	return true;
+}
+
+// One line of user-dirs.dirs, read like xdg-user-dir-lookup.c of
+// xdg-user-dirs: blanks, XDG_PICTURES_DIR, blanks, '=', blanks, '"', then
+// "$HOME/" or '/', then the value up to the next unescaped '"' with
+// "\x" read as "x"; anything after the closing quote is ignored.
 bool parsePicturesLine(std::string_view line,
 	const std::filesystem::path& home, std::filesystem::path& result) {
-	constexpr std::string_view key = "XDG_PICTURES_DIR=";
-	while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
+	skipBlanks(line);
+	if (!consume(line, "XDG_PICTURES_DIR")) {
+		return false;
+	}
+	skipBlanks(line);
+	if (!consume(line, "=")) {
+		return false;
+	}
+	skipBlanks(line);
+	if (!consume(line, "\"")) {
+		return false;
+	}
+	const bool relative = consume(line, "$HOME/");
+	if (!relative && (line.empty() || line.front() != '/')) {
+		return false;
+	}
+	std::string value;
+	while (!line.empty() && line.front() != '"') {
+		if (line.front() == '\\' && line.size() > 1) {
+			line.remove_prefix(1);
+		}
+		value += line.front();
 		line.remove_prefix(1);
 	}
-	if (line.substr(0, key.size()) != key) {
-		return false;
-	}
-	line.remove_prefix(key.size());
-	while (!line.empty() &&
-		(line.back() == ' ' || line.back() == '\t' || line.back() == '\r')) {
-		line.remove_suffix(1);
-	}
-	if (line.size() < 2 || line.front() != '"' || line.back() != '"') {
-		return false;
-	}
-	line = line.substr(1, line.size() - 2);
-	constexpr std::string_view homePrefix = "$HOME";
-	if (line.substr(0, homePrefix.size()) == homePrefix) {
-		std::string_view rest = line.substr(homePrefix.size());
-		if (!rest.empty() && rest.front() != '/') {
-			return false;
-		}
-		while (!rest.empty() && rest.front() == '/') {
-			rest.remove_prefix(1);
-		}
-		if (rest.empty()) {
-			// "$HOME/" means the folder is disabled.
-			return false;
-		}
-		result = home / std::string{rest};
+	if (!relative) {
+		result = std::filesystem::path{value};
 		return true;
 	}
-	if (!line.empty() && line.front() == '/') {
-		result = std::filesystem::path{std::string{line}};
-		return true;
+	if (value.empty()) {
+		// "$HOME/" means the folder is disabled.
+		return false;
 	}
-	return false;
+	result = home / value;
+	return true;
 }
 
 } // namespace
@@ -60,6 +77,9 @@ std::filesystem::path picturesDirectory(
 	std::istringstream lines{std::string{userDirs}};
 	std::string line;
 	while (std::getline(lines, line)) {
+		if (!line.empty() && line.back() == '\r') {
+			line.pop_back();
+		}
 		std::filesystem::path candidate;
 		if (parsePicturesLine(line, home, candidate)) {
 			found = candidate;
@@ -84,21 +104,53 @@ std::string fileName(const std::tm& localTime, std::string_view suffix) {
 	return name;
 }
 
-std::filesystem::path unusedFile(
-	const std::filesystem::path& directory, const std::tm& localTime) {
+std::filesystem::path reserveFile(const std::filesystem::path& directory,
+	const std::tm& localTime, std::error_code& error) {
 	constexpr int maximumSuffix = 999;
+	error.clear();
 	for (int index = 0; index <= maximumSuffix; ++index) {
 		const std::string suffix =
 			index == 0 ? std::string{} : "_" + std::to_string(index);
 		const auto candidate = directory / fileName(localTime, suffix);
-		// symlink_status: a dangling symlink also counts as taken.
-		std::error_code error;
-		const auto status = std::filesystem::symlink_status(candidate, error);
-		if (status.type() == std::filesystem::file_type::not_found) {
+		// O_EXCL also refuses a dangling symlink at that name.
+		const int fd = ::open(candidate.c_str(),
+			O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+		if (fd >= 0) {
+			::close(fd);
 			return candidate;
 		}
+		if (errno != EEXIST) {
+			error = std::error_code{errno, std::generic_category()};
+			return {};
+		}
+	}
+	error = std::make_error_code(std::errc::file_exists);
+	return {};
+}
+
+std::filesystem::path homeDirectory() {
+	if (const char* home = std::getenv("HOME"); home && *home == '/') {
+		return home;
+	}
+	if (const passwd* entry = ::getpwuid(::getuid());
+		entry && entry->pw_dir && *entry->pw_dir == '/') {
+		return entry->pw_dir;
 	}
 	return {};
+}
+
+std::string readUserDirs(const std::filesystem::path& home) {
+	std::filesystem::path configHome = home / ".config";
+	if (const char* value = std::getenv("XDG_CONFIG_HOME");
+		value && *value == '/') {
+		configHome = value;
+	}
+	std::ifstream file{configHome / "user-dirs.dirs"};
+	if (!file) {
+		return {};
+	}
+	return std::string{std::istreambuf_iterator<char>{file},
+		std::istreambuf_iterator<char>{}};
 }
 
 } // namespace pane::screenshot_path
