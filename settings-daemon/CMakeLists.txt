@@ -27,6 +27,8 @@ qt_add_executable(pane-settings-daemon
     src/InputClient.cpp
     src/InputService.cpp
     src/ShellService.cpp
+    src/LockService.cpp
+    src/SessionClient.cpp
     src/OutputKind.cpp
     src/NetworkService.cpp
     src/NetworkOrder.cpp
@@ -53,6 +55,8 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/InputClient.hpp
     include/pane/daemon/InputService.hpp
     include/pane/daemon/ShellService.hpp
+    include/pane/daemon/LockService.hpp
+    include/pane/daemon/SessionClient.hpp
     include/pane/daemon/OutputKind.hpp
     include/pane/daemon/CompositorConfigKeys.hpp
     include/pane/daemon/NetworkService.hpp
@@ -84,7 +88,11 @@ target_compile_options(pane-settings-daemon PRIVATE
     -Wconversion
 )
 target_include_directories(pane-settings-daemon PRIVATE include)
-target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus
+# PIN hash file and PAM password check, shared with pane-lockscreen.
+if(NOT TARGET pane-lockscreen-auth)
+    message(FATAL_ERROR "pane-settings-daemon needs the lockscreen/ directory (PANE_BUILD_LOCKSCREEN)")
+endif()
+target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus pane-lockscreen-auth
     KF6::NetworkManagerQt KF6::BluezQt Qt6Keychain::Qt6Keychain PkgConfig::LIBPULSE PkgConfig::LIBUDEV)
 
 install(TARGETS pane-settings-daemon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

@@ -25,7 +25,7 @@ qt_add_library(pane-lockscreen-auth STATIC
 )
 target_include_directories(pane-lockscreen-auth PUBLIC include ${PAM_INCLUDE_DIR})
 target_compile_features(pane-lockscreen-auth PUBLIC cxx_std_20)
-target_compile_definitions(pane-lockscreen-auth PUBLIC QT_NO_KEYWORDS)
+target_compile_definitions(pane-lockscreen-auth PRIVATE QT_NO_KEYWORDS)
 target_compile_options(pane-lockscreen-auth PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 target_link_libraries(pane-lockscreen-auth PUBLIC Qt6::Core PkgConfig::XCRYPT ${PAM_LIBRARY})
 
@@ -63,6 +63,7 @@ qt_add_qml_module(pane-lockscreen
 )
 set_target_properties(pane-lockscreen PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(pane-lockscreen PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+target_compile_definitions(pane-lockscreen PRIVATE QT_NO_KEYWORDS)
 target_link_libraries(pane-lockscreen PRIVATE pane-lockscreen-auth
     Qt6::Quick Qt6::QuickControls2 Qt6::WaylandClient
     Qt6::WaylandClientPrivate Qt6::GuiPrivate)

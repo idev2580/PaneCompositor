@@ -12,8 +12,10 @@ class CompositorClient;
 class DisplayService;
 class InputClient;
 class InputService;
+class LockService;
 class NetworkService;
 class SensorMonitor;
+class SessionClient;
 class SettingsStore;
 class ShellService;
 
@@ -42,6 +44,8 @@ private:
 	DisplayService* service_;
 	InputService* inputService_;
 	ShellService* shellService_;
+	SessionClient* sessionClient_;
+	LockService* lockService_;
 	NetworkService* networkService_;
 	BluetoothService* bluetoothService_;
 	BrightnessService* brightnessService_;

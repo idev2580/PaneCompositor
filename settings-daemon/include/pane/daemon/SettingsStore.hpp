@@ -17,6 +17,7 @@ namespace pane::daemon {
 //   "monitors": {"<id>": {...}}, "outputs": {"<legacy name>": {...}},
 //   "inputs": {"tap_to_click": true},
 //   "shell": {"bar_position": "top", "bar_monitors": "primary"},
+//   "lock": {"lock_after_screen_off": true, "lock_delay": 0},
 //   "brightness": {"<monitor id>": 0.0-1.0}}.
 // "outputs" only holds unmigrated version-1 entries; each entry moves to
 // "monitors" (minus x/y) the next time its connector is connected.
@@ -63,6 +64,11 @@ public:
 	[[nodiscard]] QVariantMap shellConfig() const { return shell_; }
 	void updateShellConfig(const QVariantMap& patch);
 
+	// Lock screen policy (docs/design/LockScreen.md). The PIN is not
+	// here: it has its own file (pane-lockscreen's PinHash).
+	[[nodiscard]] QVariantMap lockConfig() const { return lock_; }
+	void updateLockConfig(const QVariantMap& patch);
+
 	// Stored brightness (0.0-1.0) for a monitor ID; nullopt when unset.
 	[[nodiscard]] std::optional<double> brightness(const QString& id) const;
 	void setBrightness(const QString& id, double value);
@@ -74,6 +80,7 @@ private:
 	QMap<QString, QVariantMap> legacyOutputs_;
 	QVariantMap inputs_;
 	QVariantMap shell_;
+	QVariantMap lock_;
 	QMap<QString, double> brightness_;
 };
 

@@ -1,5 +1,6 @@
 #include "pane/settings/DisplaySettingsClient.hpp"
 #include "pane/settings/InputSettingsClient.hpp"
+#include "pane/settings/LockSettingsClient.hpp"
 #include "pane/settings/ShellSettingsClient.hpp"
 
 #include <QDBusMetaType>
@@ -16,11 +17,13 @@ int main(int argc, char** argv) {
 	pane::settings::DisplaySettingsClient displayClient;
 	pane::settings::InputSettingsClient inputClient;
 	pane::settings::ShellSettingsClient shellClient;
+	pane::settings::LockSettingsClient lockClient;
 	QQmlApplicationEngine engine;
 	engine.setInitialProperties(
 		{{QStringLiteral("displayClient"), QVariant::fromValue(&displayClient)},
 			{QStringLiteral("inputClient"), QVariant::fromValue(&inputClient)},
-			{QStringLiteral("shellClient"), QVariant::fromValue(&shellClient)}});
+			{QStringLiteral("shellClient"), QVariant::fromValue(&shellClient)},
+			{QStringLiteral("lockClient"), QVariant::fromValue(&lockClient)}});
 	engine.loadFromModule(
 		QStringLiteral("PaneSettings"), QStringLiteral("Main"));
 	if (engine.rootObjects().isEmpty()) {

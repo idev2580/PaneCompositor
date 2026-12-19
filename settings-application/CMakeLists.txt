@@ -14,9 +14,11 @@ qt_add_executable(pane-settings
     src/DisplaySettingsClient.cpp
     src/InputSettingsClient.cpp
     src/ShellSettingsClient.cpp
+    src/LockSettingsClient.cpp
     include/pane/settings/DisplaySettingsClient.hpp
     include/pane/settings/InputSettingsClient.hpp
     include/pane/settings/ShellSettingsClient.hpp
+    include/pane/settings/LockSettingsClient.hpp
 )
 qt_add_qml_module(pane-settings
     URI PaneSettings
@@ -24,7 +26,9 @@ qt_add_qml_module(pane-settings
     QML_FILES ui/Main.qml ui/SettingsSidebar.qml ui/PlaceholderPage.qml
               ui/DetailTitle.qml ui/DisplayDetail.qml ui/NoDaemonPage.qml
               ui/MonitorCanvas.qml ui/MonitorForm.qml
-              ui/InputsDetail.qml ui/ShellDetail.qml
+              ui/InputsDetail.qml ui/ShellDetail.qml ui/LockDetail.qml
+    RESOURCES ui/icons/pin-set.svg ui/icons/pin-change.svg ui/icons/pin-remove.svg
+              ui/icons/dialog-ok.svg ui/icons/dialog-cancel.svg
 )
 
 target_compile_features(pane-settings PRIVATE cxx_std_20)
