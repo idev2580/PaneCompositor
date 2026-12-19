@@ -1,0 +1,132 @@
+# 잠금화면 설계 (요구사항 15번, 묶음 I)
+
+상태: 설계안. 사용자 확인 전이다. 구현은 아직 하지 않았다.
+
+## 원문
+
+요구사항 15번 (`prompts/dev-prompt-54.md`):
+
+> 잠금화면 구현 필요. 잠금화면 전용 PIN 설정 기능도 필요. 당연히 잠금화면도 단축키(Win+L) 존재
+
+질문 답 (`docs/design/RequirementsPlan.md` 7절):
+
+> 3. 둘 다인데, 비밀번호 모드랑 PIN 모드 둘 다 있게 해. PIN 설정 안하면 비밀번호가 기본, 설정하면 PIN 우선
+>
+> 4. 그건 설정에 따라 달라져야 해. 화면 끌 때 잠금 옵션이 있어야 하고, 화면 자동끄기랑 자동잠금도 있어야 해.
+
+관련 지침: 1번(모든 설정은 설정앱에서), 10번(아이콘 없는 버튼은 없는 버튼), 16번(모든 단축키는 설정앱에서 커스텀), 14번(전원버튼 화면 끄기와 맞물림).
+
+## 1. 원문에서 정해진 것
+
+| 항목 | 내용 |
+|---|---|
+| 잠금 해제 방법 | 비밀번호 모드와 PIN 모드 둘 다 |
+| 기본 모드 | PIN을 설정하지 않았으면 비밀번호, 설정했으면 PIN이 우선 |
+| PIN 설정 | 잠금화면 전용 PIN을 설정하는 기능 (설정앱) |
+| 단축키 | Win+L. 16번 단축키 구조에 올려서 설정앱에서 바꿀 수 있게 |
+| 설정 | 화면 끌 때 잠금 옵션, 화면 자동끄기, 자동잠금 |
+
+## 2. 구조 (제안)
+
+```
+ Win+L / 자동잠금 시간 / 화면 꺼질 때(옵션)
+            │
+            ▼
+   컴포지터 Server::lockSession()
+            │  pane-lockscreen 프로세스를 띄움
+            ▼
+   pane-lockscreen (Qt Quick)
+     ├─ ext-session-lock-v1 로 잠금 요청 → 컴포지터가 모든 창을 가리고 입력을 막음
+     ├─ 출력(모니터)마다 잠금 화면 표면을 만듦
+     ├─ PIN 확인: ~/.config/pane/lockscreen-pin 의 해시와 비교
+     ├─ 비밀번호 확인: PAM (서비스 이름 pane-lockscreen)
+     └─ 맞으면 unlock_and_destroy 를 보내고 종료
+```
+
+### 2.1 잠그는 방법: ext-session-lock-v1
+
+- ext-session-lock-v1은 Wayland 표준 잠금 프로토콜이다 (wayland-protocols staging). wlroots에 컴포지터 쪽 구현(`wlr_session_lock_manager_v1`)이 들어 있다.
+- 프로토콜이 보장하는 것 (프로토콜 문서 원문 요지):
+  - 잠긴 동안 컴포지터는 일반 앱의 화면을 그리지 않고 입력도 보내지 않는다. 잠금 화면 표면만 보인다.
+  - 잠금 프로그램이 죽어도 잠금은 풀리지 않는다.
+  - 모든 출력에 잠긴 화면이 실제로 그려진 뒤에야 `locked` 이벤트를 보낸다. 잠금 순간에 창 내용이 비치지 않는다.
+- 컴포지터가 할 일:
+  - 잠긴 동안 창, 상단 바, 런처, 제어 패널을 모두 숨기고 출력마다 검은 바탕을 깐 뒤 그 위에 잠금 화면 표면만 올린다.
+  - 키보드, 포인터, 터치 입력을 잠금 화면 표면에만 보낸다.
+  - 잠긴 동안 단축키는 가상 터미널 전환(Ctrl+Alt+F1~F12)만 동작한다. Alt+Escape(컴포지터 종료)도 막는다. 막지 않으면 TTY에서 띄운 경우 컴포지터를 끄고 로그인된 셸로 돌아가 잠금을 우회할 수 있다.
+  - 잠금 프로그램이 죽으면 검은 화면으로 잠긴 상태를 유지하고 pane-lockscreen을 다시 띄운다.
+  - 잠금 프로토콜은 컴포지터가 직접 띄운 pane-lockscreen만 쓸 수 있게 한다. 다른 앱이 가짜 잠금 화면을 띄워 비밀번호를 받아 가는 것을 막기 위해서다.
+- Qt 쪽: Qt와 LayerShellQt에는 ext-session-lock-v1 지원이 없다. 찾아본 외부 라이브러리는 아래 질문 1에 적었다.
+
+### 2.2 비밀번호 확인: PAM
+
+- 잠금 프로그램이 PAM으로 현재 사용자의 비밀번호를 확인한다. KDE 잠금화면(kscreenlocker)도 같은 방식이다.
+- PAM 서비스 파일 `pane-lockscreen`을 설치한다 (내용: `auth include common-auth`). openSUSE는 `/usr/lib/pam.d/`에 둔다.
+
+### 2.3 PIN
+
+- 저장: PIN 자체는 저장하지 않고 해시만 `~/.config/pane/lockscreen-pin`에 저장한다. 파일 권한 0600. 해시는 libxcrypt의 `crypt` (yescrypt 방식).
+- 확인: 잠금 프로그램이 입력한 PIN을 같은 방식으로 해시해서 비교한다.
+- 설정, 변경, 해제: 설정앱의 잠금 화면 페이지에서 한다. 실제 파일 쓰기는 설정 데몬이 한다 (데몬이 모든 설정의 단일 소유자라는 기존 규칙).
+- 파일이 없으면 PIN 미설정, 즉 비밀번호 모드가 기본이다.
+
+### 2.4 설정 (설정 데몬 `org.pane.Settings.Lock`, 저장 `~/.config/pane/` JSON)
+
+| 설정 | 값 | 기본값 (제안) |
+|---|---|---|
+| 화면 자동끄기 | 안 함, 1, 2, 5, 10, 15, 30분 | 5분 |
+| 자동잠금 | 안 함, 1, 2, 5, 10, 15, 30분 | 10분 |
+| 화면 끌 때 잠금 | 켬/끔 | 켬 |
+| PIN | 설정됨/안 됨 (설정, 변경, 해제) | 안 됨 |
+
+- 시간은 마지막 키보드, 포인터, 터치 입력으로부터 잰다. 영상 재생처럼 앱이 화면 꺼짐을 막아 달라고 요청하면(idle-inhibit 프로토콜) 그동안은 세지 않는다.
+- 화면이 꺼진 뒤 아무 입력이 들어오면 화면을 다시 켠다.
+- "화면 끌 때 잠금"은 화면 자동끄기로 꺼질 때와 전원 버튼으로 끌 때(14번) 모두에 적용한다.
+- 데몬이 저장하고, 컴포지터에 `org.pane.Compositor.Session`으로 적용한다. 기존 Display, Inputs와 같은 흐름이다.
+
+### 2.5 단축키 Win+L
+
+- 16번 단축키 구조(qt-j-shortcuts 브랜치)에 "잠금" 동작으로 올린다. 기본값 Meta+L(Win+L).
+- 지금 Super 키는 누르는 순간 런처를 연다. 그대로 두면 Win+L을 누를 때 런처가 먼저 열린다. Super 단독은 "Super를 뗐을 때, 그 사이에 다른 키가 없었으면" 런처를 열도록 바꿔야 한다. 단축키 스레드와 맞춘다.
+
+### 2.6 화면 끄기와 전원 스레드(14번, qt-e-power 브랜치)
+
+- 화면을 끄고 켜는 기능은 전원 버튼(14번)과 화면 자동끄기가 같이 쓴다. 한 곳에 하나만 만든다. 전원 스레드와 맞춘다.
+
+## 3. 잠금 화면 모습 (시안)
+
+배경은 지금 상단 바와 런처의 바탕색(#181a20), 강조색은 지금 셸 색을 썼다. 색상 Scheme(23번)이 바뀌면 그 색을 따른다.
+
+- A. PIN 모드: `docs/design/lockscreen/lock-pin.png`, 세로 화면 `lock-pin-portrait.png`
+- B. 비밀번호 모드: `docs/design/lockscreen/lock-password.png`
+- 설정앱 잠금 화면 페이지: `docs/design/lockscreen/settings-lock.png`
+
+화면 구성:
+
+- 시계(HH:mm)와 날짜. 날짜 형식은 22번(YYYY-MM-DD(Day))을 따른다.
+- 사용자 사진(`~/.face`, 없으면 기본 아이콘)과 사용자 이름.
+- PIN 모드: 입력칸(점으로 표시)과 숫자 패드(0~9, 지우기 아이콘). 확인은 화살표 아이콘 버튼. 실제 키보드 숫자와 Enter도 받는다.
+- 비밀번호 모드: 입력칸, 보기/숨기기 아이콘(눈), 확인 화살표 아이콘.
+- 틀리면 입력칸 아래에 빨간 글씨로 "Incorrect PIN" / "Incorrect password".
+- 아래쪽 모드 전환 버튼(열쇠 아이콘 "Use password", 숫자패드 아이콘 "Use PIN"). PIN이 설정됐을 때만 보인다.
+
+## 4. 새로 생기는 것
+
+| 위치 | 내용 |
+|---|---|
+| `lockscreen/` (새 프로그램 `pane-lockscreen`) | Qt Quick 잠금 화면, ext-session-lock-v1 클라이언트, PAM, PIN 확인 |
+| `compositor/` | `SessionLock` (ext-session-lock-v1 처리, 잠긴 동안 숨김과 입력 차단), `IdleTimer` (자동끄기, 자동잠금), `LockscreenProcess` (pane-lockscreen 실행, 죽으면 다시 실행), `SessionDbus` (`org.pane.Compositor.Session`) |
+| `settings-daemon/` | `LockService` (`org.pane.Settings.Lock`), PIN 해시 파일 쓰기 |
+| `settings-application/` | 사이드바 "Lock Screen" 페이지 |
+| `docs/Dbus.md` | 새 인터페이스 두 개 추가 |
+| 빌드 의존 | `pam-devel`, `libxcrypt-devel`, `qt6-waylandclient-private-devel` (미니PC 설치 여부 확인 중) |
+
+## 5. 확인 방법
+
+- 미니PC에서 빌드한다.
+- 미니PC에서 headless 컴포지터를 띄우고 가상 키·포인터·터치 입력을 넣어 확인하고 화면을 캡처한다: 잠그기(Win+L), 창이 안 보이는지, 다른 앱에 입력이 안 가는지, 틀린 PIN, 맞는 PIN, 비밀번호 모드 전환, 자동잠금, 화면 자동끄기, pane-lockscreen 강제 종료 후에도 잠긴 상태 유지.
+- 결과 캡처 이미지는 보고에 그대로 첨부한다.
+
+## 6. 여쭤볼 것
+
+질문은 아래 별도 목록에 있다. 답을 받으면 이 문서에 원문 그대로 기록한다.
