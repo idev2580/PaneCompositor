@@ -13,6 +13,7 @@
 #include "pane/PolkitAgentProcess.hpp"
 #include "pane/SettingsDaemonProcess.hpp"
 #include "pane/ShellProcess.hpp"
+#include "pane/Shortcuts.hpp"
 #include "pane/View.hpp"
 #include "pane/Touch.hpp"
 #include "pane/TouchMapper.hpp"
@@ -122,6 +123,7 @@ bool Server::initialize() {
 	}
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
+	shortcuts_ = std::make_unique<Shortcuts>(*this);
 	// The inputs name is owned before the display one: the settings
 	// daemon waits on the display service, which then implies inputs.
 	inputDbus_ = InputDbus::create(*this);
@@ -624,6 +626,18 @@ void Server::setTapToClick(bool enabled) {
 void Server::emitTapToClickChanged() {
 	if (inputDbus_) {
 		inputDbus_->emitTapToClickChanged();
+	}
+}
+
+void Server::emitShortcutCaptured(const std::string& key) {
+	if (displayDbus_) {
+		displayDbus_->emitShortcutCaptured(key);
+	}
+}
+
+void Server::emitShortcutsChanged() {
+	if (displayDbus_) {
+		displayDbus_->emitShortcutsChanged();
 	}
 }
 

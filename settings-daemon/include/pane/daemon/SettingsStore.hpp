@@ -17,7 +17,8 @@ namespace pane::daemon {
 //   "monitors": {"<id>": {...}}, "outputs": {"<legacy name>": {...}},
 //   "inputs": {"tap_to_click": true},
 //   "shell": {"bar_position": "top", "bar_monitors": "primary"},
-//   "brightness": {"<monitor id>": 0.0-1.0}}.
+//   "brightness": {"<monitor id>": 0.0-1.0},
+//   "shortcuts": {"<action id>": ["<key>", ...]}}.
 // "outputs" only holds unmigrated version-1 entries; each entry moves to
 // "monitors" (minus x/y) the next time its connector is connected.
 // "inputs" holds global (not per-device) input policy.
@@ -26,6 +27,9 @@ namespace pane::daemon {
 // not a "monitors" key, because "monitors" entries are forwarded to the
 // compositor's ApplyOutput, which rejects unknown keys
 // (docs/design/ControlPanel.md D5).
+// "shortcuts" holds only the shortcut actions whose keys differ from the
+// compositor's defaults; an empty list means "no keys"
+// (docs/design/Shortcuts.md).
 class SettingsStore : public QObject {
 	Q_OBJECT
 
@@ -67,6 +71,11 @@ public:
 	[[nodiscard]] std::optional<double> brightness(const QString& id) const;
 	void setBrightness(const QString& id, double value);
 
+	[[nodiscard]] QMap<QString, QStringList> shortcutOverrides() const {
+		return shortcuts_;
+	}
+	void setShortcutOverrides(const QMap<QString, QStringList>& overrides);
+
 private:
 	QString filePath_;
 	QString primary_;
@@ -75,6 +84,7 @@ private:
 	QVariantMap inputs_;
 	QVariantMap shell_;
 	QMap<QString, double> brightness_;
+	QMap<QString, QStringList> shortcuts_;
 };
 
 } // namespace pane::daemon

@@ -23,6 +23,7 @@ private slots:
 	void inputConfigAbsentByDefault();
 	void shellConfigRoundTrip();
 	void shellConfigAbsentByDefault();
+	void shortcutOverridesRoundTrip();
 	void clearMonitorKey();
 	void legacyVersionLoadsAsLegacy();
 	void legacyMigrationDropsPosition();
@@ -223,6 +224,26 @@ void SettingsStoreTest::shellConfigAbsentByDefault() {
 	SettingsStore store{dir.filePath(QStringLiteral("does-not-exist.json"))};
 	QVERIFY(store.load());
 	QVERIFY(store.shellConfig().isEmpty());
+}
+
+void SettingsStoreTest::shortcutOverridesRoundTrip() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	QVERIFY(store.shortcutOverrides().isEmpty());
+	const QMap<QString, QStringList> overrides{
+		{QStringLiteral("session.quit"),
+			{QStringLiteral("Alt+F1"), QStringLiteral("Ctrl+Alt+Delete")}},
+		// An empty list means "no keys" and must survive the round trip.
+		{QStringLiteral("window.focus_next"), {}},
+	};
+	store.setShortcutOverrides(overrides);
+	QVERIFY(store.save());
+
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	QCOMPARE(reloaded.shortcutOverrides(), overrides);
 }
 
 void SettingsStoreTest::clearMonitorKey() {

@@ -91,6 +91,11 @@ add_executable(pane-compositor
     src/WindowsDbus.cpp
     src/BusWait.cpp
     src/ShellDbus.cpp
+    src/ShortcutKey.cpp
+    src/ShortcutTable.cpp
+    src/ShortcutActions.cpp
+    src/Shortcuts.cpp
+    src/ShortcutDbus.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
@@ -203,4 +208,11 @@ if(BUILD_TESTING)
     target_compile_features(pane-cursor-shape-fallbacks-test PRIVATE cxx_std_20)
     target_include_directories(pane-cursor-shape-fallbacks-test PRIVATE include)
     add_test(NAME pane-cursor-shape-fallbacks COMMAND pane-cursor-shape-fallbacks-test)
+
+    add_executable(pane-shortcut-table-test
+        tests/ShortcutTableTest.cpp src/ShortcutKey.cpp src/ShortcutTable.cpp)
+    target_compile_features(pane-shortcut-table-test PRIVATE cxx_std_20)
+    target_include_directories(pane-shortcut-table-test PRIVATE include)
+    target_link_libraries(pane-shortcut-table-test PRIVATE PkgConfig::XKBCOMMON)
+    add_test(NAME pane-shortcut-table COMMAND pane-shortcut-table-test)
 endif()

@@ -16,6 +16,8 @@ class NetworkService;
 class SensorMonitor;
 class SettingsStore;
 class ShellService;
+class ShortcutClient;
+class ShortcutService;
 
 // Owns the daemon's objects: loads stored settings, exports the D-Bus
 // policy endpoint, applies stored configs to the compositor (at startup
@@ -47,6 +49,8 @@ private:
 	BrightnessService* brightnessService_;
 	BatteryService* batteryService_{};
 	AudioService* audioService_;
+	ShortcutClient* shortcutClient_;
+	ShortcutService* shortcutService_;
 };
 
 } // namespace pane::daemon

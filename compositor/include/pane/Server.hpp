@@ -51,6 +51,7 @@ class LayerSurface;
 class Output;
 class Pointer;
 class Popup;
+class Shortcuts;
 class SettingsDaemonProcess;
 class PolkitAgentProcess;
 class ShellProcess;
@@ -90,6 +91,7 @@ public:
 	[[nodiscard]] InputManager& inputManager() const noexcept {
 		return *inputManager_;
 	}
+	[[nodiscard]] Shortcuts& shortcuts() const noexcept { return *shortcuts_; }
 	[[nodiscard]] bool tapToClick() const;
 	void setTapToClick(bool enabled);
 
@@ -135,6 +137,9 @@ public:
 	void emitOutputChanged(const std::string& name);
 	void emitTouchDevicesChanged();
 	void emitTapToClickChanged();
+	// org.pane.Compositor.Shortcuts signals (docs/design/Shortcuts.md).
+	void emitShortcutCaptured(const std::string& key);
+	void emitShortcutsChanged();
 
 	void removeOutput(Output& output);
 	void removeView(View& view);
@@ -206,6 +211,7 @@ private:
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<TouchMapper> touchMapper_;
 	std::unique_ptr<InputManager> inputManager_;
+	std::unique_ptr<Shortcuts> shortcuts_;
 	std::unique_ptr<ShellProcess> shellProcess_;
 	std::unique_ptr<SettingsDaemonProcess> settingsDaemon_;
 	std::unique_ptr<PolkitAgentProcess> polkitAgent_;

@@ -67,7 +67,7 @@
 
 | 메서드/시그널 | 설명 |
 |---|---|
-| `ListActions() → a(ssasas)` | 동작 ID, 표시 이름, 기본 키 목록, 현재 키 목록 |
+| `ListActions() → aa{sv}` | 동작마다 `id`(s), `label`(s), `default_keys`(as), `keys`(as) |
 | `SetOverrides(a{sas} overrides) → b` | 기본값과 다른 동작 전체를 한 번에 교체 (없는 동작은 기본값). 하나라도 형식 오류, 고정 키(Ctrl+Alt+F1~F12), 두 동작 겹침이 있으면 아무것도 바꾸지 않고 거부. 모르는 동작 ID는 건너뜀 |
 | `StartCapture() → b` / `CancelCapture()` | 키 캡처 시작/취소. 잠긴 동안이나 이미 캡처 중이면 시작 거부 |
 | `Captured(s key)` | 캡처된 키 조합 |
