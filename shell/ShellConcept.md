@@ -51,4 +51,15 @@ By app type selector, users can do same things as clicking "Game" tab in KDE's s
 
 ## Control Panel
 
-TODO
+The control panel doubles as the notification center. Its role is almost the
+same as the right-side panel of Windows 10 (Action Center).
+
+Basic idea of the layout: a combination of GNOME's quick settings and the
+Windows 10 notification center (Action Center).
+
+- Top: quick controls (Wi-Fi, Bluetooth, auto rotate, ..., volume, brightness).
+- Below them, the rest of the panel: the list of received notifications.
+
+User's words (2026-12-20): "윈도우 10의 그 우측 패널하고 역할이 거의 비슷한 거야.",
+"제어 패널의 배치가 기본적으로 GNOME과 윈 10의 알림센터를 조합한 것이 기본 아이디어".
+Details: `docs/design/ControlPanel.md` D49, `docs/design/Notifications.md`.

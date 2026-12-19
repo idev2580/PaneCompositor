@@ -6,7 +6,8 @@ import QtQuick.Layouts
 // Quick controls. Every control talks to the settings daemon through the
 // C++ clients passed in (NetworkControl, BluetoothControl,
 // RotationControl, BrightnessControl, AudioControl); see
-// docs/design/ControlPanel.md. Night Light and Do Not Disturb are still
+// docs/design/ControlPanel.md. Below the controls the panel lists the
+// received notifications (NotificationServer, D49). Night Light and Do Not Disturb are still
 // placeholders (D6).
 PanelWindow {
     id: panel
@@ -16,6 +17,8 @@ PanelWindow {
     required property var rotation
     required property var brightness
     required property var audio
+    // NotificationServer: the panel doubles as the notification center (D49).
+    required property var notifications
     onVisibleChanged: if (!visible) pages.pop(null)
     // Shows the panel on the Wi-Fi ("wifi") or Bluetooth ("bluetooth")
     // page, e.g. when a password or pairing question arrives (D46).
@@ -187,7 +190,13 @@ PanelWindow {
                 onLevelRequested: function(value) { panel.brightness.setBrightness(value) }
             }
             Button { text: qsTr("Open Settings"); enabled: false; Layout.fillWidth: true }
-            Item { Layout.fillHeight: true }
+            // The rest of the panel: received notifications (D49).
+            NotificationList {
+                objectName: "notificationList"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                notifications: panel.notifications
+            }
         }
     }
     Component {

@@ -121,13 +121,80 @@ private Q_SLOTS:
         QCOMPARE(closed.at(0).at(0).toUInt(), first);
         QCOMPARE(closed.at(0).at(1).toUInt(), uint{NotificationServer::Expired});
     }
+    void listIsNewestFirstWithText() {
+        NotificationServer server;
+        const uint a = server.Notify(QStringLiteral("Mail"), 0, {}, QStringLiteral("one"), QStringLiteral("body1"), {}, {}, 0);
+        const uint b = server.Notify(QStringLiteral("Chat"), 0, {}, QStringLiteral("two"), {}, {}, {}, 0);
+        auto* model = qobject_cast<pane::shell::KeyedListModel*>(server.list());
+        QVERIFY(model);
+        QCOMPARE(model->rows().size(), 2);
+        QCOMPARE(model->rows().at(0).value(QStringLiteral("id")).toUInt(), b);
+        QCOMPARE(model->rows().at(1).value(QStringLiteral("id")).toUInt(), a);
+        QCOMPARE(model->rows().at(1).value(QStringLiteral("appName")).toString(), QStringLiteral("Mail"));
+        QCOMPARE(model->rows().at(1).value(QStringLiteral("summary")).toString(), QStringLiteral("one"));
+        QCOMPARE(model->rows().at(1).value(QStringLiteral("body")).toString(), QStringLiteral("body1"));
+        // Replacing updates the text in place.
+        server.Notify(QStringLiteral("Mail"), a, {}, QStringLiteral("one more"), {}, {}, {}, 0);
+        QCOMPARE(model->rows().size(), 2);
+        QCOMPARE(model->rows().at(1).value(QStringLiteral("summary")).toString(), QStringLiteral("one more"));
+    }
+    void listFollowsCloseAndExpiry() {
+        NotificationServer server;
+        auto* model = qobject_cast<pane::shell::KeyedListModel*>(server.list());
+        QSignalSpy closed{&server, &NotificationServer::NotificationClosed};
+        const uint a = notify(server, 0, 0);
+        notify(server, 0, 30, transientHint());
+        QCOMPARE(model->rows().size(), 2);
+        QVERIFY(closed.wait(1000));
+        QCOMPARE(model->rows().size(), 1);
+        server.CloseNotification(a);
+        QCOMPARE(model->rows().size(), 0);
+    }
+    void bodyMarkupIsRemoved() {
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("plain\nlines")), QStringLiteral("plain\nlines"));
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("<b>Hi</b> &amp; <i>bye</i><br/>x &lt;y&gt;")),
+            QStringLiteral("Hi & bye\nx <y>"));
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("<a href=\"https://e.x\">link</a>")), QStringLiteral("link"));
+        // A "<" that starts no tag stays.
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("a < b and c > d")), QStringLiteral("a < b and c > d"));
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("x <3 y")), QStringLiteral("x <3 y"));
+        // &amp; last: an escaped entity stays an entity.
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("&amp;lt;")), QStringLiteral("&lt;"));
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("it&#39;s &#x41;")), QStringLiteral("it's A"));
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("line<br>\r\nnext")), QStringLiteral("line\nnext"));
+        QCOMPARE(NotificationServer::plainBody(QStringLiteral("  hi\n")), QStringLiteral("hi"));
+    }
+    void dismissByUser() {
+        NotificationServer server;
+        QSignalSpy closed{&server, &NotificationServer::NotificationClosed};
+        const uint a = notify(server, 0, 0);
+        const uint b = notify(server, 0, 0);
+        const uint c = notify(server, 0, 0);
+        server.dismiss(b);
+        QCOMPARE(server.count(), 2);
+        QCOMPARE(closed.size(), 1);
+        QCOMPARE(closed.at(0).at(0).toUInt(), b);
+        QCOMPARE(closed.at(0).at(1).toUInt(), uint{NotificationServer::Dismissed});
+        server.dismiss(b);
+        QCOMPARE(closed.size(), 1);
+        QSignalSpy count{&server, &NotificationServer::countChanged};
+        server.dismissAll();
+        QCOMPARE(server.count(), 0);
+        QCOMPARE(count.size(), 1);
+        QCOMPARE(closed.size(), 3);
+        QList<uint> ids{closed.at(1).at(0).toUInt(), closed.at(2).at(0).toUInt()};
+        std::sort(ids.begin(), ids.end());
+        QCOMPARE(ids, (QList<uint>{a, c}));
+        QCOMPARE(closed.at(2).at(1).toUInt(), uint{NotificationServer::Dismissed});
+        QCOMPARE(qobject_cast<pane::shell::KeyedListModel*>(server.list())->rows().size(), 0);
+    }
     void serverInformation() {
         NotificationServer server;
         QString vendor, version, spec;
         QCOMPARE(server.GetServerInformation(vendor, version, spec), QStringLiteral("Pane Shell"));
         QCOMPARE(spec, QStringLiteral("1.2"));
         QVERIFY(!version.isEmpty());
-        QCOMPARE(server.GetCapabilities(), QStringList{QStringLiteral("persistence")});
+        QCOMPARE(server.GetCapabilities(), (QStringList{QStringLiteral("body"), QStringLiteral("persistence")}));
     }
 };
 QTEST_GUILESS_MAIN(NotificationServerTest)

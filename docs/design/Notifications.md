@@ -1,13 +1,14 @@
 # 설계 문서: 알림 서버 (org.freedesktop.Notifications)
 
-- 관련 요청: `prompts/dev-prompt-51.md`
+- 관련 요청: `prompts/dev-prompt-51.md`, `prompts/dev-prompt-52.md`
 - 기준 브랜치: `qt`
-- 관련 결정: `docs/design/ControlPanel.md` D44 (상단 바 알림 표시)
+- 관련 결정: `docs/design/ControlPanel.md` D44 (상단 바 알림 표시), D49 (제어 패널의 알림 목록)
 
 ## 목표
 
 - 앱이 보내는 알림(Desktop Notifications Specification 1.2)을 Pane 셸이 받는다.
 - 받은 알림 수를 상단 바 알림 표시(`NotificationIndicator.qml`)에 보인다. 0이면 빈 원, 있으면 채운 원에 개수.
+- 제어 패널이 알림 센터를 겸한다. 빠른 제어 아래 공간에 알림 목록을 둔다 (`ControlPanel.md` 기본 아이디어, D49).
 
 ## 구조
 
@@ -15,7 +16,8 @@
 앱 (notify-send, KNotification, libnotify ...)
   └─(세션 버스)─▶ pane-shell NotificationServer
                     org.freedesktop.Notifications, /org/freedesktop/Notifications
-                    └─ count ─▶ Main.qml ─▶ TopBar.notificationCount ─▶ NotificationIndicator
+                    ├─ count ─▶ Main.qml ─▶ TopBar.notificationCount ─▶ NotificationIndicator
+                    └─ list, dismiss, dismissAll ─▶ ControlPanel ─▶ NotificationList
 ```
 
 ## 결정 기록
@@ -44,15 +46,20 @@
   - 알림을 `replaces_id`로 바꾸면 만료 시간을 다시 건다. 이미 만료된 알림이어도 같다(Plasma `onNotificationReplaced`).
   - `replaces_id`가 가지고 있지 않은 ID면 그 ID로 새 알림을 둔다(명세: 반환값은 `replaces_id`).
   - 1000개에 이르면 오래된 절반을 지우고 `NotificationClosed(id, 1)`을 보낸다(Plasma `s_notificationsLimit`).
-- `GetCapabilities`는 `persistence`만 돌려준다. 개수 말고는 보여주는 것이 없어서 body, 아이콘, actions는 알리지 않는다.
+- `GetCapabilities`는 `persistence`를 돌려준다(N4에서 `body` 추가).
 - `GetServerInformation`: `"Pane Shell"`, `"Pane"`, 셸 버전, `"1.2"`.
 - 이유: 사용자 요구 "알림 있으면 차고 있는 만큼 숫자". 만료될 때 지우면 대부분 5초 안에 0으로 돌아가 개수 표시가 의미가 없다.
-- 알림 팝업(내용 표시)은 만들지 않았다. 요청에 없다. 셸이 이름을 가지므로 다른 알림 프로그램의 팝업도 뜨지 않는다.
+- 화면에 잠깐 떠오르는 알림 팝업은 만들지 않았다. 요청에 없다. 셸이 이름을 가지므로 다른 알림 프로그램의 팝업도 뜨지 않는다. 알림 내용은 제어 패널의 목록(N4)에서 본다.
 - 결정일: 2026-12-19
 
-## 미결 사항
+### N4. 제어 패널의 알림 목록과 사용자가 닫기
 
-- 사용자가 알림을 보거나 지우는 화면 (결정 카드 대기, 2026-12-19). 이것이 없으면 스스로 알림을 닫지 않는 앱(`notify-send` 등)의 알림은 셸을 다시 시작할 때까지 개수에 남는다.
+- 결정:
+  - 서버가 앱 이름, 요약, 본문을 보관하고 최신 순 목록(`list`, `KeyedListModel`, 키 `id`)을 QML에 낸다. 제어 패널 아래 공간의 `NotificationList.qml`이 이것을 보인다(`ControlPanel.md` D49).
+  - 목록의 닫기(✕)와 "Clear All"은 `dismiss(id)`, `dismissAll()`을 부른다. 서버는 지우고 `NotificationClosed(id, 2)`(사용자가 닫음)를 보낸다.
+  - `GetCapabilities`에 `body`를 더한다. `body-markup`은 알리지 않는다. 명세의 Markup 절("should filter them out")대로 본문에 들어온 마크업은 서버가 지운다(`NotificationServer::plainBody`): `<br>`과 `</p>`는 줄바꿈, 다른 태그는 삭제, `&lt; &gt; &quot; &apos; &amp; &#N; &#xN;`은 해당 글자로 바꾼다. 태그를 시작하지 않는 `<`(예: "a < b")는 Plasma처럼 남긴다. 앞뒤 공백은 지운다.
+- 이유: 사용자 말 "아니 애초에 컨트롤 패널 아래에 넓은 공간 있잖아..." (2026-12-20), 제어 패널이 알림 센터를 겸한다(`ControlPanel.md` 기본 아이디어).
+- 결정일: 2026-12-20
 
 ## 참고 문서
 

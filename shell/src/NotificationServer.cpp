@@ -1,5 +1,6 @@
 #include "pane/shell/NotificationServer.hpp"
 #include <QDBusConnectionInterface>
+#include <QRegularExpression>
 #include <QTimer>
 
 namespace pane::shell {
@@ -8,6 +9,50 @@ const QString serviceName = QStringLiteral("org.freedesktop.Notifications");
 const QString objectPath = QStringLiteral("/org/freedesktop/Notifications");
 // "urgency" hint value for critical notifications, which must not expire.
 constexpr int criticalUrgency = 2;
+}
+
+// The server offers no body-markup, so markup a sender puts in the body
+// anyway is filtered out, as the specification's Markup section asks:
+// <br> and </p> become line breaks, other tags are dropped, and character
+// references (&lt; &gt; &quot; &apos; &amp; &#N; &#xN;) become their
+// characters. A "<" that does not start a tag (e.g. "a < b") is kept, as
+// Plasma's sanitize keeps it. The result is trimmed either way.
+QString NotificationServer::plainBody(const QString& body) {
+    QString text = body;
+    text.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    if (text.contains(u'<') || text.contains(u'&')) {
+        static const QRegularExpression lineBreak{QStringLiteral("<br\\b[^>]*>\\s*|</p\\s*>\\s*"),
+            QRegularExpression::CaseInsensitiveOption};
+        static const QRegularExpression tag{QStringLiteral("<(?=[/a-zA-Z!?])[^>]*>")};
+        static const QRegularExpression numeric{QStringLiteral("&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));")};
+        text.replace(lineBreak, QStringLiteral("\n"));
+        text.remove(tag);
+        text.replace(QStringLiteral("&lt;"), QStringLiteral("<"));
+        text.replace(QStringLiteral("&gt;"), QStringLiteral(">"));
+        text.replace(QStringLiteral("&quot;"), QStringLiteral("\""));
+        text.replace(QStringLiteral("&apos;"), QStringLiteral("'"));
+        QString decoded;
+        qsizetype last = 0;
+        auto matches = numeric.globalMatch(text);
+        while (matches.hasNext()) {
+            const auto match = matches.next();
+            bool ok = false;
+            const uint code = match.capturedLength(1) > 0 ? match.captured(1).toUInt(&ok, 10)
+                                                         : match.captured(2).toUInt(&ok, 16);
+            decoded += QStringView{text}.mid(last, match.capturedStart() - last);
+            if (ok && code > 0 && code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF)) {
+                const char32_t character = code;
+                decoded += QString::fromUcs4(&character, 1);
+            } else {
+                decoded += match.captured();
+            }
+            last = match.capturedEnd();
+        }
+        decoded += QStringView{text}.mid(last);
+        text = decoded;
+        text.replace(QStringLiteral("&amp;"), QStringLiteral("&"));
+    }
+    return text.trimmed();
 }
 
 NotificationServer::NotificationServer(QObject* parent) : QObject{parent} {}
@@ -38,9 +83,10 @@ bool NotificationServer::start(QDBusConnection bus) {
 }
 
 QStringList NotificationServer::GetCapabilities() const {
-    // Only persistence: notifications are kept until the sender closes them.
-    // Nothing is displayed but the count, so no body, icon or action support.
-    return {QStringLiteral("persistence")};
+    // persistence: notifications are kept until the user or the sender
+    // closes them. body: the panel's list shows it, as plain text (no
+    // body-markup). No icons or actions are shown.
+    return {QStringLiteral("body"), QStringLiteral("persistence")};
 }
 
 QString NotificationServer::GetServerInformation(QString& vendor, QString& version,
@@ -62,10 +108,7 @@ uint NotificationServer::nextId() {
 uint NotificationServer::Notify(const QString& app_name, uint replaces_id,
     const QString& app_icon, const QString& summary, const QString& body,
     const QStringList& actions, const QVariantMap& hints, int expire_timeout) {
-    Q_UNUSED(app_name)
     Q_UNUSED(app_icon)
-    Q_UNUSED(summary)
-    Q_UNUSED(body)
     Q_UNUSED(actions)
     // A replaces_id that is not held is used as the new ID, as the
     // specification says the returned value is replaces_id.
@@ -76,6 +119,9 @@ uint NotificationServer::Notify(const QString& app_name, uint replaces_id,
         order_.append(id);
     }
     Entry& entry = notifications_[id];
+    entry.appName = app_name;
+    entry.summary = summary;
+    entry.body = plainBody(body);
     entry.transient = hints.value(QStringLiteral("transient")).toBool();
     bool urgencyOk = false;
     const int urgency = hints.value(QStringLiteral("urgency")).toInt(&urgencyOk);
@@ -93,6 +139,7 @@ uint NotificationServer::Notify(const QString& app_name, uint replaces_id,
         }
         entry.timer->start(timeout);
     }
+    refreshList();
     if (added) Q_EMIT countChanged();
     return id;
 }
@@ -110,6 +157,7 @@ void NotificationServer::discardOldest() {
     if (order_.size() < maxNotifications) return;
     const QList<uint> discarded = order_.first(maxNotifications / 2);
     for (const uint id : discarded) remove(id, false);
+    refreshList();
     Q_EMIT countChanged();
     for (const uint id : discarded) Q_EMIT NotificationClosed(id, Expired);
 }
@@ -130,7 +178,37 @@ void NotificationServer::remove(uint id, bool notify) {
     Entry entry = notifications_.take(id);
     order_.removeOne(id);
     discardTimer(entry);
-    if (notify) Q_EMIT countChanged();
+    if (!notify) return;
+    refreshList();
+    Q_EMIT countChanged();
+}
+
+void NotificationServer::dismiss(uint id) {
+    if (!notifications_.contains(id)) return;
+    remove(id);
+    Q_EMIT NotificationClosed(id, Dismissed);
+}
+
+void NotificationServer::dismissAll() {
+    if (order_.isEmpty()) return;
+    const QList<uint> all = order_;
+    for (const uint id : all) remove(id, false);
+    refreshList();
+    Q_EMIT countChanged();
+    for (const uint id : all) Q_EMIT NotificationClosed(id, Dismissed);
+}
+
+void NotificationServer::refreshList() {
+    QVariantList rows;
+    rows.reserve(order_.size());
+    for (auto it = order_.crbegin(); it != order_.crend(); ++it) {
+        const Entry entry = notifications_.value(*it);
+        rows.append(QVariantMap{{QStringLiteral("id"), *it},
+            {QStringLiteral("appName"), entry.appName},
+            {QStringLiteral("summary"), entry.summary},
+            {QStringLiteral("body"), entry.body}});
+    }
+    list_.setRows(rows);
 }
 
 void NotificationServer::discardTimer(Entry& entry) {

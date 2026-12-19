@@ -14,7 +14,8 @@ QtObject {
     required property var brightness
     required property var audio
     required property var battery
-    // NotificationServer: count of received notifications.
+    // NotificationServer: count for the top bar; list, dismiss and
+    // dismissAll for the control panel's notification list.
     required property var notifications
     readonly property int barHeight: 44
     readonly property bool barOnTop: shellSettings.barPosition !== "bottom"
@@ -68,6 +69,7 @@ QtObject {
         rotation: shell.rotation
         brightness: shell.brightness
         audio: shell.audio
+        notifications: shell.notifications
     }
     // A Wi-Fi password or Bluetooth pairing question waits for an answer
     // with a timeout, so the panel opens on its page by itself (D46). A

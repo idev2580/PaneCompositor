@@ -147,7 +147,11 @@ TestCase {
     }
     QtObject {
         id: notifications
-        property int count: 0
+        property var list: []
+        property int count: list.length
+        property var calls: []
+        function dismiss(id) { calls.push("dismiss:" + id) }
+        function dismissAll() { calls.push("dismissAll") }
     }
     Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens
         network: network; bluetooth: bluetooth; rotation: rotation; brightness: brightness; audio: audio; battery: battery
@@ -401,15 +405,41 @@ TestCase {
         const circle = findChild(bar, "notificationCircle")
         compare(circle.color, Qt.rgba(0, 0, 0, 0))
         verify(!findChild(bar, "notificationCount").visible)
-        notifications.count = 3
+        notifications.list = [{id: 1}, {id: 2}, {id: 3}]
         verify(findChild(bar, "notificationCount").visible)
         compare(findChild(bar, "notificationCount").text, "3")
         verify(!Qt.colorEqual(circle.color, "transparent"))
-        notifications.count = 0
+        notifications.list = []
         verify(!findChild(bar, "notificationCount").visible)
         battery.present = false
         bluetooth.connectedCount = 0
         bluetooth.powered = false
+    }
+    function test_notificationList() {
+        shell.controls.visible = true
+        try {
+            const list = findChild(shell.controls, "notificationList")
+            verify(list)
+            verify(findChild(list, "noNotifications").visible)
+            verify(!findChild(list, "clearNotifications").enabled)
+            notifications.list = [{id: 7, appName: "Mail", summary: "New mail", body: "Hi"},
+                                  {id: 5, appName: "", summary: "Older", body: ""}]
+            const entries = findChild(list, "notificationEntries")
+            tryCompare(entries, "count", 2)
+            verify(!findChild(list, "noNotifications").visible)
+            tryVerify(() => entries.itemAtIndex(0) !== null)
+            const first = entries.itemAtIndex(0)
+            findChild(first, "dismissNotification").clicked()
+            compare(notifications.calls, ["dismiss:7"])
+            const clear = findChild(list, "clearNotifications")
+            verify(clear.enabled)
+            clear.clicked()
+            compare(notifications.calls, ["dismiss:7", "dismissAll"])
+        } finally {
+            notifications.list = []
+            notifications.calls = []
+            shell.controls.hide()
+        }
     }
     function test_requestsOpenPanel() {
         verify(!shell.controls.visible)

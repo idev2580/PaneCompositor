@@ -47,6 +47,7 @@ qt_add_qml_module(pane-shell
               ui/DeviceSlider.qml ui/WifiPage.qml ui/BluetoothPage.qml ui/WifiStatusIcon.qml
               ui/MuteIcon.qml ui/BluetoothStatusIcon.qml ui/BatteryIcon.qml
               ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml
+              ui/NotificationList.qml
 )
 target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS PANE_SHELL_VERSION="${PROJECT_VERSION}")
 target_compile_features(pane-shell PRIVATE cxx_std_20)
@@ -80,7 +81,8 @@ if(BUILD_TESTING)
     target_link_libraries(pane-shell-keyed-list-test PRIVATE Qt6::Test Qt6::Core)
     add_test(NAME pane-shell-keyed-list COMMAND pane-shell-keyed-list-test)
     qt_add_executable(pane-shell-notification-server-test tests/NotificationServerTest.cpp
-        src/NotificationServer.cpp include/pane/shell/NotificationServer.hpp)
+        src/NotificationServer.cpp include/pane/shell/NotificationServer.hpp
+        src/KeyedListModel.cpp include/pane/shell/KeyedListModel.hpp)
     target_include_directories(pane-shell-notification-server-test PRIVATE include)
     target_compile_definitions(pane-shell-notification-server-test PRIVATE QT_NO_KEYWORDS
         PANE_SHELL_VERSION="${PROJECT_VERSION}")
