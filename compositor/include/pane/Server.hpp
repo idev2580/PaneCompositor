@@ -35,6 +35,7 @@ struct wlr_seat_client;
 struct wlr_session;
 struct wlr_subcompositor;
 struct wlr_surface;
+struct wlr_viewporter;
 struct wlr_xdg_shell;
 struct wlr_xdg_toplevel;
 struct wlr_xdg_output_manager_v1;
