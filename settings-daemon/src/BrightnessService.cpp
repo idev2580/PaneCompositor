@@ -1,5 +1,6 @@
 #include "pane/daemon/BrightnessService.hpp"
 
+#include "pane/daemon/BacklightMonitor.hpp"
 #include "pane/daemon/BrightnessScale.hpp"
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/DdcClient.hpp"
@@ -53,7 +54,10 @@ QString matchDdc(const QVariantMap& info, const QList<DdcClient::Display>& displ
 
 BrightnessService::BrightnessService(
 	CompositorClient* client, SettingsStore* store, QObject* parent)
-	: QObject{parent}, client_{client}, store_{store}, ddc_{new DdcClient{this}} {
+	: QObject{parent}, client_{client}, store_{store}, ddc_{new DdcClient{this}},
+	  backlightMonitor_{new BacklightMonitor{this}} {
+	connect(backlightMonitor_, &BacklightMonitor::changed, this,
+		&BrightnessService::backlightChanged);
 	connect(ddc_, &DdcClient::displaysChanged, this, [this] {
 		rebuild();
 		emit DevicesChanged();
@@ -71,8 +75,10 @@ BrightnessService::BrightnessService(
 
 void BrightnessService::refresh() {
 	backlight_ = BacklightDevice::find();
+	lastBacklight_.reset();
 	if (backlight_) {
 		qInfo() << "Brightness: backlight device" << backlight_->name();
+		lastBacklight_ = backlight_->brightness();
 	}
 	rebuild();
 	emit DevicesChanged();
@@ -121,6 +127,7 @@ void BrightnessService::restoreStored() {
 		stored = std::max(*stored, minimumBrightness);
 		if (each.edid.isEmpty()) {
 			backlight_->setBrightness(*stored);
+			lastBacklight_ = backlight_->brightness();
 			restored_.insert(each.monitorId);
 			emit BrightnessChanged(each.output);
 			continue;
@@ -130,6 +137,22 @@ void BrightnessService::restoreStored() {
 			// Mark first: setBrightness re-enters through brightnessChanged.
 			restored_.insert(each.monitorId);
 			ddc_->setBrightness(each.edid, *stored);
+		}
+	}
+}
+
+void BrightnessService::backlightChanged(const QString& name) {
+	if (!backlight_ || name != backlight_->name()) {
+		return;
+	}
+	const std::optional<double> value = backlight_->brightness();
+	if (!value || value == lastBacklight_) {
+		return;
+	}
+	lastBacklight_ = value;
+	for (const Entry& each : entries_) {
+		if (each.edid.isEmpty()) {
+			emit BrightnessChanged(each.output);
 		}
 	}
 }
@@ -184,6 +207,7 @@ bool BrightnessService::SetBrightness(const QString& output, double value) {
 		if (!backlight_ || !backlight_->setBrightness(value)) {
 			return false;
 		}
+		lastBacklight_ = backlight_->brightness();
 		emit BrightnessChanged(target.output);
 	} else {
 		const DdcClient::Display* display = ddc_->display(target.edid);

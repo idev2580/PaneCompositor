@@ -456,7 +456,7 @@
 - 결정:
   - 볼륨 슬라이더는 0~100%(0은 음소거, D34). 100% 초과는 허용하지 않는다.
   - 밝기 슬라이더는 `minimum: 0.01`(`shell/ui/ControlPanel.qml`, `DeviceSlider.qml`의 `minimum`)부터 시작한다.
-  - 데몬도 `minimumBrightness = 0.01`로 쓰기 값(`BrightnessService.cpp:181`)과 저장값 복원(`BrightnessService.cpp:121`)을 1% 아래로 내리지 않는다.
+  - 데몬도 `minimumBrightness = 0.01`로 쓰기 값(`BrightnessService.cpp:204`)과 저장값 복원(`BrightnessService.cpp:127`)을 1% 아래로 내리지 않는다.
   - DDC는 1% 이상인데 원시값이 0이 되면 1로 쓴다(`DdcClient.cpp:172`).
 - 이유: 사용자 답 "3. 100%까지만, 그리고 밝기는 최하 1%까지.(볼륨은 0% 가능)" (2026-12-19).
 - 결정일: 2026-12-19
@@ -513,11 +513,27 @@
 - 이유: 사용자 답 "6. ㅇㅇ" (2026-12-19). 실행하지 않으면 KWallet이 잠긴 채라 저장된 Wi-Fi 비밀번호를 읽지 못한다(D28, D29).
 - 결정일: 2026-12-19
 
+### D48. 외부에서 바뀐 내장 화면 밝기는 libudev로 감시한다
+
+- 결정:
+  - 데몬에 libudev 의존성을 추가한다(`settings-daemon/CMakeLists.txt`, 컴포지터는 이미 libudev를 쓴다).
+  - `BacklightMonitor`(`settings-daemon/src/BacklightMonitor.cpp`)가 `udev_monitor_new_from_netlink(udev, "udev")`에 `backlight` 서브시스템 필터를 걸고, 소켓을 `QSocketNotifier`로 감시한다. action이 `change`이면 장치 이름(sysname)을 알린다.
+  - `BrightnessService::backlightChanged`는 그 장치가 지금 쓰는 백라이트이면 sysfs 값을 다시 읽고, 마지막으로 본 값(`lastBacklight_`)과 다를 때만 `BrightnessChanged(내장 출력)`을 보낸다. 데몬이 직접 쓴 값(`SetBrightness`, 저장값 복원)은 쓴 직후 읽어 `lastBacklight_`에 넣으므로, 뒤따르는 커널 이벤트로 신호가 다시 나가지 않는다.
+  - 셸은 이미 `BrightnessChanged`에서 다시 읽으므로 바꾸지 않았다.
+  - 외부에서 바뀐 값은 저장하지 않는다(요청에 없음).
+- 이유:
+  - 사용자 답 "7. 감시해야 하지 않아?"와 결정 카드 "libudev 추가 (powerdevil 방식)" (2026-12-19).
+  - powerdevil이 같은 방식이다(`daemon/controllers/udevqtclient.cpp`, `backlightbrightness.cpp`의 `onDeviceChanged`, 같은 값이면 무시).
+- 한계:
+  - 커널은 sysfs `brightness`에 쓸 때와 드라이버가 알릴 때만 이벤트를 보낸다. 드라이버에 알리지 않고 펌웨어가 바꾸면 감지하지 못한다(powerdevil도 같다).
+  - systemd-udevd가 돌지 않으면 이벤트가 오지 않는다.
+- 결정일: 2026-12-19
+
 ## 미결 사항
 
 - 사용자 결정 대기 (2026-12-19):
-  - 외부 밝기 변경 감시에 libudev를 쓸지 (powerdevil처럼 udev로 백라이트를 감시)
-  - 알림 개수를 위한 알림 서버(`org.freedesktop.Notifications`)를 만들지 (D44)
+  - 외부에서 바뀐 밝기를 저장할지 (D48. 저장하지 않으면 모니터 재연결·재부팅 때 마지막으로 Pane에서 정한 값이 다시 적용된다)
+- 진행 중: 알림 개수를 위한 알림 서버(`org.freedesktop.Notifications`)는 별도 작업으로 만든다 (사용자 선택, 2026-12-19, D44)
 
 ## 참고 문서
 
