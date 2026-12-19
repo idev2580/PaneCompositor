@@ -20,6 +20,7 @@ NetworkManagerQt로 NetworkManager를 제어한다. 첫 번째 Wi-Fi 장치만 �
 | `GetNetworks() → aa{sv}` | `ssid`, `strength`, `secured`(b), `known`(b, 저장된 프로필 있음), `active`(b, 장치의 현재 연결: 연결 중 또는 연결됨), `state`(s: `connecting`/`connected`/빈 문자열), `error`(s: 그 SSID의 마지막 실패 이유, 없으면 빈 문자열). 숨김 SSID 제외. 순서: 현재 연결 → 저장됨 → 나머지, 묶음 안은 SSID 이름순 |
 | `RequestScan() → b` | 스캔 요청 |
 | `Connect(s ssid, s password) → b` | 저장된 프로필이 있으면 그것을 활성화(비밀번호 무시). 없으면 새 프로필 생성 후 활성화. 보안 AP에 빈 비밀번호면 `false` |
+| `ConnectHidden(s ssid, s security, s password) → b` | 숨김 네트워크. `security`는 `none`/`psk`/`sae`/`wep`. 같은 SSID의 저장된 프로필이 있으면 `hidden=true`로 바꿔 활성화, 없으면 `hidden=true` 새 프로필 생성 (ControlPanel.md D46) |
 | `Disconnect() → b` | 현재 연결 해제 |
 | `GetPasswordRequest() → s` | NetworkManager가 비밀번호를 요청해 기다리는 SSID (없으면 빈 문자열) |
 | `ProvidePassword(s ssid, s password) → b` | 그 요청에 비밀번호로 답한다. 연결에 성공하면 비밀번호를 NetworkManager 저장(psk-flags 0)으로 바꾼다 |
@@ -77,6 +78,7 @@ BluezQt로 BlueZ를 제어한다. 첫 번째 어댑터를 다룬다. 데몬은 �
   컴포지터 출력 정보의 `model`+`serial`과 ddcutil의 `model_name`+`serial_number`가 같으면 같은 모니터로 본다.
   시리얼이 없으면 그 모델을 가진 DDC 모니터가 하나뿐일 때만 연결한다.
 - 저장값은 데몬 시작·모니터 연결 때 다시 적용한다.
+- 내장 화면 밝기가 Pane 밖에서 바뀌면(커널이 보내는 backlight udev `change` 이벤트, libudev로 감시) 값이 달라졌을 때 `BrightnessChanged`를 보낸다. 이 값은 저장하지 않는다 (ControlPanel.md D48).
 
 ## org.pane.Settings.Audio — `/org/pane/Settings/Audio`
 
@@ -87,10 +89,21 @@ libpulse로 출력 장치(sink) 볼륨을 다룬다 (PipeWire에서는 pipewire-
 | `GetAvailable() → b` | 사운드 서버 연결됨 |
 | `GetDevices() → aa{sv}` | `device`(s, sink 이름), `label`(s), `default`(b) |
 | `GetDefaultDevice() → s` | 기본 출력 장치 |
+| `SetDefaultDevice(s) → b` | 기본 출력 장치를 바꾸고, 저장된 스트림 대상도 옮긴다 (ControlPanel.md D41) |
 | `GetVolume(s) → d` / `SetVolume(s, d) → b` | 0.0–1.0 (`PA_VOLUME_NORM` 기준, 채널 평균) |
 | `GetMuted(s) → b` / `SetMuted(s, b) → b` | 음소거 |
 
 시그널: `AvailableChanged()`, `DevicesChanged()`, `VolumeChanged()`
+
+## org.pane.Settings.Battery — `/org/pane/Settings/Battery`
+
+UPower `DisplayDevice`를 읽는다 (ControlPanel.md D43).
+
+| 메서드 | 설명 |
+|---|---|
+| `GetState() → a{sv}` | `present`(b), `percentage`(d, 0–100) |
+
+시그널: `StateChanged()`
 
 ## org.pane.Settings.Display 추가 키
 

@@ -10,6 +10,7 @@ find_package(KF6BluezQt REQUIRED)
 find_package(Qt6Keychain CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBPULSE REQUIRED IMPORTED_TARGET libpulse)
+pkg_check_modules(LIBUDEV REQUIRED IMPORTED_TARGET libudev)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(pane-settings-daemon
@@ -35,6 +36,7 @@ qt_add_executable(pane-settings-daemon
     src/PairingAgent.cpp
     src/BrightnessScale.cpp
     src/BacklightDevice.cpp
+    src/BacklightMonitor.cpp
     src/DdcClient.cpp
     src/BrightnessService.cpp
     src/PulseAudioClient.cpp
@@ -61,6 +63,7 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/PairingAgent.hpp
     include/pane/daemon/BrightnessScale.hpp
     include/pane/daemon/BacklightDevice.hpp
+    include/pane/daemon/BacklightMonitor.hpp
     include/pane/daemon/DdcClient.hpp
     include/pane/daemon/BrightnessService.hpp
     include/pane/daemon/PulseAudioClient.hpp
@@ -82,7 +85,7 @@ target_compile_options(pane-settings-daemon PRIVATE
 )
 target_include_directories(pane-settings-daemon PRIVATE include)
 target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus
-    KF6::NetworkManagerQt KF6::BluezQt Qt6Keychain::Qt6Keychain PkgConfig::LIBPULSE)
+    KF6::NetworkManagerQt KF6::BluezQt Qt6Keychain::Qt6Keychain PkgConfig::LIBPULSE PkgConfig::LIBUDEV)
 
 install(TARGETS pane-settings-daemon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 

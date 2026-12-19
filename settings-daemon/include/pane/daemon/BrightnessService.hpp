@@ -12,6 +12,7 @@
 
 namespace pane::daemon {
 
+class BacklightMonitor;
 class CompositorClient;
 class DdcClient;
 class SettingsStore;
@@ -58,12 +59,19 @@ private:
 
 	void rebuild();
 	void restoreStored();
+	// A backlight change event (BacklightMonitor); emits BrightnessChanged
+	// for the built-in output when its value differs from the last one seen.
+	void backlightChanged(const QString& name);
 	[[nodiscard]] const Entry* entry(const QString& output) const;
 
 	CompositorClient* client_;
 	SettingsStore* store_;
 	DdcClient* ddc_;
 	std::optional<BacklightDevice> backlight_;
+	BacklightMonitor* backlightMonitor_;
+	// Last backlight value seen or written, so our own writes and repeated
+	// events do not signal again (powerdevil onDeviceChanged does the same).
+	std::optional<double> lastBacklight_;
 	QList<Entry> entries_;
 	QSet<QString> restored_;
 };
