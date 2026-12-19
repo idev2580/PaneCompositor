@@ -29,7 +29,7 @@ ItemDelegate {
             icon.height: 24
             flat: true
             enabled: false
-            palette.disabled.buttonText: "#ffffff"
+            palette.disabled.buttonText: Theme.text
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
             Accessible.ignored: true
@@ -38,7 +38,7 @@ ItemDelegate {
             objectName: "windowState"
             text: entry.windowState
             font.pixelSize: 12
-            color: "#bed6e7"
+            color: Theme.textSecondary
             Layout.preferredWidth: 72
             elide: Text.ElideRight
         }

@@ -74,7 +74,7 @@ ColumnLayout {
         objectName: "hiddenError"
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        color: "#d32f2f"
+        color: Theme.error
         visible: text !== ""
         text: ssidField.byteLength > 32 ? qsTr("The network name is too long (at most 32 bytes).")
             : form.failed ? qsTr("Could not connect: Wi-Fi is not available.") : ""

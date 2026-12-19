@@ -6,7 +6,7 @@ Canvas {
     id: icon
     // 0-100.
     property real percentage: 0
-    property color color: "white"
+    property color color: Theme.text
     implicitWidth: 24
     implicitHeight: 14
     onPercentageChanged: requestPaint()

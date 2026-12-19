@@ -23,10 +23,12 @@ Button {
     implicitHeight: listMode ? 52 : 136
     padding: 12
     font.pixelSize: listMode ? 15 : 14
-    palette.buttonText: "#ffffff"
+    palette.buttonText: listMode ? Theme.text : Theme.textOnAccent
     background: Rectangle {
-        color: tile.down ? "#245575" : tile.hovered ? "#357fa6" : tile.listMode ? "#183d58" : "#236586"
-        border.color: tile.visualFocus ? "#ffffff" : "#408bc2df"
+        // Grid tiles are drawn in the main colour, list rows as raised areas.
+        color: tile.listMode ? (tile.down ? Theme.surfacePressed : tile.hovered ? Theme.surfaceHover : Theme.surface)
+            : (tile.down ? Theme.accentPressed : tile.hovered ? Theme.accentHover : Theme.accent)
+        border.color: tile.visualFocus ? Theme.focusRing : Theme.tileBorder
         border.width: tile.visualFocus ? 2 : 1
         radius: 2
     }
@@ -51,7 +53,7 @@ Button {
         width: 6
         height: 6
         radius: 3
-        color: "#87d7ff"
+        color: tile.listMode ? Theme.accentText : Theme.textOnAccent
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 4
         anchors.horizontalCenter: parent.horizontalCenter

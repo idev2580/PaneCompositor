@@ -51,7 +51,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 text: panel.applications.error || panel.session.error
-                color: "#ffb9b9"
+                color: Theme.error
                 wrapMode: Text.Wrap
             }
             StackLayout {

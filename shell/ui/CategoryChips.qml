@@ -33,11 +33,11 @@ Flow {
             topPadding: 8
             bottomPadding: 8
             onClicked: chips.applications.category = modelData
-            palette.buttonText: checked ? "#102d48" : "#f3f8ff"
+            palette.buttonText: checked ? Theme.textOnAccent : Theme.text
             background: Rectangle {
                 radius: height / 2
-                color: chip.checked ? "#b0e1ff" : chip.hovered ? "#365c78" : "#24465f"
-                border.color: chip.visualFocus ? "#ffffff" : "#6096b4ce"
+                color: chip.checked ? Theme.accent : chip.hovered ? Theme.surfaceHover : Theme.surface
+                border.color: chip.visualFocus ? Theme.focusRing : Theme.tileBorder
                 border.width: chip.visualFocus ? 2 : 1
             }
         }

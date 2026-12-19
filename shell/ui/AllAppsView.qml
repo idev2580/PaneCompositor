@@ -49,7 +49,7 @@ ColumnLayout {
             text: section
             font.pixelSize: 28
             font.weight: Font.Light
-            color: "#a7dfff"
+            color: Theme.accentText
             topPadding: 16
             bottomPadding: 8
         }

@@ -19,13 +19,13 @@ ColumnLayout {
         text: Qt.formatTime(clock.currentTime, "HH:mm")
         font.pixelSize: (clock.compact ? 64 : 88) * (1 - clock.collapseProgress) + 32 * clock.collapseProgress
         font.weight: Font.Light
-        color: "#ffffff"
+        color: Theme.text
     }
     Label {
         objectName: "launcherDate"
         text: clock.currentTime.toLocaleDateString(Qt.locale(), "dddd, MMMM d")
         font.pixelSize: (clock.compact ? 18 : 22) * (1 - clock.collapseProgress) + 14 * clock.collapseProgress
-        color: "#d8ebfa"
+        color: Theme.textSecondary
     }
     Timer {
         interval: 1000

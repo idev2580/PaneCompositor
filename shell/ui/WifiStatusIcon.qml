@@ -10,7 +10,7 @@ Canvas {
     id: icon
     property string status: "disconnected"
     property int bars: 0
-    property color color: "white"
+    property color color: Theme.text
     property real blink: 1.0
     implicitWidth: 22
     implicitHeight: 18

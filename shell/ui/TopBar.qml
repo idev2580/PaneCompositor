@@ -100,6 +100,6 @@ PanelWindow {
         y: bar.positionTop ? bar.height - height : 0
         width: parent.width
         height: 1
-        color: "#30ffffff"
+        color: Theme.border
     }
 }

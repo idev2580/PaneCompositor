@@ -66,6 +66,15 @@ int ShellApplication::run(int argc, char** argv) {
         {QStringLiteral("notifications"), QVariant::fromValue(&notifications)}});
     engine.loadFromModule(QStringLiteral("PaneShell"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
+    // Draft check of the colour schemes (requirement 23): PANE_SHELL_THEME
+    // is dark-purple, dark-blue, light-purple or light-blue.
+    const QString themeName = qEnvironmentVariable("PANE_SHELL_THEME");
+    if (!themeName.isEmpty()) {
+        if (auto* theme = engine.singletonInstance<QObject*>(QStringLiteral("PaneShell"), QStringLiteral("Theme"))) {
+            theme->setProperty("dark", !themeName.startsWith(QStringLiteral("light")));
+            theme->setProperty("mainColor", themeName.endsWith(QStringLiteral("blue")) ? QStringLiteral("blue") : QStringLiteral("purple"));
+        }
+    }
     QObject* root = engine.rootObjects().first();
     const int barHeight = root->property("barHeight").toInt();
     const auto windowFor = [root](const char* name) {
