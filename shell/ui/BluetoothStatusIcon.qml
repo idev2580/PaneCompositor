@@ -10,7 +10,9 @@ Canvas {
     // One dot per connected device.
     readonly property int shownDots: Math.max(0, connected)
     implicitWidth: Math.max(12, shownDots * 5 + 2)
-    implicitHeight: 20
+    // Tall enough to keep the rune centred (in line with the other top bar
+    // icons) with room for the dots below it.
+    implicitHeight: 27
     onConnectedChanged: requestPaint()
     onColorChanged: requestPaint()
     // A Canvas hidden at start gets no first paint, and a resize clears it.
@@ -21,8 +23,12 @@ Canvas {
         const ctx = getContext("2d")
         ctx.reset()
         const cx = width / 2
-        const top = 1
-        const bottom = 14
+        // The rune is 13 px high and always centred vertically, with or
+        // without dots, so it lines up with the other top bar icons and does
+        // not jump when a device connects. The dots go below it.
+        const runeHeight = 13
+        const top = Math.round((height - runeHeight) / 2)
+        const bottom = top + runeHeight
         const mid = (top + bottom) / 2
         const arm = 3.5
         ctx.strokeStyle = icon.color
@@ -41,7 +47,7 @@ Canvas {
         const start = cx - (icon.shownDots - 1) * 2.5
         for (let i = 0; i < icon.shownDots; ++i) {
             ctx.beginPath()
-            ctx.arc(start + i * 5, 18, 1.5, 0, Math.PI * 2)
+            ctx.arc(start + i * 5, bottom + 4, 1.5, 0, Math.PI * 2)
             ctx.fill()
         }
     }

@@ -482,7 +482,7 @@
 - 결정 (`shell/ui/TopBar.qml`):
   - 빠른 설정 버튼 안에 음소거, Bluetooth, Wi-Fi, 배터리 아이콘을 둔다.
     - 음소거(`MuteIcon.qml`): 기본 출력이 음소거일 때만 보인다.
-    - Bluetooth(`BluetoothStatusIcon.qml`): 켜져 있으면 로고, 연결된 장치 수만큼 점. 꺼져 있거나 어댑터가 없으면 보이지 않는다(사용자가 정하지 않은 부분, 내 판단).
+    - Bluetooth(`BluetoothStatusIcon.qml`): 켜져 있으면 로고, 연결된 장치 수만큼 점. 로고는 점이 있든 없든 세로 가운데에 그려 다른 아이콘과 높이를 맞추고, 점은 로고 아래에 둔다(2026-12-20, 사용자 지적 "중앙정렬"). 꺼져 있거나 어댑터가 없으면 보이지 않는다(사용자가 정하지 않은 부분, 내 판단).
     - 배터리(`BatteryIcon.qml`): 테두리와 남은 양만큼 채운 칸. 배터리가 없으면 보이지 않는다.
   - 알림(`NotificationIndicator.qml`)은 빠른 설정 버튼 앞에 둔다. 알림이 없으면 빈 원, 있으면 채운 원 안에 개수(99 초과는 "99+").
   - 알림 개수는 셸의 알림 서버(`NotificationServer`)가 가진 알림 수다. 상세는 [알림 서버 설계](Notifications.md).
