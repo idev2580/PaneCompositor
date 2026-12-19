@@ -15,7 +15,6 @@ Item {
     required property real referenceHeight
     signal launched()
     signal browseRequested()
-    signal backgroundClicked()
     readonly property int tileSize: Math.max(76, Math.min(136, width / 2 - 16))
     readonly property int gap: 12
     readonly property real pageExtent: Math.max(1, (portrait ? referenceHeight : width) * 2 / 3)
@@ -67,13 +66,6 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.horizontal: ScrollBar { policy: favorites.portrait ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded }
         ScrollBar.vertical: ScrollBar { policy: favorites.portrait ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
-        DismissArea {
-            objectName: "favoritesBackground"
-            z: 0
-            width: Math.max(pages.width, pages.contentWidth)
-            height: Math.max(pages.height, pages.contentHeight)
-            onDismissed: favorites.backgroundClicked()
-        }
         Repeater {
             model: favorites.applications.favorites
             FavoriteTile {
