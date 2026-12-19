@@ -1,0 +1,107 @@
+#include "pane/lockscreen/LockController.hpp"
+
+#include "pane/lockscreen/PamCheck.hpp"
+#include "pane/lockscreen/PinHash.hpp"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QPointer>
+#include <QThread>
+
+#include <pwd.h>
+#include <unistd.h>
+
+namespace pane::lockscreen {
+namespace {
+
+void wipe(QByteArray& secret) {
+	secret.fill('\0');
+	secret.clear();
+}
+
+} // namespace
+
+LockController::LockController(QObject* parent)
+	: QObject{parent}, pinAvailable_{pinIsSet()},
+	  mode_{pinAvailable_ ? QStringLiteral("pin") : QStringLiteral("password")} {}
+
+QString LockController::userName() const {
+	if (const passwd* user = ::getpwuid(::getuid()); user && user->pw_name) {
+		return QString::fromLocal8Bit(user->pw_name);
+	}
+	return qEnvironmentVariable("USER");
+}
+
+QUrl LockController::userIcon() const {
+	const QString path = QDir::home().filePath(QStringLiteral(".face"));
+	return QFileInfo::exists(path) ? QUrl::fromLocalFile(path) : QUrl{};
+}
+
+void LockController::setMode(const QString& mode) {
+	const QString next = mode == QLatin1String("pin") && pinAvailable_
+		? QStringLiteral("pin")
+		: QStringLiteral("password");
+	if (busy_ || next == mode_) {
+		return;
+	}
+	mode_ = next;
+	setError({});
+	Q_EMIT modeChanged();
+}
+
+void LockController::submit(const QString& secret) {
+	if (busy_ || secret.isEmpty()) {
+		return;
+	}
+	const bool pinMode = mode_ == QLatin1String("pin");
+	if (pinMode && !isValidPin(secret)) {
+		setError(tr("Incorrect PIN"));
+		++attempt_;
+		Q_EMIT attemptChanged();
+		return;
+	}
+	busy_ = true;
+	Q_EMIT busyChanged();
+	setError({});
+	QByteArray bytes = secret.toUtf8();
+	QPointer<LockController> self{this};
+	QThread* worker = QThread::create([self, pinMode, bytes]() mutable {
+		const bool accepted = pinMode ? verifyPin(bytes, readPinHash())
+									  : checkPassword(bytes);
+		wipe(bytes);
+		if (!self) {
+			return;
+		}
+		QMetaObject::invokeMethod(self.data(), [self, accepted]() {
+			if (self) {
+				self->finishCheck(accepted);
+			}
+		}, Qt::QueuedConnection);
+	});
+	connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+	wipe(bytes);
+	worker->start();
+}
+
+void LockController::finishCheck(bool accepted) {
+	busy_ = false;
+	Q_EMIT busyChanged();
+	++attempt_;
+	Q_EMIT attemptChanged();
+	if (accepted) {
+		Q_EMIT unlockRequested();
+		return;
+	}
+	setError(mode_ == QLatin1String("pin") ? tr("Incorrect PIN")
+										   : tr("Incorrect password"));
+}
+
+void LockController::setError(const QString& error) {
+	if (error_ == error) {
+		return;
+	}
+	error_ = error;
+	Q_EMIT errorChanged();
+}
+
+} // namespace pane::lockscreen

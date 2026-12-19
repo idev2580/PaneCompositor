@@ -11,6 +11,7 @@ option(PANE_BUILD_SHELL "Build the Qt Quick Pane Shell" ON)
 option(PANE_BUILD_SETTINGS_DAEMON "Build the Pane settings daemon" ON)
 option(PANE_BUILD_SETTINGS_APPLICATION "Build the Pane settings application" ON)
 option(PANE_BUILD_POLKIT_AGENT "Build the Pane polkit authentication agent" ON)
+option(PANE_BUILD_LOCKSCREEN "Build the Pane lock screen" ON)
 
 if(PANE_BUILD_COMPOSITOR)
     add_subdirectory(compositor)
@@ -18,6 +19,10 @@ endif()
 
 if(PANE_BUILD_SHELL)
     add_subdirectory(shell)
+endif()
+
+if(PANE_BUILD_LOCKSCREEN)
+    add_subdirectory(lockscreen)
 endif()
 
 if(PANE_BUILD_SETTINGS_DAEMON)
