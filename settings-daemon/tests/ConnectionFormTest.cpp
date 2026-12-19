@@ -34,7 +34,10 @@ class ConnectionFormTest : public QObject {
 	Q_OBJECT
 
 private slots:
-	void initTestCase() { qDBusRegisterMetaType<QList<QVariantMap>>(); }
+	void initTestCase() {
+		qDBusRegisterMetaType<QList<QVariantMap>>();
+		qDBusRegisterMetaType<QList<uint>>();
+	}
 
 	void readsPlasmaProfile() {
 		const QVariantMap f = form::toForm(plasmaPsk());
@@ -148,6 +151,122 @@ private slots:
 		QCOMPARE(form::toForm(applied->settings).value("ssid").toString(), QStringLiteral("Cafe"));
 		QVERIFY(!form::toForm(applied->settings).value("uuid").toString().isEmpty());
 		QCOMPARE(applied->secret->flags, 0u);
+	}
+
+	void unchangedFormChangesNothing() {
+		// The settings application sends the whole form back; values it
+		// did not change must leave the profile as it was.
+		NMVariantMapMap profile = plasmaPsk();
+		QVariantMap wireless = profile.value("802-11-wireless");
+		wireless.insert("ssid", QByteArray("\xb0\xa1\xb3\xaa")); // EUC-KR, not UTF-8
+		profile.insert("802-11-wireless", wireless);
+		QVariantMap connection = profile.value("connection");
+		connection.insert("metered", 4); // guess-no
+		connection.insert("permissions", QStringList{QStringLiteral("user:someone:")});
+		profile.insert("connection", connection);
+		QString error;
+		const auto applied = form::apply(profile, form::toForm(profile), "idev", &error);
+		QVERIFY2(applied, qPrintable(error));
+		QCOMPARE(applied->settings.value("802-11-wireless").value("ssid").toByteArray(),
+			QByteArray("\xb0\xa1\xb3\xaa"));
+		QCOMPARE(applied->settings.value("connection").value("metered").toInt(), 4);
+		QCOMPARE(applied->settings.value("connection").value("permissions").toStringList(),
+			QStringList{QStringLiteral("user:someone:")});
+		// The legacy dns stays as it was (no rewrite to dns-data).
+		QVERIFY(applied->settings.value("ipv4").contains("dns"));
+		QVERIFY(!applied->settings.value("ipv4").contains("dns-data"));
+		QVERIFY(!applied->securityChanged);
+		QVERIFY(applied->moveSecretsOf.isEmpty());
+	}
+
+	void legacyDnsForOldNetworkManager() {
+		QString error;
+		form::Target old;
+		old.dnsData = false;
+		const auto applied = form::apply(plasmaPsk(),
+			{{"ipv4Dns", QStringList{QStringLiteral("1.1.1.1")}}}, "idev", &error, old);
+		QVERIFY2(applied, qPrintable(error));
+		const QVariantMap ip = applied->settings.value("ipv4");
+		QVERIFY(!ip.contains("dns-data"));
+		QCOMPARE(ip.value("dns").value<QList<uint>>(), QList<uint>{0x01010101u});
+	}
+
+	void phase2AutheapProfile() {
+		NMVariantMapMap profile = plasmaPsk();
+		QVariantMap sec = profile.value("802-11-wireless-security");
+		sec.insert("key-mgmt", QStringLiteral("wpa-eap"));
+		sec.remove("psk-flags");
+		profile.insert("802-11-wireless-security", sec);
+		profile.insert("802-1x",
+			{{QStringLiteral("eap"), QStringList{QStringLiteral("ttls")}},
+				{QStringLiteral("phase2-autheap"), QStringLiteral("gtc")},
+				{QStringLiteral("identity"), QStringLiteral("me")}});
+		const QVariantMap shown = form::toForm(profile);
+		QCOMPARE(shown.value("security").toString(), QStringLiteral("eap"));
+		QCOMPARE(shown.value("phase2").toString(), QStringLiteral("gtc"));
+		QString error;
+		// An unrelated edit keeps phase2-autheap.
+		QVariantMap edited = shown;
+		edited.insert("autoconnect", false);
+		auto applied = form::apply(profile, edited, "idev", &error);
+		QVERIFY2(applied, qPrintable(error));
+		QCOMPARE(applied->settings.value("802-1x").value("phase2-autheap").toString(),
+			QStringLiteral("gtc"));
+		QVERIFY(!applied->settings.value("802-1x").contains("phase2-auth"));
+		// Choosing an inner method replaces it: only one may be set.
+		edited.insert("phase2", "mschapv2");
+		applied = form::apply(profile, edited, "idev", &error);
+		QVERIFY2(applied, qPrintable(error));
+		QVERIFY(!applied->settings.value("802-1x").contains("phase2-autheap"));
+		QCOMPARE(applied->settings.value("802-1x").value("phase2-auth").toString(),
+			QStringLiteral("mschapv2"));
+	}
+
+	void unknownEapMethodIsKept() {
+		NMVariantMapMap profile = plasmaPsk();
+		QVariantMap sec = profile.value("802-11-wireless-security");
+		sec.insert("key-mgmt", QStringLiteral("wpa-eap"));
+		profile.insert("802-11-wireless-security", sec);
+		profile.insert("802-1x", {{QStringLiteral("eap"), QStringList{QStringLiteral("tls")}},
+									 {QStringLiteral("identity"), QStringLiteral("me")}});
+		const QVariantMap shown = form::toForm(profile);
+		QCOMPARE(shown.value("security").toString(), QStringLiteral("other"));
+		QVariantMap edited = shown;
+		edited.insert("name", "Office");
+		QString error;
+		const auto applied = form::apply(profile, edited, "idev", &error);
+		QVERIFY2(applied, qPrintable(error));
+		QCOMPARE(applied->settings.value("802-1x").value("eap").toStringList(),
+			QStringList{QStringLiteral("tls")});
+	}
+
+	void storageChangeMovesSecrets() {
+		QString error;
+		const auto applied =
+			form::apply(plasmaPsk(), {{"passwordStorage", "system"}}, "idev", &error);
+		QVERIFY2(applied, qPrintable(error));
+		QCOMPARE(applied->moveSecretsOf, QStringLiteral("802-11-wireless-security"));
+		const auto switched = form::apply(plasmaPsk(),
+			{{"security", "wep"}, {"password", "abcde"}}, "idev", &error);
+		QVERIFY2(switched, qPrintable(error));
+		QVERIFY(switched->securityChanged);
+	}
+
+	void dnsOverTlsNameKept() {
+		QString error;
+		const auto applied = form::apply(plasmaPsk(),
+			{{"ipv4Dns", QStringList{QStringLiteral("1.1.1.1#cloudflare-dns.com")}}}, "idev", &error);
+		QVERIFY2(applied, qPrintable(error));
+		QCOMPARE(applied->settings.value("ipv4").value("dns-data").toStringList(),
+			QStringList{QStringLiteral("1.1.1.1#cloudflare-dns.com")});
+	}
+
+	void koreanWpaPasswordCountsBytes() {
+		QString error;
+		// 21 characters but 63 bytes in UTF-8: accepted. 22 (66 bytes): not.
+		QVERIFY2(form::apply(plasmaPsk(), {{"password", QString(21, QChar(0xD55C))}}, "idev", &error),
+			qPrintable(error));
+		QVERIFY(!form::apply(plasmaPsk(), {{"password", QString(22, QChar(0xD55C))}}, "idev", &error));
 	}
 };
 

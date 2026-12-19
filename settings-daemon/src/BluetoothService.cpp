@@ -125,8 +125,8 @@ void BluetoothService::watchDevice(BluezQt::DevicePtr watched) {
 	connect(device, &BluezQt::Device::typeChanged, this, schedule);
 	const auto watchBattery = [this, schedule](BluezQt::BatteryPtr battery) {
 		if (battery) {
-			connect(battery.data(), &BluezQt::Battery::percentageChanged, this, schedule,
-				Qt::UniqueConnection);
+			// Each batteryChanged brings a new Battery object.
+			connect(battery.data(), &BluezQt::Battery::percentageChanged, this, schedule);
 		}
 		schedule();
 	};

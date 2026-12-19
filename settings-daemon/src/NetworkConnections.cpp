@@ -33,16 +33,24 @@ constexpr int changedDelayMs = 300;
 // straight from its D-Bus object (Settings.Connection GetSettings; the
 // NetworkManagerQt parse keeps only the properties it knows).
 std::optional<NMVariantMapMap> rawSettings(const QString& path) {
-	QDBusInterface iface{QStringLiteral("org.freedesktop.NetworkManager"), path,
+	// A plain method call: QDBusInterface would introspect the object first.
+	const QDBusMessage call = QDBusMessage::createMethodCall(
+		QStringLiteral("org.freedesktop.NetworkManager"), path,
 		QStringLiteral("org.freedesktop.NetworkManager.Settings.Connection"),
-		QDBusConnection::systemBus()};
-	const QDBusReply<NMVariantMapMap> reply = iface.call(QStringLiteral("GetSettings"));
+		QStringLiteral("GetSettings"));
+	const QDBusReply<NMVariantMapMap> reply = QDBusConnection::systemBus().call(call);
 	if (!reply.isValid()) {
 		qWarning() << "Network: reading the profile" << path
 				   << "failed:" << reply.error().message();
 		return std::nullopt;
 	}
 	return reply.value();
+}
+
+ConnectionForm::Target target() {
+	ConnectionForm::Target result;
+	result.dnsData = NetworkManager::checkVersion(1, 48, 0);
+	return result;
 }
 
 QString login() {
@@ -202,7 +210,7 @@ QList<QVariantMap> NetworkConnections::list() const {
 			{QStringLiteral("uuid"), connection->uuid()},
 			{QStringLiteral("name"), connection->name()},
 			{QStringLiteral("type"), form.value(QStringLiteral("type"))},
-			{QStringLiteral("ssid"), form.value(QStringLiteral("ssid"))},
+			{QStringLiteral("ssid"), form.value(QStringLiteral("ssid")).toString()},
 			{QStringLiteral("state"), states.value(connection->uuid())},
 			{QStringLiteral("autoconnect"), settings->autoconnect()},
 			{QStringLiteral("priority"), settings->autoconnectPriority()},
@@ -281,13 +289,16 @@ QString NetworkConnections::update(const QString& uuid, const QVariantMap& form)
 		return QStringLiteral("The connection could not be read");
 	}
 	QString error;
-	const auto applied = ConnectionForm::apply(*settings, form, login(), &error);
+	const auto applied = ConnectionForm::apply(*settings, form, login(), &error, target());
 	if (!applied) {
 		return error;
 	}
 	const QString path = connection->path();
-	// A password that is never stored (flags 2) is not sent.
-	if (!applied->secret || (applied->secret->flags & 0x2)) {
+	// A password that is never stored (flags 2) is not sent. Without a new
+	// password, the stored ones are only read when they must move to
+	// another storage (Applied::moveSecretsOf).
+	const bool sendSecret = applied->secret && !(applied->secret->flags & 0x2);
+	if (!sendSecret && applied->moveSecretsOf.isEmpty()) {
 		sendUpdate(uuid, path, applied->settings);
 		return {};
 	}
@@ -296,19 +307,25 @@ QString NetworkConnections::update(const QString& uuid, const QVariantMap& form)
 	// read first and sent along. Agent-owned ones come from this
 	// session's agent (the keyring), and NetworkManager hands them back to
 	// it to store (SaveSecrets).
-	const ConnectionForm::Secret secret = *applied->secret;
-	auto* watcher = new QDBusPendingCallWatcher{connection->secrets(secret.setting), this};
+	const std::optional<ConnectionForm::Secret> secret =
+		sendSecret ? applied->secret : std::nullopt;
+	const QString secretSetting = secret ? secret->setting : applied->moveSecretsOf;
+	// Secrets of a security type just left behind (a WPA password in a
+	// profile now using WEP) are not sent back.
+	const bool keepStored = !applied->securityChanged;
+	auto* watcher = new QDBusPendingCallWatcher{connection->secrets(secretSetting), this};
 	connect(watcher, &QDBusPendingCallWatcher::finished, this,
-		[this, uuid, path, settings = applied->settings, secret](QDBusPendingCallWatcher* call) {
+		[this, uuid, path, profile = applied->settings, secret, keepStored](
+			QDBusPendingCallWatcher* call) {
 			call->deleteLater();
-			NMVariantMapMap merged = settings;
+			NMVariantMapMap merged = profile;
 			const QDBusPendingReply<NMVariantMapMap> stored = *call;
 			if (stored.isError()) {
 				// No stored secrets at all also ends here; the typed one is
 				// the only secret then.
 				qInfo() << "Network: no stored secrets read for" << uuid << ":"
 						<< stored.error().message();
-			} else {
+			} else if (keepStored) {
 				const NMVariantMapMap secrets = stored.value();
 				for (auto it = secrets.cbegin(); it != secrets.cend(); ++it) {
 					QVariantMap setting = merged.value(it.key());
@@ -318,9 +335,11 @@ QString NetworkConnections::update(const QString& uuid, const QVariantMap& form)
 					merged.insert(it.key(), setting);
 				}
 			}
-			QVariantMap setting = merged.value(secret.setting);
-			setting.insert(secret.field, secret.value);
-			merged.insert(secret.setting, setting);
+			if (secret) {
+				QVariantMap setting = merged.value(secret->setting);
+				setting.insert(secret->field, secret->value);
+				merged.insert(secret->setting, setting);
+			}
 			sendUpdate(uuid, path, merged);
 		});
 	return {};
@@ -361,7 +380,8 @@ QVariantMap NetworkConnections::addWifi(
 		return result({}, QStringLiteral("The network name is missing"));
 	}
 	QString error;
-	const auto applied = ConnectionForm::apply(ConnectionForm::newWifi(ssid), form, login(), &error);
+	const auto applied =
+		ConnectionForm::apply(ConnectionForm::newWifi(ssid), form, login(), &error, target());
 	if (!applied) {
 		return result({}, error);
 	}

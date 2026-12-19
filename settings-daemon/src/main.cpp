@@ -80,6 +80,9 @@ int main(int argc, char** argv) {
 		qputenv("QTKEYCHAIN_BACKEND", "kwallet6");
 	}
 	qDBusRegisterMetaType<QList<QVariantMap>>();
+	// Legacy "dns" of NetworkManager before 1.48 (ConnectionForm::Target).
+	qDBusRegisterMetaType<QList<uint>>();
+	qDBusRegisterMetaType<QList<QByteArray>>();
 	QCoreApplication app{argc, argv};
 	QCoreApplication::setApplicationName(QStringLiteral("pane-settings-daemon"));
 	QCoreApplication::setOrganizationName(QStringLiteral("pane"));

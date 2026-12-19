@@ -255,7 +255,7 @@ bool isAddress(const QString& text, bool v6) {
 		address.protocol() == (v6 ? QAbstractSocket::IPv6Protocol : QAbstractSocket::IPv4Protocol);
 }
 
-bool applyIp(QVariantMap& ip, const QVariantMap& form, bool v6, QString* error) {
+bool applyIp(QVariantMap& ip, const QVariantMap& form, bool v6, bool dnsData, QString* error) {
 	const QString prefix = v6 ? QStringLiteral("ipv6") : QStringLiteral("ipv4");
 	const QString protocol = v6 ? QStringLiteral("IPv6") : QStringLiteral("IPv4");
 	const auto key = [&prefix](const char* name) { return prefix + QLatin1String(name); };
@@ -319,15 +319,37 @@ bool applyIp(QVariantMap& ip, const QVariantMap& form, bool v6, QString* error) 
 			if (server.isEmpty()) {
 				continue;
 			}
-			if (!isAddress(server, v6)) {
+			// dns-data entries may name a DNS-over-TLS server after "#"
+			// (nm-setting-ip-config.c dns-data).
+			const QString address = server.section(QLatin1Char('#'), 0, 0);
+			if (!isAddress(address, v6)) {
 				*error = QStringLiteral("Not a valid %1 DNS server: %2").arg(protocol, server);
 				return false;
 			}
-			servers.append(QHostAddress{server}.toString());
+			const QString name = server.section(QLatin1Char('#'), 1);
+			servers.append(QHostAddress{address}.toString() +
+				(name.isEmpty() ? QString{} : QLatin1Char('#') + name));
 		}
-		// dns-data (NetworkManager 1.48) replaces the deprecated "dns".
-		ip.remove(QStringLiteral("dns"));
-		ip.insert(QStringLiteral("dns-data"), servers);
+		if (dnsData || ip.contains(QStringLiteral("dns-data"))) {
+			// dns-data (NetworkManager 1.48) replaces the deprecated "dns".
+			ip.remove(QStringLiteral("dns"));
+			ip.insert(QStringLiteral("dns-data"), servers);
+		} else if (v6) {
+			// Older NetworkManager: "dns" aay of 16-byte addresses.
+			QList<QByteArray> raw;
+			for (const QString& each : servers) {
+				const Q_IPV6ADDR address = QHostAddress{each.section(QLatin1Char('#'), 0, 0)}.toIPv6Address();
+				raw.append(QByteArray{reinterpret_cast<const char*>(address.c), 16});
+			}
+			ip.insert(QStringLiteral("dns"), QVariant::fromValue(raw));
+		} else {
+			// Older NetworkManager: "dns" au in network byte order.
+			QList<uint> raw;
+			for (const QString& each : servers) {
+				raw.append(htonl(QHostAddress{each.section(QLatin1Char('#'), 0, 0)}.toIPv4Address()));
+			}
+			ip.insert(QStringLiteral("dns"), QVariant::fromValue(raw));
+		}
 	}
 	if (form.contains(key("IgnoreAutoDns"))) {
 		ip.insert(QStringLiteral("ignore-auto-dns"), form.value(key("IgnoreAutoDns")).toBool());
@@ -418,10 +440,12 @@ bool applySecurity(NMVariantMapMap& settings, const QVariantMap& form,
 		eap.insert(QStringLiteral("eap"), QStringList{method});
 		if (method == QStringLiteral("pwd")) {
 			eap.remove(QStringLiteral("phase2-auth"));
-		} else {
+			eap.remove(QStringLiteral("phase2-autheap"));
+		} else if (form.contains(QStringLiteral("phase2")) ||
+			(str(eap, QStringLiteral("phase2-auth")).isEmpty() &&
+				str(eap, QStringLiteral("phase2-autheap")).isEmpty())) {
 			const QString phase2 =
-				form.value(QStringLiteral("phase2"), str(eap, QStringLiteral("phase2-auth")))
-					.toString();
+				form.value(QStringLiteral("phase2"), QStringLiteral("mschapv2")).toString();
 			static const QStringList phase2s{QStringLiteral("mschapv2"), QStringLiteral("mschap"),
 				QStringLiteral("pap"), QStringLiteral("chap"), QStringLiteral("gtc"),
 				QStringLiteral("md5")};
@@ -429,6 +453,8 @@ bool applySecurity(NMVariantMapMap& settings, const QVariantMap& form,
 				*error = QStringLiteral("Unknown inner authentication: %1").arg(phase2);
 				return false;
 			}
+			// Exactly one of the two may be set.
+			eap.remove(QStringLiteral("phase2-autheap"));
 			eap.insert(QStringLiteral("phase2-auth"), phase2);
 		}
 		const auto setText = [&eap, &form](const char* formKey, const char* nmKey) {
@@ -485,8 +511,9 @@ bool applySecurity(NMVariantMapMap& settings, const QVariantMap& form,
 	holder.insert(flagsName, flags);
 	const QString password = form.value(QStringLiteral("password")).toString();
 	if (!password.isEmpty()) {
-		if (security == QStringLiteral("psk") &&
-			!(password.size() >= 8 && password.size() <= 63) &&
+		// 8 to 63 bytes (nm-utils.c nm_utils_wpa_psk_valid).
+		const qsizetype bytes = password.toUtf8().size();
+		if (security == QStringLiteral("psk") && !(bytes >= 8 && bytes <= 63) &&
 			!(password.size() == 64 &&
 				QByteArray::fromHex(password.toLatin1()).toHex() == password.toLower().toLatin1())) {
 			*error = QStringLiteral("A WPA password has 8 to 63 characters or 64 hex digits");
@@ -499,6 +526,33 @@ bool applySecurity(NMVariantMapMap& settings, const QVariantMap& form,
 	}
 	settings.insert(field->first, holder);
 	return true;
+}
+
+// form without the keys whose value is the one toForm() gave (before).
+// Lists are compared as text lists, other values as text, so a number
+// sent as a double still equals the integer it was read as. A typed
+// password always counts.
+QVariantMap changedKeys(const QVariantMap& before, const QVariantMap& form) {
+	QVariantMap result;
+	for (auto it = form.cbegin(); it != form.cend(); ++it) {
+		if (it.key() == QStringLiteral("password")) {
+			if (!it.value().toString().isEmpty()) {
+				result.insert(it.key(), it.value());
+			}
+			continue;
+		}
+		const QVariant old = before.value(it.key());
+		const bool list = it.value().canConvert<QStringList>() &&
+			(it.value().metaType() == QMetaType::fromType<QStringList>() ||
+				it.value().metaType() == QMetaType::fromType<QVariantList>());
+		const bool same = old.isValid() &&
+			(list ? old.toStringList() == it.value().toStringList()
+				  : old.toString() == it.value().toString());
+		if (!same) {
+			result.insert(it.key(), it.value());
+		}
+	}
+	return result;
 }
 
 } // namespace
@@ -528,7 +582,13 @@ QVariantMap toForm(const NMVariantMapMap& settings) {
 			QString::fromUtf8(wireless.value(QStringLiteral("ssid")).toByteArray()));
 		form.insert(QStringLiteral("hidden"), wireless.value(QStringLiteral("hidden")).toBool());
 		form.insert(QStringLiteral("macAddress"), macChoice(wireless));
-		const QString security = securityOf(settings);
+		QString security = securityOf(settings);
+		const QString eapMethod = stringList(settings.value(eapKey).value(QStringLiteral("eap"))).value(0);
+		if (security == QStringLiteral("eap") && eapMethod != QStringLiteral("peap") &&
+			eapMethod != QStringLiteral("ttls") && eapMethod != QStringLiteral("pwd")) {
+			// TLS, LEAP, FAST and the like: kept as they are.
+			security = QStringLiteral("other");
+		}
 		form.insert(QStringLiteral("security"), security);
 		if (const auto field = secretField(security)) {
 			form.insert(QStringLiteral("passwordStorage"),
@@ -540,7 +600,10 @@ QVariantMap toForm(const NMVariantMapMap& settings) {
 			const QVariantMap eap = settings.value(eapKey);
 			form.insert(QStringLiteral("eapMethod"),
 				stringList(eap.value(QStringLiteral("eap"))).value(0));
-			form.insert(QStringLiteral("phase2"), str(eap, QStringLiteral("phase2-auth")));
+			// One of phase2-auth and phase2-autheap is set (nm-setting-8021x.c).
+			const QString phase2 = str(eap, QStringLiteral("phase2-auth"));
+			form.insert(QStringLiteral("phase2"),
+				phase2.isEmpty() ? str(eap, QStringLiteral("phase2-autheap")) : phase2);
 			form.insert(QStringLiteral("identity"), str(eap, QStringLiteral("identity")));
 			form.insert(QStringLiteral("anonymousIdentity"),
 				str(eap, QStringLiteral("anonymous-identity")));
@@ -559,12 +622,14 @@ QVariantMap toForm(const NMVariantMapMap& settings) {
 	return form;
 }
 
-std::optional<Applied> apply(NMVariantMapMap settings, const QVariantMap& form,
-	const QString& login, QString* error) {
+std::optional<Applied> apply(NMVariantMapMap settings, const QVariantMap& fullForm,
+	const QString& login, QString* error, Target target) {
 	QString ignored;
 	if (!error) {
 		error = &ignored;
 	}
+	// Only what the user changed is applied (see the header).
+	const QVariantMap form = changedKeys(toForm(settings), fullForm);
 	QVariantMap connection = settings.value(connectionKey);
 	if (form.contains(QStringLiteral("name"))) {
 		const QString name = form.value(QStringLiteral("name")).toString().trimmed();
@@ -645,13 +710,24 @@ std::optional<Applied> apply(NMVariantMapMap settings, const QVariantMap& form,
 	}
 
 	Applied applied;
+	const QString securityBefore = securityOf(settings);
 	if (type == QStringLiteral("wifi") && !applySecurity(settings, form, &applied.secret, error)) {
 		return std::nullopt;
+	}
+	if (type == QStringLiteral("wifi")) {
+		const QString securityAfter = securityOf(settings);
+		applied.securityChanged = securityAfter != securityBefore;
+		if (!applied.securityChanged && !applied.secret &&
+			form.contains(QStringLiteral("passwordStorage"))) {
+			if (const auto field = secretField(securityAfter)) {
+				applied.moveSecretsOf = field->first;
+			}
+		}
 	}
 	for (const bool v6 : {false, true}) {
 		const QString key = v6 ? ipv6Key : ipv4Key;
 		QVariantMap ip = settings.value(key);
-		if (!applyIp(ip, form, v6, error)) {
+		if (!applyIp(ip, form, v6, target.dnsData, error)) {
 			return std::nullopt;
 		}
 		if (!ip.isEmpty()) {
