@@ -26,21 +26,45 @@ DismissArea {
         objectName: "launcherExitButton"
         anchors.centerIn: parent
         text: qsTr("Close")
-        icon.name: "window-close"
-        icon.color: "#ffffff"
-        icon.width: 24
-        icon.height: 24
-        display: AbstractButton.TextBesideIcon
         // Keep a click from leaving focus here, where Space on the next
         // open would close the launcher.
         focusPolicy: Qt.TabFocus
-        spacing: 10
         leftPadding: 20
         rightPadding: 24
         topPadding: 10
         bottomPadding: 10
         font.pixelSize: 16
-        palette.buttonText: "#ffffff"
+        // The X is drawn here rather than taken from the icon theme: the
+        // Pane session may have no icon theme (same reason as
+        // WifiStatusIcon), and a button without an icon must not happen.
+        contentItem: Row {
+            spacing: 10
+            Item {
+                objectName: "launcherExitIcon"
+                width: 24
+                height: 24
+                anchors.verticalCenter: parent.verticalCenter
+                Repeater {
+                    model: [45, -45]
+                    Rectangle {
+                        required property int modelData
+                        anchors.centerIn: parent
+                        width: 22
+                        height: 2.5
+                        radius: 1.25
+                        color: "#ffffff"
+                        rotation: modelData
+                        antialiasing: true
+                    }
+                }
+            }
+            Text {
+                text: close.text
+                font: close.font
+                color: "#ffffff"
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
         background: Rectangle {
             radius: height / 2
             color: close.down ? "#4dffffff" : close.hovered ? "#3dffffff" : "#2effffff"

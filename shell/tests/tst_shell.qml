@@ -1015,7 +1015,15 @@ TestCase {
         tryCompare(shell.launcher, "visible", false)
         toggleLauncher()
         const button = findChild(shell.launcher, "launcherExitButton")
-        verify(button.icon.name.length > 0)
+        // The button shows its X: drawn, visible, and white where the
+        // two strokes cross.
+        const glyph = findChild(button, "launcherExitIcon")
+        verify(glyph !== null)
+        verify(glyph.visible)
+        verify(glyph.width >= 16 && glyph.height >= 16)
+        const shot = grabImage(glyph)
+        const mid = shot.pixel(Math.floor(glyph.width / 2), Math.floor(glyph.height / 2))
+        verify(mid.r > 0.9 && mid.g > 0.9 && mid.b > 0.9)
         // The button sits in the middle of the zone.
         const centre = button.mapToItem(zone, button.width / 2, button.height / 2)
         verify(Math.abs(centre.x - zone.width / 2) < 1)
