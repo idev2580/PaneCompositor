@@ -44,7 +44,7 @@ qt_add_qml_module(pane-shell
               ui/Taskbar.qml ui/WindowList.qml ui/WindowListEntry.qml ui/LauncherHeader.qml
               ui/AppTile.qml ui/FavoritesView.qml ui/AllAppsView.qml
               ui/CategoryChips.qml ui/LauncherClock.qml ui/PowerMenu.qml ui/AppListEntry.qml
-              ui/FavoriteTile.qml ui/LauncherReveal.qml ui/DismissArea.qml ui/LauncherTabs.qml
+              ui/FavoriteTile.qml ui/LauncherReveal.qml ui/DismissArea.qml ui/LauncherExitZone.qml ui/LauncherTabs.qml
               ui/DeviceSlider.qml ui/WifiPage.qml ui/BluetoothPage.qml ui/WifiStatusIcon.qml
               ui/MuteIcon.qml ui/BluetoothStatusIcon.qml ui/BatteryIcon.qml
               ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml

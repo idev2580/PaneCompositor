@@ -8,7 +8,6 @@ ColumnLayout {
     required property var applications
     required property var windows
     signal launched()
-    signal backgroundClicked()
     function focusSearch() { search.forceActiveFocus() }
     TextField {
         id: search
@@ -32,14 +31,6 @@ ColumnLayout {
         model: allApps.applications
         spacing: 4
         ScrollBar.vertical: ScrollBar { }
-        DismissArea {
-            objectName: "allAppsBackground"
-            parent: list.contentItem
-            z: 0
-            width: list.width
-            height: Math.max(list.height, list.contentHeight)
-            onDismissed: allApps.backgroundClicked()
-        }
         section.property: "section"
         section.criteria: ViewSection.FullString
         section.delegate: Label {

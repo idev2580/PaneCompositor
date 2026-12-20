@@ -981,32 +981,115 @@ TestCase {
         confirmation.reject()
         verify(!confirmation.visible)
     }
-    function test_blankBackgroundCloses() {
+    function test_blankSpotsDoNotClose() {
+        // Only the exit zone closes the launcher by a tap
+        // (docs/design/LauncherExitZone.md).
         toggleLauncher()
-        const background = findChild(shell.launcher, "launcherBackground")
-        mouseClick(background, 5, 5)
-        tryCompare(shell.launcher, "visible", false)
-        shell.launcher.currentTab = 1
-        toggleLauncher()
-        const list = findChild(shell.launcher, "applicationsList")
-        mouseClick(list, list.width - 30, list.height - 20)
-        tryCompare(shell.launcher, "visible", false)
-        shell.launcher.currentTab = 0
-        toggleLauncher()
+        const sheet = findChild(shell.launcher, "launcherSheet")
+        mouseClick(sheet, sheet.width / 2, sheet.height - 10)
+        mouseClick(sheet, 5, 5)
         const view = findChild(shell.launcher, "favoritesView")
         mouseClick(view, view.width - 30, view.height - 20)
+        wait(50)
+        verify(shell.launcher.visible)
+        verify(shell.launcher.requestedOpen)
+        shell.launcher.currentTab = 1
+        const list = findChild(shell.launcher, "applicationsList")
+        mouseClick(list, list.width - 30, list.height - 20)
+        wait(50)
+        verify(shell.launcher.visible)
+        verify(shell.launcher.requestedOpen)
+    }
+    function test_gapBetweenFavoritesDoesNotClose() {
+        applications.favorites = [
+            {appId: "first", name: "First", iconName: "", iconSource: "", favorite: true},
+            {appId: "second", name: "Second", iconName: "", iconSource: "", favorite: true}]
+        toggleLauncher()
+        const view = findChild(shell.launcher, "favoritesView")
+        const first = findChild(view, "favoriteTile-first")
+        // Halfway into the gap right of the first tile.
+        mouseClick(first, first.width + view.gap / 2, first.height / 2)
+        wait(50)
+        verify(shell.launcher.requestedOpen)
+        compare(applications.lastLaunchedRow, -1)
+    }
+    function test_exitZoneCloses() {
+        toggleLauncher()
+        const zone = findChild(shell.launcher, "launcherExitZone")
+        mouseClick(zone, 5, 5)
         tryCompare(shell.launcher, "visible", false)
+        toggleLauncher()
+        const button = findChild(shell.launcher, "launcherExitButton")
+        // The button shows its X: drawn, visible, and white where the
+        // two strokes cross.
+        const glyph = findChild(button, "launcherExitIcon")
+        verify(glyph !== null)
+        verify(glyph.visible)
+        verify(glyph.width >= 16 && glyph.height >= 16)
+        // grabImage(item) crops by the item's parent-relative x/y, so grab
+        // the whole launcher window and read the glyph's centre mapped
+        // into it.
+        const root = shell.launcher.contentItem
+        const shot = grabImage(root)
+        const p = glyph.mapToItem(root, glyph.width / 2, glyph.height / 2)
+        const mid = shot.pixel(Math.floor(p.x), Math.floor(p.y))
+        verify(mid.r > 0.9 && mid.g > 0.9 && mid.b > 0.9)
+        // The button sits in the middle of the zone.
+        const centre = button.mapToItem(zone, button.width / 2, button.height / 2)
+        verify(Math.abs(centre.x - zone.width / 2) < 1)
+        verify(Math.abs(centre.y - zone.height / 2) < 1)
+        mouseClick(button, button.width / 2, button.height / 2)
+        tryCompare(shell.launcher, "visible", false)
+    }
+    function test_exitZonePlacement_data() {
+        return [{tag: "landscape-top", w: 1000, h: 700, position: "top", extent: 80},
+                {tag: "portrait-top", w: 420, h: 900, position: "top", extent: 96},
+                {tag: "landscape-bottom", w: 1000, h: 700, position: "bottom", extent: 80},
+                {tag: "portrait-bottom", w: 420, h: 900, position: "bottom", extent: 96}]
+    }
+    function test_exitZonePlacement(data) {
+        const oldWidth = shell.launcher.width
+        const oldHeight = shell.launcher.height
+        try {
+            shellSettings.barPosition = data.position
+            tryCompare(shell, "barOnTop", data.position === "top")
+            shell.launcher.width = data.w
+            shell.launcher.height = data.h
+            toggleLauncher()
+            const zone = findChild(shell.launcher, "launcherExitZone")
+            const sheet = findChild(shell.launcher, "launcherSheet")
+            const zoneTop = zone.mapToItem(shell.launcher.contentItem, 0, 0)
+            const sheetTop = sheet.mapToItem(shell.launcher.contentItem, 0, 0)
+            compare(zone.width, data.w)
+            compare(zone.height, data.extent)
+            compare(sheet.height, data.h - data.extent)
+            // The zone is on the edge away from the bar; the sheet touches the bar.
+            compare(zoneTop.y, data.position === "top" ? data.h - data.extent : 0)
+            compare(sheetTop.y, data.position === "top" ? 0 : data.extent)
+            compare(sheet.color, shell.topBar.color)
+            // The launcher covers the whole screen: the strip is opaque.
+            compare(findChild(zone, "launcherExitZoneBackground").color.a, 1)
+            mouseClick(zone, 5, 5)
+            tryCompare(shell.launcher, "visible", false)
+        } finally {
+            shell.launcher.width = oldWidth
+            shell.launcher.height = oldHeight
+            shellSettings.barPosition = "top"
+            tryCompare(shell, "barOnTop", true)
+        }
     }
     function test_revealAndMatchingColors() {
         shell.toggleLauncher()
         const reveal = findChild(shell.launcher, "launcherReveal")
         const clip = findChild(shell.launcher, "launcherRevealClip")
         verify(reveal.progress < 1)
-        compare(reveal.backgroundColor, shell.topBar.color)
+        compare(findChild(shell.launcher, "launcherSheet").color, shell.topBar.color)
         wait(40)
         verify(reveal.progress > 0 && reveal.progress < 1)
         verify(clip.width < shell.launcher.width && clip.height < shell.launcher.height)
-        tryCompare(reveal, "progress", 1)
+        // Wait for the animation to finish: tryCompare's number compare is
+        // fuzzy, so it can pass on the frame before progress reaches 1.
+        tryVerify(function() { return reveal.progress === 1 && !reveal.animating })
         compare(clip.width, shell.launcher.width)
         compare(clip.height, shell.launcher.height)
         shell.launcher.hide()
@@ -1026,7 +1109,7 @@ TestCase {
         compare(clip.x, 0)
         verify(clip.y > 0)
         compare(clip.y + clip.height, shell.launcher.height)
-        tryCompare(reveal, "progress", 1)
+        tryVerify(function() { return reveal.progress === 1 && !reveal.animating })
         compare(clip.y, 0)
         shell.launcher.hide()
     }
@@ -1068,13 +1151,14 @@ TestCase {
             shell.launcher.height = oldHeight
         }
     }
-    function test_blankSwipeDoesNotClose() {
+    function test_exitZoneSwipeDoesNotClose() {
         toggleLauncher()
-        const background = findChild(shell.launcher, "launcherBackground")
-        mousePress(background, 5, 5)
-        mouseMove(background, 100, 5)
-        mouseRelease(background, 100, 5)
+        const zone = findChild(shell.launcher, "launcherExitZone")
+        mousePress(zone, 5, 5)
+        mouseMove(zone, 100, 5)
+        mouseRelease(zone, 100, 5)
         verify(shell.launcher.visible)
+        verify(shell.launcher.requestedOpen)
     }
     function test_dragScrollsToAnotherPage() {
         toggleLauncher()

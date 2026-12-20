@@ -4,7 +4,6 @@ Item {
     id: reveal
     objectName: "launcherReveal"
     required property bool shown
-    required property color backgroundColor
     // Grow from the corner next to the bar's Apps button: top-left for a
     // top bar, bottom-left for a bottom bar.
     property bool fromBottom: false
@@ -42,7 +41,6 @@ Item {
         height: reveal.height * reveal.progress
         y: reveal.fromBottom ? reveal.height - height : 0
         clip: true
-        Rectangle { anchors.fill: parent; color: reveal.backgroundColor }
         Item {
             id: content
             // Keep the content fixed on screen while the clip grows.
