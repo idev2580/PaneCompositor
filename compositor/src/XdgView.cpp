@@ -545,6 +545,9 @@ void XdgView::handleRequestMinimize(wl_listener* listener, void* data) {
 
 void beginViewRequestGrab(Server& server, View& view, wlr_seat_client* seat,
 	std::uint32_t serial, CursorMode mode, std::uint32_t edges) {
+	// No seat client (Xwayland has not bound the seat yet) must not match
+	// "no client has pointer focus".
+	if (!seat) return;
 	beginRequestGrab(server, view, seat, serial, mode, edges);
 }
 

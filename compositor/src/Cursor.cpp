@@ -7,9 +7,12 @@
 #include "pane/View.hpp"
 #include "pane/XwaylandManager.hpp"
 #include "pane/XwaylandView.hpp"
+#include "pane/SceneSurfaceOrigin.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
+
+#include <linux/input-event-codes.h>
 
 namespace pane {
 namespace {
@@ -209,6 +212,25 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 		return;
 	}
 
+	// While a button is held on an X11 window, keep sending motion to it
+	// (an implicit grab): Xwayland does not turn wl_pointer.leave into a
+	// ButtonRelease, so the X11 client would otherwise keep a drag (text
+	// selection, scrollbar) going after the pointer left the window, for
+	// example over the compositor-drawn title bar right above it.
+	wlr_seat* seat = server_.seat();
+	wlr_surface* held = seat->pointer_state.focused_surface;
+	XwaylandManager* xwayland = server_.xwayland();
+	double ox = 0.0;
+	double oy = 0.0;
+	if (held && seat->pointer_state.button_count > 0 && xwayland &&
+			xwayland->isXwaylandSurface(held) &&
+			sceneSurfaceOrigin(server_.scene()->tree.node, held, ox, oy)) {
+		const double scale = server_.surfaceInputScale(held);
+		wlr_seat_pointer_notify_motion(seat, timeMsec,
+			(cursor_->x - ox) * scale, (cursor_->y - oy) * scale);
+		return;
+	}
+
 	wlr_surface* surface = nullptr;
 	double sx = 0.0;
 	double sy = 0.0;
@@ -375,26 +397,26 @@ void Cursor::handleMotionAbsolute(wl_listener* listener, void* data) {
 void Cursor::handleButton(wl_listener* listener, void* data) {
 	auto& cursor = SignalListener::owner<Cursor>(listener);
 	auto* event = static_cast<wlr_pointer_button_event*>(data);
-	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) cursor.lastPressedButton_ = event->button;
-	wlr_seat_pointer_notify_button(cursor.server_.seat(), event->time_msec,
-		event->button, event->state);
+	const bool pressed = event->state == WL_POINTER_BUTTON_STATE_PRESSED;
+	if (pressed) cursor.lastPressedButton_ = event->button;
 	XwaylandTitleBar::Part part = XwaylandTitleBar::Part::None;
 	XwaylandView* titleBarView = cursor.mode_ == CursorMode::Passthrough
 		? cursor.titleBarAt(cursor.cursor_->x, cursor.cursor_->y, part)
 		: nullptr;
-	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED && titleBarView) {
-		// The compositor's own X11 title bar: no client sees this press.
+	// The compositor's own X11 title bar. No client sees these presses and
+	// releases, even one that still holds pointer focus because the bar
+	// appeared under a pointer that has not moved since.
+	if (pressed && titleBarView && cursor.server_.seat()->pointer_state.button_count == 0) {
 		titleBarView->focus(titleBarView->surface());
 		if (part == XwaylandTitleBar::Part::Drag) {
 			cursor.beginInteractive(*titleBarView, CursorMode::Move, 0, 0);
-		} else {
+		} else if (event->button == BTN_LEFT) {
 			cursor.pressedTitleBarView_ = titleBarView;
 			cursor.pressedTitleBarPart_ = part;
 		}
 		return;
 	}
-	if (event->state != WL_POINTER_BUTTON_STATE_PRESSED &&
-			cursor.pressedTitleBarView_) {
+	if (!pressed && cursor.pressedTitleBarView_ && event->button == BTN_LEFT) {
 		const bool sameButton = titleBarView == cursor.pressedTitleBarView_ &&
 			part == cursor.pressedTitleBarPart_;
 		cursor.pressedTitleBarView_ = nullptr;
@@ -402,7 +424,9 @@ void Cursor::handleButton(wl_listener* listener, void* data) {
 		if (sameButton) titleBarView->pressTitleBarButton(part);
 		return;
 	}
-	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
+	wlr_seat_pointer_notify_button(cursor.server_.seat(), event->time_msec,
+		event->button, event->state);
+	if (pressed) {
 		wlr_surface* surface = nullptr;
 		double sx = 0.0;
 		double sy = 0.0;

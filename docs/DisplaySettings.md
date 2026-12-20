@@ -23,6 +23,8 @@
 | `ApplyOutput(name, config) → b` | 출력 설정 적용 |
 | `SetPrimary(name) → b` | 메인 화면 지정 (`""`는 해제) |
 | `GetPrimary() → s` | 메인 화면 조회 |
+| `GetXwaylandScaleApps() → b` | X11 앱 키우기 설정 조회 (기본 `false`) |
+| `SetXwaylandScaleApps(b) → b` | X11 앱 키우기 설정 (daemon은 저장도 함) |
 
 ### 시그널 요약 (공통)
 
@@ -30,6 +32,7 @@
 |---|---|
 | `OutputsChanged()` | 출력 추가/제거 |
 | `OutputChanged(name)` | 설정 적용, primary 변경 |
+| `XwaylandScaleAppsChanged()` | X11 앱 키우기 설정 변경 |
 
 ## 컴포지터 C++ 출력 제어 API
 

@@ -52,6 +52,8 @@ bool XwaylandUnmanaged::initialize() {
 }
 
 XwaylandUnmanaged::~XwaylandUnmanaged() {
+	// Rebuilt as a managed window (reclassify) while mapped.
+	if (mapped_) onUnmap();
 	destroyListener_.disconnect();
 	associateListener_.disconnect();
 	dissociateListener_.disconnect();

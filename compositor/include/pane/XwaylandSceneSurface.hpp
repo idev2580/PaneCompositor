@@ -4,8 +4,10 @@
 
 #include <memory>
 
+struct wl_listener;
 struct wlr_scene_buffer;
 struct wlr_scene_node;
+struct wlr_scene_surface;
 struct wlr_scene_tree;
 struct wlr_surface;
 
@@ -28,6 +30,9 @@ public:
 	XwaylandSceneSurface(const XwaylandSceneSurface&) = delete;
 	XwaylandSceneSurface& operator=(const XwaylandSceneSurface&) = delete;
 
+	// An X11 size in layout pixels at `scale`.
+	[[nodiscard]] static int toLayout(int pixels, double scale) noexcept;
+
 	void setScale(double scale);
 	[[nodiscard]] double scale() const noexcept { return scale_; }
 	// Surface size in layout pixels (0 before the first buffer).
@@ -37,13 +42,16 @@ public:
 
 private:
 	XwaylandSceneSurface(wlr_surface* surface, double scale) noexcept;
-	void apply();
+	void reconfigure(void* data);
 	static bool acceptsInput(wlr_scene_buffer* buffer, double* sx, double* sy);
 	static void handleCommit(wl_listener* listener, void* data);
 	static void handleSurfaceDestroy(wl_listener* listener, void* data);
 
 	wlr_surface* surface_{};
+	wlr_scene_surface* sceneSurface_{};
 	wlr_scene_buffer* buffer_{};
+	// wlr_scene_surface's own commit handler, called from reconfigure().
+	void (*sceneCommit_)(wl_listener*, void*){};
 	double scale_{1.0};
 	SignalListener commitListener_;
 	SignalListener surfaceDestroyListener_;

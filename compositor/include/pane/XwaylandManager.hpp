@@ -60,6 +60,10 @@ public:
 	// Pixels of `surface` per layout pixel: scale() for Xwayland surfaces,
 	// 1 for every other surface.
 	[[nodiscard]] double inputScale(wlr_surface* surface) const noexcept;
+	// An X11 size in layout pixels, the same way XwaylandSceneSurface sizes
+	// the window on screen.
+	[[nodiscard]] int toLayoutSize(int x) const noexcept;
+	[[nodiscard]] static bool isXwaylandSurface(wlr_surface* surface) noexcept;
 	// False for override-redirect windows that should not get keyboard
 	// focus (wlr_xwayland_surface_override_redirect_wants_focus).
 	[[nodiscard]] bool acceptsFocus(wlr_surface* surface) const noexcept;
@@ -92,6 +96,9 @@ private:
 	Server& server_;
 	wlr_xwayland* xwayland_{};
 	std::unique_ptr<XwaylandOutputs> outputs_;
+	// Kept apart from outputs_: the global filter still has to recognise the
+	// global while ~XwaylandOutputs destroys it (outputs_ is null by then).
+	const wl_global* outputsGlobal_{};
 	wlr_xcursor_manager* xcursorManager_{};
 	std::vector<XwaylandView*> views_;
 	std::list<std::unique_ptr<XwaylandUnmanaged>> unmanaged_;

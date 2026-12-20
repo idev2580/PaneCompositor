@@ -96,6 +96,9 @@ bool XwaylandView::initialize() {
 }
 
 XwaylandView::~XwaylandView() {
+	// Rebuilt as a menu window (reclassify) while mapped: hand focus on and
+	// deactivate like a real unmap.
+	if (mapped_) onUnmap();
 	restoreAnimation_.reset();
 	foreign_.reset();
 	if (server_.cursor().grabbedView() == this) {
@@ -166,24 +169,31 @@ int XwaylandView::titleHeight() const noexcept {
 
 int XwaylandView::contentWidth() const noexcept {
 	if (content_ && content_->width() > 0) return content_->width();
-	return xsurface_ ? std::max(1,
-		static_cast<int>(std::lround(manager_.toLayout(xsurface_->width)))) : 1;
+	return xsurface_ ? manager_.toLayoutSize(xsurface_->width) : 1;
 }
 
 int XwaylandView::contentHeight() const noexcept {
 	if (content_ && content_->height() > 0) return content_->height();
-	return xsurface_ ? std::max(1,
-		static_cast<int>(std::lround(manager_.toLayout(xsurface_->height)))) : 1;
+	return xsurface_ ? manager_.toLayoutSize(xsurface_->height) : 1;
+}
+
+int XwaylandView::xSpan(int start, int length) const noexcept {
+	// Both edges converted, like XwaylandOutputs and the work area: a
+	// maximized or fullscreen window then matches its X11 monitor exactly.
+	return std::max(1, manager_.toX(start + length) - manager_.toX(start));
 }
 
 void XwaylandView::configureContent(int width, int height) {
+	configureX(xSpan(sceneTree_->node.x, std::max(1, width)),
+		xSpan(sceneTree_->node.y + titleHeight(), std::max(1, height)));
+}
+
+void XwaylandView::configureX(int width, int height) {
 	if (!xsurface_) return;
-	const double scale = manager_.scale();
 	wlr_xwayland_surface_configure(xsurface_,
 		clampPosition(manager_.toX(sceneTree_->node.x)),
 		clampPosition(manager_.toX(sceneTree_->node.y + titleHeight())),
-		clampSize(static_cast<int>(std::lround(width * scale))),
-		clampSize(static_cast<int>(std::lround(height * scale))));
+		clampSize(width), clampSize(height));
 }
 
 void XwaylandView::placeFrame(const wlr_box& frame) {
@@ -193,16 +203,21 @@ void XwaylandView::placeFrame(const wlr_box& frame) {
 }
 
 void XwaylandView::requestSize(int width, int height) {
-	int contentWidth = std::max(1, width);
-	int contentHeight = std::max(1, height - titleHeight());
+	const int layoutWidth = std::max(1, width);
+	const int layoutHeight = std::max(1, height - titleHeight());
+	// Keep the X11 size of a dimension the grab did not change, so a
+	// one-sided resize does not nudge the other side by a rounding pixel.
+	int xWidth = layoutWidth == contentWidth() && xsurface_->width > 0
+		? xsurface_->width : xSpan(sceneTree_->node.x, layoutWidth);
+	int xHeight = layoutHeight == contentHeight() && xsurface_->height > 0
+		? xsurface_->height
+		: xSpan(sceneTree_->node.y + titleHeight(), layoutHeight);
 	if (const xcb_size_hints_t* hints = xsurface_->size_hints;
 			hints && (hints->flags & XCB_ICCCM_SIZE_HINT_P_MIN_SIZE) != 0U) {
-		contentWidth = std::max(contentWidth, static_cast<int>(
-			std::ceil(manager_.toLayout(hints->min_width))));
-		contentHeight = std::max(contentHeight, static_cast<int>(
-			std::ceil(manager_.toLayout(hints->min_height))));
+		xWidth = std::max(xWidth, static_cast<int>(hints->min_width));
+		xHeight = std::max(xHeight, static_cast<int>(hints->min_height));
 	}
-	configureContent(contentWidth, contentHeight);
+	configureX(xWidth, xHeight);
 }
 
 wlr_output* XwaylandView::currentOutput() const noexcept {
@@ -222,6 +237,9 @@ void XwaylandView::focus(wlr_surface* surface) {
 	wlr_surface* previous = server_.seat()->keyboard_state.focused_surface;
 	if (previous == surface) {
 		wlr_scene_node_raise_to_top(&sceneTree_->node);
+		// Keyboard focus can already be here when the window was rebuilt
+		// (override-redirect turned off) without being activated.
+		if (!active_) setActive(true);
 		return;
 	}
 	if (View* previousView = server_.viewForSurface(previous)) {
@@ -278,6 +296,10 @@ void XwaylandView::setPosition(int x, int y) {
 			wlr_output_layout_get_box(server_.outputLayout(), output, &fullArea);
 			const auto workArea = server_.placementArea(output);
 			if (workArea.y > fullArea.y) y = std::max(y, workArea.y);
+			// The compositor-drawn title bar is the only handle on an
+			// undecorated X11 window: never let it go above the output,
+			// e.g. when the client asks for y = 0 for its own top edge.
+			if (titleHeight() > 0) y = std::max(y, fullArea.y);
 		}
 	}
 	wlr_scene_node_set_position(&sceneTree_->node, x, y);
@@ -416,8 +438,10 @@ void XwaylandView::centerOnOutput() {
 	}
 	setMinimized(false);
 	const wlr_box area = server_.placementArea(currentOutput());
+	// geometry() follows the committed buffer, which still has the
+	// maximized size right after unmaximize(): use the size asked for.
+	const wlr_box frame = maximized_ ? normalGeometry() : geometry();
 	unmaximize();
-	const wlr_box frame = geometry();
 	setPosition(area.x + std::max(0, (area.width - frame.width) / 2),
 		area.y + std::max(0, (area.height - frame.height) / 2));
 	focus(surface());
@@ -472,7 +496,13 @@ void XwaylandView::finishRestoreAnimation() {
 }
 
 void XwaylandView::handleScaleChange() {
-	if (!content_ || content_->scale() == manager_.scale()) {
+	if (!content_) {
+		// Placed but not shown yet: keep X11's idea of the position.
+		if (placed_) configureX(xsurface_->width, xsurface_->height);
+		updateTitleBar();
+		return;
+	}
+	if (content_->scale() == manager_.scale()) {
 		// Only the output scale may have changed: redraw the title bar.
 		updateTitleBar();
 		return;
@@ -560,10 +590,9 @@ void XwaylandView::placeInitially() {
 	}
 	if (parent && parent->mapped()) output = parent->currentOutput();
 	const wlr_box area = server_.placementArea(output);
-	const int width = std::min(std::max(1, static_cast<int>(std::lround(
-		manager_.toLayout(xsurface_->width)))), std::max(1, area.width));
-	const int height = std::min(std::max(1, static_cast<int>(std::lround(
-		manager_.toLayout(xsurface_->height)))),
+	const int width = std::min(manager_.toLayoutSize(xsurface_->width),
+		std::max(1, area.width));
+	const int height = std::min(manager_.toLayoutSize(xsurface_->height),
 		std::max(1, area.height - titleHeight()));
 	const int frameHeight = height + titleHeight();
 	wlr_box frame{area.x + std::max(0, (area.width - width) / 2),
@@ -641,6 +670,7 @@ void XwaylandView::onMap() {
 	auto& view = *this;
 	if (view.mapped_) return;
 	if (!view.placed_) view.placeInitially();
+	else view.configureX(view.xsurface_->width, view.xsurface_->height);
 	view.mapped_ = true;
 	view.foreign_ = ForeignToplevel::create(view.server_, view,
 		view.server_.foreignToplevelManager());
@@ -700,8 +730,14 @@ void XwaylandView::handleRequestConfigure(wl_listener* listener, void* data) {
 	auto& view = SignalListener::owner<XwaylandView>(listener);
 	auto* event = static_cast<wlr_xwayland_surface_configure_event*>(data);
 	if (!view.mapped_) {
-		wlr_xwayland_surface_configure(view.xsurface_, event->x, event->y,
-			event->width, event->height);
+		if (view.placed_) {
+			// Already placed (map_request came first): keep that position,
+			// so X11 and the screen agree where the window is.
+			view.configureX(event->width, event->height);
+		} else {
+			wlr_xwayland_surface_configure(view.xsurface_, event->x, event->y,
+				event->width, event->height);
+		}
 		return;
 	}
 	if (view.maximized_ || view.fullscreen_) {

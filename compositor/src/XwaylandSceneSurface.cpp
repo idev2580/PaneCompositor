@@ -4,16 +4,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace pane {
-namespace {
 
-int toLayout(int pixels, double scale) {
+int XwaylandSceneSurface::toLayout(int pixels, double scale) noexcept {
 	if (pixels <= 0) return 0;
-	return std::max(1, static_cast<int>(std::lround(pixels / scale)));
+	// Rounds half down. At an integer scale (the usual case) an odd X11
+	// size then loses its last column or row, which is cropped (see
+	// reconfigure()) instead of resampling the whole window, which would
+	// blur it. Sizes the compositor configures are exact multiples there.
+	return std::max(1,
+		static_cast<int>(std::ceil(pixels / scale - 0.5 - 1e-9)));
 }
-
-} // namespace
 
 XwaylandSceneSurface::XwaylandSceneSurface(wlr_surface* surface,
 		double scale) noexcept
@@ -30,15 +33,24 @@ std::unique_ptr<XwaylandSceneSurface> XwaylandSceneSurface::create(
 	if (!sceneSurface) {
 		return nullptr;
 	}
+	self->sceneSurface_ = sceneSurface;
 	self->buffer_ = sceneSurface->buffer;
 	self->buffer_->node.data = self.get();
 	self->buffer_->point_accepts_input = &XwaylandSceneSurface::acceptsInput;
-	// wl_signal_emit calls listeners in the order they were added, so this
-	// runs after wlr_scene_surface's own commit handler has set the
-	// destination size it is about to replace.
+	// Take over wlr_scene_surface's commit handler and call it from ours
+	// with the surface state in layout units (reconfigure()). Letting it run
+	// on its own would set the X11 pixel size first and the layout size
+	// right after, on every commit: two scene updates, one of them with a
+	// box `scale` times too large (extra damage, output enter/leave flicker,
+	// needless X11 restacking).
+	wl_listener& sceneCommit = sceneSurface->WLR_PRIVATE.surface_commit;
+	self->sceneCommit_ = sceneCommit.notify;
+	wl_list_remove(&sceneCommit.link);
+	// wlr_scene_surface removes the listener again when it is destroyed.
+	wl_list_init(&sceneCommit.link);
 	self->commitListener_.connect(surface->events.commit);
 	self->surfaceDestroyListener_.connect(surface->events.destroy);
-	self->apply();
+	self->reconfigure(nullptr);
 	return self;
 }
 
@@ -54,7 +66,7 @@ XwaylandSceneSurface::~XwaylandSceneSurface() {
 void XwaylandSceneSurface::setScale(double scale) {
 	if (scale <= 0.0 || scale == scale_) return;
 	scale_ = scale;
-	apply();
+	reconfigure(nullptr);
 }
 
 int XwaylandSceneSurface::width() const noexcept {
@@ -69,19 +81,34 @@ wlr_scene_node* XwaylandSceneSurface::node() const noexcept {
 	return buffer_ ? &buffer_->node : nullptr;
 }
 
-void XwaylandSceneSurface::apply() {
-	if (!buffer_ || !surface_) return;
-	const int width = this->width();
-	const int height = this->height();
-	if (width <= 0 || height <= 0) return;
-	wlr_scene_buffer_set_dest_size(buffer_, width, height);
-	if (scale_ == 1.0) {
-		wlr_scene_buffer_set_opaque_region(buffer_, &surface_->opaque_region);
+void XwaylandSceneSurface::reconfigure(void* data) {
+	if (!sceneSurface_ || !surface_ || !sceneCommit_) return;
+	wl_listener* listener = &sceneSurface_->WLR_PRIVATE.surface_commit;
+	wlr_surface_state& state = surface_->current;
+	if (scale_ == 1.0 || state.width <= 0 || state.height <= 0) {
+		sceneCommit_(listener, data);
 		return;
 	}
+	// wlroots' handler sizes the scene buffer from current.width/height,
+	// crops it to current.buffer_width/height (no viewport on Xwayland
+	// surfaces, buffer scale 1) and copies the opaque region. Hand it the
+	// layout-unit values for the duration of the call, then put the
+	// surface's own state back; nothing else runs in between.
+	const int width = state.width;
+	const int height = state.height;
+	const int bufferWidth = state.buffer_width;
+	const int bufferHeight = state.buffer_height;
+	const int layoutWidth = toLayout(width, scale_);
+	const int layoutHeight = toLayout(height, scale_);
+	state.width = layoutWidth;
+	state.height = layoutHeight;
+	state.buffer_width = std::min(bufferWidth,
+		static_cast<int>(std::lround(layoutWidth * scale_)));
+	state.buffer_height = std::min(bufferHeight,
+		static_cast<int>(std::lround(layoutHeight * scale_)));
 	// The scene clips the opaque region to the destination size, so it must
-	// be given in the same (layout) units. Shrink each opaque rectangle
-	// inwards: rounding outwards could hide what is behind the window.
+	// be in layout units too. Shrink each opaque rectangle inwards: rounding
+	// outwards could hide what is behind the window.
 	pixman_region32_t opaque;
 	pixman_region32_init(&opaque);
 	int count = 0;
@@ -97,8 +124,14 @@ void XwaylandSceneSurface::apply() {
 				static_cast<unsigned>(x2 - x1), static_cast<unsigned>(y2 - y1));
 		}
 	}
-	wlr_scene_buffer_set_opaque_region(buffer_, &opaque);
+	std::swap(surface_->opaque_region, opaque);
+	sceneCommit_(listener, data);
+	std::swap(surface_->opaque_region, opaque);
 	pixman_region32_fini(&opaque);
+	state.width = width;
+	state.height = height;
+	state.buffer_width = bufferWidth;
+	state.buffer_height = bufferHeight;
 }
 
 bool XwaylandSceneSurface::acceptsInput(wlr_scene_buffer* buffer,
@@ -113,8 +146,7 @@ bool XwaylandSceneSurface::acceptsInput(wlr_scene_buffer* buffer,
 }
 
 void XwaylandSceneSurface::handleCommit(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	SignalListener::owner<XwaylandSceneSurface>(listener).apply();
+	SignalListener::owner<XwaylandSceneSurface>(listener).reconfigure(data);
 }
 
 void XwaylandSceneSurface::handleSurfaceDestroy(wl_listener* listener,
@@ -125,6 +157,7 @@ void XwaylandSceneSurface::handleSurfaceDestroy(wl_listener* listener,
 	self.commitListener_.disconnect();
 	self.surfaceDestroyListener_.disconnect();
 	self.buffer_ = nullptr;
+	self.sceneSurface_ = nullptr;
 	self.surface_ = nullptr;
 }
 

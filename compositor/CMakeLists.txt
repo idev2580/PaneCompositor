@@ -15,6 +15,8 @@ pkg_check_modules(LIBUDEV REQUIRED IMPORTED_TARGET libudev)
 # compositor draws X11 title bars with cairo and pango.
 pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb xcb-ewmh xcb-icccm)
 pkg_check_modules(PANGOCAIRO REQUIRED IMPORTED_TARGET cairo pangocairo)
+# XwaylandSceneSurface builds pixman regions itself.
+pkg_check_modules(PIXMAN REQUIRED IMPORTED_TARGET pixman-1)
 pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
 pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
 pkg_check_modules(WAYLAND_SCANNER REQUIRED wayland-scanner)
@@ -53,6 +55,11 @@ foreach(include_dir IN LISTS WLROOTS_INCLUDE_DIRS)
 endforeach()
 if(NOT WLROOTS_HEADER_ROOT)
     message(FATAL_ERROR "Could not locate wlroots public headers")
+endif()
+
+if(NOT EXISTS "${WLROOTS_HEADER_ROOT}/wlr/xwayland/xwayland.h")
+    message(FATAL_ERROR "wlroots was built without Xwayland support "
+        "(wlr/xwayland/xwayland.h is missing)")
 endif()
 
 set(WLROOTS_CXX_COMPAT_DIR "${CMAKE_CURRENT_BINARY_DIR}/wlroots-cxx-compat")
@@ -125,6 +132,7 @@ add_executable(pane-compositor
     src/BusWait.cpp
     src/ShellDbus.cpp
     src/CairoBuffer.cpp
+    src/SceneSurfaceOrigin.cpp
     src/XwaylandManager.cpp
     src/XwaylandOutputs.cpp
     src/XwaylandSceneSurface.cpp
@@ -157,6 +165,7 @@ target_link_libraries(pane-compositor PRIVATE
     PkgConfig::WLROOTS
     PkgConfig::XCB
     PkgConfig::PANGOCAIRO
+    PkgConfig::PIXMAN
     PkgConfig::WAYLAND_SERVER
     PkgConfig::XKBCOMMON
     PkgConfig::SYSTEMD

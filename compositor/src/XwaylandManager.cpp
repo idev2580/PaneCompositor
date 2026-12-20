@@ -3,6 +3,7 @@
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
 #include "pane/XwaylandOutputs.hpp"
+#include "pane/XwaylandSceneSurface.hpp"
 #include "pane/XwaylandUnmanaged.hpp"
 #include "pane/XwaylandView.hpp"
 
@@ -71,6 +72,7 @@ bool XwaylandManager::initialize() {
 		wlr_log(WLR_ERROR, "Failed to create the Xwayland xdg-output global");
 		return false;
 	}
+	outputsGlobal_ = outputs_->global();
 	// Lazy: the Xwayland process starts when the first X11 client connects.
 	xwayland_ = wlr_xwayland_create(server_.display(), server_.compositor(),
 		true);
@@ -100,9 +102,12 @@ XwaylandManager::~XwaylandManager() {
 		xwayland_ = nullptr;
 	}
 	unmanaged_.clear();
-	wl_display_set_global_filter(server_.display(), nullptr, nullptr);
+	// Destroy the Xwayland-only global while the filter still hides it, so
+	// other clients get no global_remove for a global they never saw.
 	outputs_.reset();
+	outputsGlobal_ = nullptr;
 	if (xcursorManager_) wlr_xcursor_manager_destroy(xcursorManager_);
+	wl_display_set_global_filter(server_.display(), nullptr, nullptr);
 }
 
 const char* XwaylandManager::displayName() const noexcept {
@@ -160,6 +165,14 @@ int XwaylandManager::toX(double layout) const noexcept {
 
 double XwaylandManager::toLayout(int x) const noexcept {
 	return x / scale_;
+}
+
+int XwaylandManager::toLayoutSize(int x) const noexcept {
+	return XwaylandSceneSurface::toLayout(x, scale_);
+}
+
+bool XwaylandManager::isXwaylandSurface(wlr_surface* surface) noexcept {
+	return surface && wlr_xwayland_surface_try_from_wlr_surface(surface);
 }
 
 double XwaylandManager::inputScale(wlr_surface* surface) const noexcept {
@@ -235,7 +248,10 @@ void XwaylandManager::manage(wlr_xwayland_surface* surface) {
 
 void XwaylandManager::updateCursor() {
 	if (!xwayland_ || !xcursorManager_) return;
-	const auto scale = static_cast<float>(scale_);
+	// Rootless Xwayland shows cursor surfaces at buffer scale 1, so the
+	// image is drawn at its pixel size in layout units: load it at scale 1
+	// to match the size of Wayland cursors.
+	const float scale = 1.0F;
 	if (!wlr_xcursor_manager_load(xcursorManager_, scale)) return;
 	wlr_xcursor* cursor =
 		wlr_xcursor_manager_get_xcursor(xcursorManager_, "default", scale);
@@ -271,7 +287,7 @@ bool XwaylandManager::filterGlobal(const wl_client* client,
 	// Xwayland gets the scaled xdg-output (XwaylandOutputs) instead of
 	// wlroots' one; xwayland_shell_v1 is for Xwayland only, as wlroots'
 	// documentation asks.
-	if (self.outputs_ && global == self.outputs_->global()) return isXwayland;
+	if (self.outputsGlobal_ && global == self.outputsGlobal_) return isXwayland;
 	if (self.xwayland_ && self.xwayland_->shell_v1 &&
 			global == self.xwayland_->shell_v1->global) {
 		return isXwayland;

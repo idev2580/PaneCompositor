@@ -3,6 +3,7 @@
 #include "pane/DisplayModes.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
+#include "pane/XwaylandManager.hpp"
 
 #include <ctime>
 
@@ -162,6 +163,11 @@ bool Output::apply(const DisplayConfig& config) {
 	if (config.hasPosition) {
 		wlr_output_layout_add(server_.outputLayout(), wlrOutput_, config.x,
 			config.y);
+	}
+	if (config.hasEnabled) {
+		// The X11 scale follows the largest enabled output's scale, and the
+		// layout reports no change for enabling or disabling alone.
+		if (XwaylandManager* xwayland = server_.xwayland()) xwayland->refresh();
 	}
 	return true;
 }

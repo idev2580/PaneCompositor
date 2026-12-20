@@ -31,6 +31,7 @@ struct XwaylandOutputs::Item {
 	// re-runs its RandR update for every wl_output.done).
 	wlr_box sent{};
 	bool hasSent{};
+	bool namesSent{};
 };
 
 XwaylandOutputs::XwaylandOutputs(Server& server, double scale) noexcept
@@ -54,6 +55,10 @@ XwaylandOutputs::~XwaylandOutputs() {
 		if (item->wlOutput) wl_list_remove(&item->wlOutputDestroy.link);
 	}
 	items_.clear();
+	for (wl_resource* manager : managers_) {
+		wl_resource_set_user_data(manager, nullptr);
+	}
+	managers_.clear();
 	if (global_) wl_global_destroy(global_);
 }
 
@@ -88,7 +93,10 @@ void XwaylandOutputs::send(Item& item, bool initial) {
 	zxdg_output_v1_send_logical_position(item.xdgOutput, x, y);
 	zxdg_output_v1_send_logical_size(item.xdgOutput, width, height);
 	const int version = wl_resource_get_version(item.xdgOutput);
-	if (initial && version >= ZXDG_OUTPUT_V1_NAME_SINCE_VERSION) {
+	// Sent with the first geometry, which can come after the initial
+	// request when the output was not in the layout yet.
+	if (!item.namesSent && version >= ZXDG_OUTPUT_V1_NAME_SINCE_VERSION) {
+		item.namesSent = true;
 		zxdg_output_v1_send_name(item.xdgOutput, output->name);
 		if (output->description) {
 			zxdg_output_v1_send_description(item.xdgOutput,
@@ -127,7 +135,15 @@ void XwaylandOutputs::bind(wl_client* client, void* data,
 		wl_client_post_no_memory(client);
 		return;
 	}
-	wl_resource_set_implementation(resource, &impl, data, nullptr);
+	wl_resource_set_implementation(resource, &impl, data,
+		&XwaylandOutputs::handleManagerResourceDestroy);
+	static_cast<XwaylandOutputs*>(data)->managers_.push_back(resource);
+}
+
+void XwaylandOutputs::handleManagerResourceDestroy(wl_resource* resource) {
+	auto* self =
+		static_cast<XwaylandOutputs*>(wl_resource_get_user_data(resource));
+	if (self) self->managers_.remove(resource);
 }
 
 void XwaylandOutputs::handleManagerDestroy(wl_client* client,

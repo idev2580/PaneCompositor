@@ -109,6 +109,10 @@ private:
 	void placeFrame(const wlr_box& frame);
 	// Sends the current position and the given content size to X11.
 	void configureContent(int width, int height);
+	// Configures the X11 window at its scene position with a size in X11
+	// pixels.
+	void configureX(int width, int height);
+	[[nodiscard]] int xSpan(int start, int length) const noexcept;
 	void updateDecoration();
 	void updateTitleBar();
 	void setFullscreen(bool fullscreen);

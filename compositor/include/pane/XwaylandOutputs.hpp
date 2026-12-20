@@ -46,6 +46,7 @@ private:
 	static void bind(wl_client* client, void* data, std::uint32_t version,
 		std::uint32_t id);
 	static void handleManagerDestroy(wl_client* client, wl_resource* resource);
+	static void handleManagerResourceDestroy(wl_resource* resource);
 	static void handleGetXdgOutput(wl_client* client, wl_resource* resource,
 		std::uint32_t id, wl_resource* outputResource);
 	static void handleOutputDestroy(wl_client* client, wl_resource* resource);
@@ -56,6 +57,9 @@ private:
 	double scale_{1.0};
 	wl_global* global_{};
 	std::list<std::unique_ptr<Item>> items_;
+	// Bound manager resources: their user data points here until this
+	// object goes away.
+	std::list<wl_resource*> managers_;
 };
 
 } // namespace pane

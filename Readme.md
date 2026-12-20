@@ -63,7 +63,16 @@ sudo zypper install gcc-c++ cmake pkgconf-pkg-config wlroots-devel \
     wayland-devel libxkbcommon-devel qt6-declarative-devel \
     qt6-waylandclient-devel layer-shell-qt6-devel glib2-devel \
     kf6-networkmanager-qt-devel kf6-bluez-qt-devel libpulse-devel \
-    kf6-kirigami-devel libpolkit-qt6-1-devel qtkeychain-qt6-devel
+    kf6-kirigami-devel libpolkit-qt6-1-devel qtkeychain-qt6-devel \
+    libxcb-devel xcb-util-wm-devel libpixman-1-0-devel cairo-devel \
+    pango-devel wayland-protocols-devel
+```
+
+X11 apps run through Xwayland (`docs/design/Xwayland.md`), which is a
+runtime package:
+
+```sh
+sudo zypper install xwayland
 ```
 
 `pane-polkit-agent` is the session's polkit authentication agent: it shows

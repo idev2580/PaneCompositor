@@ -1,6 +1,7 @@
 #include "pane/Touch.hpp"
 
 #include "pane/Cursor.hpp"
+#include "pane/SceneSurfaceOrigin.hpp"
 #include "pane/Server.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
@@ -8,42 +9,6 @@
 #include "pane/XwaylandView.hpp"
 
 namespace pane {
-namespace {
-
-// Look up the original surface rather than hit-testing again: a contact stays
-// with the surface it started on, even outside its bounds or under another view.
-bool surfaceOrigin(wlr_scene_node& node, wlr_surface* surface,
-		double& x, double& y) {
-	if (!node.enabled) {
-		return false;
-	}
-	if (node.type == WLR_SCENE_NODE_BUFFER) {
-		auto* sceneSurface = wlr_scene_surface_try_from_buffer(
-			wlr_scene_buffer_from_node(&node));
-		if (!sceneSurface || sceneSurface->surface != surface) {
-			return false;
-		}
-		int nx = 0;
-		int ny = 0;
-		if (!wlr_scene_node_coords(&node, &nx, &ny)) {
-			return false;
-		}
-		x = nx;
-		y = ny;
-		return true;
-	}
-	if (node.type == WLR_SCENE_NODE_TREE) {
-		wlr_scene_node* child;
-		wl_list_for_each(child, &wlr_scene_tree_from_node(&node)->children, link) {
-			if (surfaceOrigin(*child, surface, x, y)) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-} // namespace
 
 Touch::Touch(Server& server, wlr_input_device* device) noexcept
 	: server_{server}, device_{device},
@@ -178,8 +143,11 @@ void Touch::handleMotion(wl_listener* listener, void* data) {
 	if (!point || !point->surface) {
 		return;
 	}
+	// Use the surface the contact started on rather than hit-testing again:
+	// a contact stays with it, even outside its bounds or under another view.
 	double ox = 0.0, oy = 0.0;
-	if (!surfaceOrigin(touch.server_.scene()->tree.node, point->surface, ox, oy)) {
+	if (!sceneSurfaceOrigin(touch.server_.scene()->tree.node, point->surface,
+			ox, oy)) {
 		wlr_seat_touch_notify_cancel(touch.server_.seat(), point->client);
 		return;
 	}
