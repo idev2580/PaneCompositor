@@ -5,6 +5,7 @@
 #include "pane/Server.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
+#include "pane/XwaylandManager.hpp"
 #include "pane/XwaylandTitleBar.hpp"
 #include "pane/XwaylandView.hpp"
 
@@ -96,6 +97,19 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 	wlr_log(WLR_DEBUG, "Touch down on %s at (%.3f,%.3f) -> layout (%.1f,%.1f) surface (%.1f,%.1f)%s",
 		touch.device_->name ? touch.device_->name : "(unnamed)", event.x,
 		event.y, lx, ly, sx, sy, surface ? "" : " (no surface)");
+	if (XwaylandManager* xwayland = touch.server_.xwayland();
+			xwayland && !XwaylandManager::isXwaylandSurface(surface)) {
+		// Same as Cursor::sendPressToXwaylandMenu(): an open X11 menu gets
+		// a touch outside every X11 window, so the app can close it.
+		double mx = 0.0;
+		double my = 0.0;
+		if (wlr_surface* menu = xwayland->outsidePressTarget(lx, ly, mx, my)) {
+			surface = menu;
+			sx = mx;
+			sy = my;
+			view = nullptr;
+		}
+	}
 	if (!surface) {
 		touch.beginTitleBarPoint(event.touch_id, lx, ly);
 		return;

@@ -55,8 +55,25 @@ private Q_SLOTS:
             extra.write("[Desktop Entry]\nType=Application\nName=" + name.toUtf8() +
                 "\nCategories=Utility;\nExec=" + executable.fileName().toUtf8() + "\n");
         }
+        // X11 apps: matched by StartupWMClass or a reverse-DNS file name.
+        QFile wmClassEntry{directory.filePath("applications/legacy-tool.desktop")};
+        QVERIFY(wmClassEntry.open(QIODevice::WriteOnly));
+        wmClassEntry.write("[Desktop Entry]\nType=Application\nName=Legacy Tool\n"
+            "StartupWMClass=LegacyToolWindow\nExec=" + executable.fileName().toUtf8() + "\n");
+        wmClassEntry.close();
+        QFile reverseDnsEntry{directory.filePath("applications/org.example.calc.desktop")};
+        QVERIFY(reverseDnsEntry.open(QIODevice::WriteOnly));
+        reverseDnsEntry.write("[Desktop Entry]\nType=Application\nName=Example Calc\nExec=" +
+            executable.fileName().toUtf8() + "\n");
+        reverseDnsEntry.close();
         pane::shell::ApplicationModel model;
-        QCOMPARE(model.rowCount(), 4);
+        QCOMPARE(model.rowCount(), 6);
+        QCOMPARE(model.application("legacytoolwindow").value("appId").toString(),
+            QString{"legacy-tool.desktop"});
+        QCOMPARE(model.application("calc").value("appId").toString(),
+            QString{"org.example.calc.desktop"});
+        QCOMPARE(model.application("unknown-x11-class").value("iconName").toString(),
+            QString{"application-x-executable"});
         QCOMPARE(model.data(model.index(0), Qt::DisplayRole).toString(), QString{"0AD"});
         QCOMPARE(model.data(model.index(0), Qt::UserRole + 5).toString(), QString{"#"});
         QStringList sections;

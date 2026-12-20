@@ -96,6 +96,9 @@ private:
 	void processMotion(std::uint32_t timeMsec);
 	void updateMaximizePreview();
 	void finishInteractive();
+	// Points the seat at an open X11 menu when a press lands outside every
+	// X11 window. True when it did.
+	bool sendPressToXwaylandMenu();
 	static void handleMotion(wl_listener* listener, void* data);
 	static void handleMotionAbsolute(wl_listener* listener, void* data);
 	static void handleButton(wl_listener* listener, void* data);

@@ -136,7 +136,13 @@ wlr_surface* XwaylandView::surface() const noexcept {
 }
 
 wlr_box XwaylandView::geometry() const noexcept {
-	return {0, 0, contentWidth(), contentHeight() + titleHeight()};
+	return {0, 0, frameWidth(), contentHeight() + titleHeight()};
+}
+
+int XwaylandView::frameWidth() const noexcept {
+	return titleHeight() > 0
+		? std::max(contentWidth(), XwaylandTitleBar::minimumWidth)
+		: contentWidth();
 }
 
 const char* XwaylandView::title() const noexcept {
@@ -203,7 +209,13 @@ void XwaylandView::placeFrame(const wlr_box& frame) {
 }
 
 void XwaylandView::requestSize(int width, int height) {
-	const int layoutWidth = std::max(1, width);
+	int layoutWidth = std::max(1, width);
+	// A frame width up to the title bar minimum is title bar overhang, not
+	// window width (geometry() reports the wider of the two).
+	if (titleHeight() > 0 && layoutWidth <= XwaylandTitleBar::minimumWidth &&
+			layoutWidth > contentWidth()) {
+		layoutWidth = contentWidth();
+	}
 	const int layoutHeight = std::max(1, height - titleHeight());
 	// Keep the X11 size of a dimension the grab did not change, so a
 	// one-sided resize does not nudge the other side by a rounding pixel.
@@ -334,6 +346,9 @@ void XwaylandView::maximize(wlr_output* output) {
 		wlr_box frame = geometry();
 		frame.x = sceneTree_->node.x;
 		frame.y = sceneTree_->node.y;
+		// placeFrame() sizes the X11 window to the frame width: keep the
+		// window's own width, not a wider minimum title bar.
+		frame.width = contentWidth();
 		restoreGeometry_ = frame;
 	}
 	if (server_.cursor().grabbedView() == this) {
@@ -386,6 +401,7 @@ void XwaylandView::setFullscreen(bool fullscreen) {
 		wlr_box frame = geometry();
 		frame.x = sceneTree_->node.x;
 		frame.y = sceneTree_->node.y;
+		frame.width = contentWidth();
 		fullscreenRestore_ = frame;
 		wlr_output* output = currentOutput();
 		fullscreen_ = true;
@@ -576,7 +592,7 @@ void XwaylandView::updateTitleBar() {
 	if (!titleBar_) return;
 	titleBar_->setEnabled(!fullscreen_);
 	const char* text = title();
-	titleBar_->update(contentWidth(), text ? text : "", active_, maximized_,
+	titleBar_->update(frameWidth(), text ? text : "", active_, maximized_,
 		manager_.outputScale());
 }
 

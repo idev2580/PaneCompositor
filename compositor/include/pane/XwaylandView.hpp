@@ -113,6 +113,9 @@ private:
 	// pixels.
 	void configureX(int width, int height);
 	[[nodiscard]] int xSpan(int start, int length) const noexcept;
+	// Width of the window with its title bar, which can be wider than the
+	// X11 window (XwaylandTitleBar::minimumWidth).
+	[[nodiscard]] int frameWidth() const noexcept;
 	void updateDecoration();
 	void updateTitleBar();
 	void setFullscreen(bool fullscreen);

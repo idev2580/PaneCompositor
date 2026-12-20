@@ -106,6 +106,20 @@ void XwaylandUnmanaged::onMap() {
 	}
 }
 
+bool XwaylandUnmanaged::takesOutsidePress() const noexcept {
+	if (!mapped_ || !xsurface_ || !xsurface_->surface) return false;
+	for (const auto type : {WLR_XWAYLAND_NET_WM_WINDOW_TYPE_TOOLTIP,
+			WLR_XWAYLAND_NET_WM_WINDOW_TYPE_NOTIFICATION,
+			WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DND}) {
+		if (wlr_xwayland_surface_has_window_type(xsurface_, type)) return false;
+	}
+	return true;
+}
+
+wlr_surface* XwaylandUnmanaged::surface() const noexcept {
+	return xsurface_ ? xsurface_->surface : nullptr;
+}
+
 void XwaylandUnmanaged::onUnmap() {
 	if (!mapped_) return;
 	mapped_ = false;

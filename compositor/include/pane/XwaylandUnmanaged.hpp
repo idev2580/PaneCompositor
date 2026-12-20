@@ -5,6 +5,7 @@
 #include <memory>
 
 struct wlr_scene_tree;
+struct wlr_surface;
 struct wlr_xwayland_surface;
 
 namespace pane {
@@ -29,6 +30,12 @@ public:
 		return xsurface_;
 	}
 	void handleScaleChange();
+	// True while this is a mapped menu-like window (not a tooltip,
+	// notification or drag icon). X11 apps hold a pointer grab while a
+	// menu is open and close it when the click lands outside it.
+	[[nodiscard]] bool takesOutsidePress() const noexcept;
+	[[nodiscard]] wlr_surface* surface() const noexcept;
+	[[nodiscard]] wlr_scene_tree* tree() const noexcept { return tree_; }
 
 private:
 	XwaylandUnmanaged(Server& server, XwaylandManager& manager,

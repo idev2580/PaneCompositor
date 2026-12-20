@@ -171,6 +171,25 @@ int XwaylandManager::toLayoutSize(int x) const noexcept {
 	return XwaylandSceneSurface::toLayout(x, scale_);
 }
 
+wlr_surface* XwaylandManager::outsidePressTarget(double lx, double ly,
+		double& sx, double& sy) const {
+	// The topmost one: the last child of the unmanaged tree.
+	wlr_scene_node* node = nullptr;
+	wl_list_for_each_reverse(node, &server_.unmanagedTree()->children, link) {
+		for (const auto& unmanaged : unmanaged_) {
+			if (&unmanaged->tree()->node != node) continue;
+			if (!unmanaged->takesOutsidePress()) break;
+			int nx = 0;
+			int ny = 0;
+			if (!wlr_scene_node_coords(node, &nx, &ny)) break;
+			sx = (lx - nx) * scale_;
+			sy = (ly - ny) * scale_;
+			return unmanaged->surface();
+		}
+	}
+	return nullptr;
+}
+
 bool XwaylandManager::isXwaylandSurface(wlr_surface* surface) noexcept {
 	return surface && wlr_xwayland_surface_try_from_wlr_surface(surface);
 }

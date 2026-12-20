@@ -163,6 +163,27 @@ void Cursor::forgetTitleBarView(const XwaylandView* view) noexcept {
 	});
 }
 
+bool Cursor::sendPressToXwaylandMenu() {
+	XwaylandManager* xwayland = server_.xwayland();
+	if (!xwayland) return false;
+	wlr_surface* hit = nullptr;
+	double hx = 0.0;
+	double hy = 0.0;
+	viewAt(cursor_->x, cursor_->y, hit, hx, hy);
+	if (XwaylandManager::isXwaylandSurface(hit)) return false;
+	double sx = 0.0;
+	double sy = 0.0;
+	wlr_surface* menu = xwayland->outsidePressTarget(cursor_->x, cursor_->y,
+		sx, sy);
+	if (!menu) return false;
+	// The press (and, through the X11 implicit grab in processMotion, its
+	// release) goes to the menu at a point outside it: the X11 app sees a
+	// click outside its menu and closes it, like on an X11 desktop. The
+	// click is not passed on to what is under it.
+	wlr_seat_pointer_notify_enter(server_.seat(), menu, sx, sy);
+	return true;
+}
+
 void Cursor::processMotion(std::uint32_t timeMsec) {
 	if (mode_ == CursorMode::Move) {
 		if (restorePending_) {
@@ -399,6 +420,13 @@ void Cursor::handleButton(wl_listener* listener, void* data) {
 	auto* event = static_cast<wlr_pointer_button_event*>(data);
 	const bool pressed = event->state == WL_POINTER_BUTTON_STATE_PRESSED;
 	if (pressed) cursor.lastPressedButton_ = event->button;
+	if (pressed && cursor.mode_ == CursorMode::Passthrough &&
+			cursor.server_.seat()->pointer_state.button_count == 0 &&
+			cursor.sendPressToXwaylandMenu()) {
+		wlr_seat_pointer_notify_button(cursor.server_.seat(), event->time_msec,
+			event->button, event->state);
+		return;
+	}
 	XwaylandTitleBar::Part part = XwaylandTitleBar::Part::None;
 	XwaylandView* titleBarView = cursor.mode_ == CursorMode::Passthrough
 		? cursor.titleBarAt(cursor.cursor_->x, cursor.cursor_->y, part)

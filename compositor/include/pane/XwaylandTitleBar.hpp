@@ -17,6 +17,10 @@ public:
 	// Layout pixels. Large enough to be dragged and tapped by a finger.
 	static constexpr int height = 40;
 	static constexpr int buttonWidth = 48;
+	// The bar is never narrower than its three buttons plus a drag area
+	// of the same width, even over a narrower window (it then sticks out
+	// on the right), so every window can still be moved and closed.
+	static constexpr int minimumWidth = 4 * buttonWidth;
 
 	enum class Part {
 		None,

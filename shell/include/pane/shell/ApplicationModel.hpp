@@ -51,6 +51,9 @@ private:
         QString iconName;
         QString iconSource;
         QStringList categories;
+        // StartupWMClass: the X11 WM_CLASS of the app's windows, when it
+        // does not match the desktop file name.
+        QString startupWmClass;
     };
     void filter();
     bool launchEntry(const Entry& entry);

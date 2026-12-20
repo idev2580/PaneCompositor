@@ -63,6 +63,13 @@ public:
 	// An X11 size in layout pixels, the same way XwaylandSceneSurface sizes
 	// the window on screen.
 	[[nodiscard]] int toLayoutSize(int x) const noexcept;
+	// The open X11 menu that a press at (lx, ly) outside every X11 window
+	// goes to, with (sx, sy) set to the press in that menu's X11 pixels
+	// (outside its bounds). X11 has no way to see a click on a Wayland
+	// window or the desktop, so without this an open X11 menu would never
+	// close on an outside click. nullptr when no menu is open.
+	[[nodiscard]] wlr_surface* outsidePressTarget(double lx, double ly,
+		double& sx, double& sy) const;
 	[[nodiscard]] static bool isXwaylandSurface(wlr_surface* surface) noexcept;
 	// False for override-redirect windows that should not get keyboard
 	// focus (wlr_xwayland_surface_override_redirect_wants_focus).
