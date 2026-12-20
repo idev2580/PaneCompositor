@@ -117,7 +117,10 @@ Kirigami.ScrollablePage {
             }
         }
         Label {
+            // FormLayout sizes its column from implicit widths: an
+            // unbounded wrapping label grows past the page and is cut off.
             Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
             wrapMode: Text.Wrap
             font.italic: true
             text: qsTr("System default leaves the event to systemd-logind (usually power off for the button and suspend for the lid). Opening the lid turns the screen back on. Screens turned off by the power button or after no input come back on with any touch, mouse or key input.")
