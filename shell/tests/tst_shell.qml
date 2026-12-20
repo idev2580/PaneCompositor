@@ -1021,8 +1021,13 @@ TestCase {
         verify(glyph !== null)
         verify(glyph.visible)
         verify(glyph.width >= 16 && glyph.height >= 16)
-        const shot = grabImage(glyph)
-        const mid = shot.pixel(Math.floor(glyph.width / 2), Math.floor(glyph.height / 2))
+        // grabImage(item) crops by the item's parent-relative x/y, so grab
+        // the whole launcher window and read the glyph's centre mapped
+        // into it.
+        const root = shell.launcher.contentItem
+        const shot = grabImage(root)
+        const p = glyph.mapToItem(root, glyph.width / 2, glyph.height / 2)
+        const mid = shot.pixel(Math.floor(p.x), Math.floor(p.y))
         verify(mid.r > 0.9 && mid.g > 0.9 && mid.b > 0.9)
         // The button sits in the middle of the zone.
         const centre = button.mapToItem(zone, button.width / 2, button.height / 2)
