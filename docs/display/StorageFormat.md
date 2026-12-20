@@ -31,7 +31,22 @@
         }
     },
     "inputs": {
-        "tap_to_click": true
+        "tap_to_click": true,
+        "virtual_keyboard": "/usr/share/applications/org.fcitx.Fcitx5.desktop",
+        "osk_mode": "auto",
+        "key_remaps": {
+            "RALT": "Hangul"
+        }
+    },
+    "shell": {
+        "bar_position": "top",
+        "bar_monitors": "primary",
+        "color_scheme": "dark",
+        "main_color": "purple",
+        "wallpaper_type": "color",
+        "wallpaper_path": "",
+        "wallpaper_color": "#17122b",
+        "wallpaper_fit": "cover"
     },
     "xwayland": {
         "scale_apps": false
@@ -50,7 +65,8 @@
 | `primary` | 문자열 | 메인 모니터 ID. `""`면 미지정. 구버전 커넥터 이름이 남아 있으면 연결 시 ID로 변환한다 |
 | `monitors` | 객체 | 키=모니터 ID, 값=아래 모니터 항목 |
 | `outputs` | 객체 | 미마이그레이션 구버전 항목만 보관. 키=커넥터 이름. 해당 커넥터가 연결되면 `monitors`로 옮기고(위치 제외) 삭제한다 |
-| `inputs` | 객체 | 전역 입력 정책. `tap_to_click`(불리언, 없으면 `true`) |
+| `inputs` | 객체 | 전역 입력 정책. `tap_to_click`(불리언, 기본 `true`), `virtual_keyboard`(문자열, `.desktop` 경로), `osk_mode`(문자열, `"disabled"`/`"auto"`/`"enabled"`/`"pinned"`, 기본 `"auto"`), `key_remaps`(객체, 물리 키코드→XKB 키심 맵) |
+| `shell` | 객체 | 전역 셸 정책. `bar_position`, `bar_monitors`, `color_scheme`, `main_color`, `wallpaper_type`(`"color"`/`"image"`), `wallpaper_path`, `wallpaper_color`(`"#rrggbb"`), `wallpaper_fit`(`"cover"`/`"contain"`/`"stretch"`/`"center"`/`"tile"`) |
 | `xwayland` | 객체 | X11 앱 정책. `scale_apps`(불리언, 없으면 `false`): 배율이 걸린 화면에서 X11 앱을 키울지. [설계 문서 X4](../design/Xwayland.md) |
 | `brightness` | 객체 | 키=모니터 ID, 값=밝기 0.0–1.0. `monitors` 항목이 아닌 별도 섹션이다 (`monitors` 항목은 컴포지터 `ApplyOutput`으로 전달되는데 컴포지터는 모르는 키를 거부한다). [설계 문서 D5](../design/ControlPanel.md) |
 

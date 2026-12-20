@@ -20,9 +20,44 @@
   (1핑거=좌클릭, 2핑거=우클릭 LRM 맵). 항상 `true`.
 - 적용 후 `TapToClickChanged`를 방출한다.
 
+### GetVirtualKeyboard / SetVirtualKeyboard
+
+- 시그니처: `GetVirtualKeyboard() → s`, `SetVirtualKeyboard(s desktopPath) → b`
+- `X-KDE-Wayland-VirtualKeyboard=true`가 선언된 `.desktop` 파일 경로(`""` = 없음)를 조회하거나 해당 입력기 프로세스를 실행/전환/중지한다.
+
+### GetOskMode / SetOskMode / GetOskVisible / GetHasPhysicalKeyboard
+
+- 시그니처: `GetOskMode() → s`, `SetOskMode(s mode) → b`, `GetOskVisible() → b`, `GetHasPhysicalKeyboard() → b`
+- OSK 모드(`"disabled"` / `"auto"` / `"enabled"` / `"pinned"`, 기본 `"auto"`), 현재 OSK 표시 여부, 물리 키보드 연결 여부를 조회/변경한다.
+
+### GetKeyRemaps / SetKeyRemaps
+
+- 시그니처: `GetKeyRemaps() → a{sv}`, `SetKeyRemaps(a{sv} remaps) → b`
+- 물리 키보드 XKB 키 리매핑 맵(예: `{"RALT": "Hangul"}`)을 조회하거나 모든 물리 키보드와 활성 IME `keyboard_grab`에 즉시 적용한다. 유효하지 않은 키코드명 또는 키심 이름이 포함되면 `false`를 반환한다.
+
 ## 시그널
 
 ### TapToClickChanged
 
 - 시그니처: `TapToClickChanged()`
 - `SetTapToClick`으로 값이 바뀔 때마다 방출한다.
+
+### VirtualKeyboardChanged
+
+- 시그니처: `VirtualKeyboardChanged()`
+- `SetVirtualKeyboard`로 입력기가 바뀔 때마다 방출한다.
+
+### OskModeChanged / OskVisibleChanged / HasPhysicalKeyboardChanged
+
+- 시그니처: `OskModeChanged()`, `OskVisibleChanged(b visible)`, `HasPhysicalKeyboardChanged(b present)`
+- OSK 모드·표시 여부·물리 키보드 연결 상태가 바뀔 때 방출한다. `pane-osk`는 `OskVisibleChanged`를 구독해 표시/숨김을 전환한다.
+
+### KeyRemapsChanged
+
+- 시그니처: `KeyRemapsChanged()`
+- `SetKeyRemaps`가 성공했을 때 방출한다.
+
+### MediaKey
+
+- 시그니처: `MediaKey(s action)`
+- 볼륨/밝기 미디어 키가 눌렸을 때 방출한다 (`"volume_up"`, `"volume_down"`, `"volume_mute"`, `"brightness_up"`, `"brightness_down"`). `settings-daemon`이 구독해 5% 단위로 오디오/밝기를 조절한다.

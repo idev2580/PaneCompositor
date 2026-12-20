@@ -20,8 +20,24 @@
 - 순서: JSON 저장 먼저, 컴포지터에 적용 요청.
 - 반환: 컴포지터 적용 성공 시 `true`. 성공하면 `TapToClickChanged`를 방출한다.
 
+### GetVirtualKeyboard / SetVirtualKeyboard / ListVirtualKeyboards
+
+- 시그니처: `GetVirtualKeyboard() → s`, `SetVirtualKeyboard(s desktopPath) → b`, `ListVirtualKeyboards() → aa{sv}`
+- 설치된 `X-KDE-Wayland-VirtualKeyboard=true` `.desktop` 목록(`id`, `name`)을 조회하고, 선택된 입력기를 JSON `inputs.virtual_keyboard`에 저장 후 컴포지터에 적용한다.
+
+### GetOskMode / SetOskMode / GetHasPhysicalKeyboard
+
+- 시그니처: `GetOskMode() → s`, `SetOskMode(s mode) → b`, `GetHasPhysicalKeyboard() → b`
+- OSK 모드(`"disabled"` / `"auto"` / `"enabled"` / `"pinned"`, 기본 `"auto"`)를 JSON `inputs.osk_mode`에 저장하고 컴포지터에 적용한다.
+
+### GetKeyRemaps / SetKeyRemaps
+
+- 시그니처: `GetKeyRemaps() → a{sv}`, `SetKeyRemaps(a{sv} remaps) → b`
+- 물리 키보드 키 리매핑 맵을 컴포지터에 적용하고 성공 시 JSON `inputs.key_remaps`에 저장한다.
+
 ## 시그널
 
-### TapToClickChanged
+### TapToClickChanged / VirtualKeyboardChanged / OskModeChanged / HasPhysicalKeyboardChanged / KeyRemapsChanged
 
+- 시그니처: `TapToClickChanged()`, `VirtualKeyboardChanged()`, `OskModeChanged()`, `HasPhysicalKeyboardChanged(b present)`, `KeyRemapsChanged()`
 - 컴포지터 신호를 그대로 전달(프록시)한다.
