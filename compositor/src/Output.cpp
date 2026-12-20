@@ -16,12 +16,12 @@ Output::Output(Server& server, wlr_output* wlrOutput) noexcept
 	  destroyListener_{this, &Output::handleDestroy} {}
 
 std::unique_ptr<Output> Output::create(Server& server, wlr_output* wlrOutput,
-	bool startOff) {
+	bool startOff, const DisplayConfig& restore) {
 	auto output = std::unique_ptr<Output>{new Output{server, wlrOutput}};
-	return output->initialize(startOff) ? std::move(output) : nullptr;
+	return output->initialize(startOff, restore) ? std::move(output) : nullptr;
 }
 
-bool Output::initialize(bool startOff) {
+bool Output::initialize(bool startOff, const DisplayConfig& restore) {
 	if (!wlr_output_init_render(wlrOutput_, server_.allocator(),
 			server_.renderer())) {
 		return false;
@@ -29,9 +29,22 @@ bool Output::initialize(bool startOff) {
 	wlr_output_mode* preferred = wlr_output_preferred_mode(wlrOutput_);
 	wlr_output_state state;
 	wlr_output_state_init(&state);
-	wlr_output_state_set_enabled(&state, true);
-	if (preferred) {
-		wlr_output_state_set_mode(&state, preferred);
+	// Restore before adding the output to the layout. Otherwise clients see
+	// the preferred mode at scale 1 until the settings daemon catches up.
+	bool restoring = restore.hasEnabled;
+	if (restoring) {
+		fillState(state, restore);
+		if (!wlr_output_test_state(wlrOutput_, &state)) {
+			wlr_log(WLR_ERROR, "Rejected session mode for %s, using preferred mode",
+				wlrOutput_->name);
+			wlr_output_state_finish(&state);
+			wlr_output_state_init(&state);
+			restoring = false;
+		}
+	}
+	if (!restoring) {
+		wlr_output_state_set_enabled(&state, true);
+		if (preferred) wlr_output_state_set_mode(&state, preferred);
 	}
 	// Plugged in while the screens are off: keep it dark from the start
 	// and enable it with the preferred mode when the screens come on.
@@ -47,7 +60,8 @@ bool Output::initialize(bool startOff) {
 	}
 	if (startDark) {
 		screenOff_ = true;
-		configuredEnabled_ = true;
+		configuredEnabled_ = !restoring || restore.enabled;
+		if (restoring) mergePending(restore);
 		savedMode_ = preferred;
 		savedWidth_ = preferred->width;
 		savedHeight_ = preferred->height;
@@ -58,8 +72,9 @@ bool Output::initialize(bool startOff) {
 	if (!sceneOutput_) {
 		return false;
 	}
-	auto* layoutOutput = wlr_output_layout_add_auto(server_.outputLayout(),
-		wlrOutput_);
+	auto* layoutOutput = restore.hasPosition
+		? wlr_output_layout_add(server_.outputLayout(), wlrOutput_, restore.x, restore.y)
+		: wlr_output_layout_add_auto(server_.outputLayout(), wlrOutput_);
 	if (!layoutOutput) {
 		return false;
 	}

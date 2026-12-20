@@ -61,6 +61,7 @@ PanelWindow {
             objectName: "controlPages"
             anchors.fill: parent
             anchors.margins: 18
+            clip: true
             initialItem: mainPage
             // Back to the main page: a question kept waiting may be shown.
             onCurrentItemChanged: panel.pageChanged()
@@ -94,6 +95,7 @@ PanelWindow {
             }
             GridLayout {
                 columns: 2
+                uniformCellWidths: true
                 Layout.fillWidth: true
                 RowLayout {
                     Layout.fillWidth: true
@@ -126,8 +128,10 @@ PanelWindow {
                             Label {
                                 objectName: "wifiDetail"
                                 Layout.fillWidth: true
+                                Layout.preferredWidth: 0
                                 horizontalAlignment: Text.AlignHCenter
-                                visible: text !== ""
+                                textFormat: Text.PlainText
+                                maximumLineCount: 1
                                 elide: Text.ElideRight
                                 font.pixelSize: 11
                                 text: wifiToggle.detail
@@ -190,8 +194,11 @@ PanelWindow {
                             Label {
                                 objectName: "bluetoothDetail"
                                 Layout.fillWidth: true
+                                Layout.preferredWidth: 0
                                 horizontalAlignment: Text.AlignHCenter
-                                visible: text !== ""
+                                textFormat: Text.PlainText
+                                maximumLineCount: 1
+                                elide: Text.ElideRight
                                 font.pixelSize: 11
                                 text: bluetoothToggle.detail
                                 color: bluetoothToggle.checked ? bluetoothToggle.palette.brightText : bluetoothToggle.palette.buttonText

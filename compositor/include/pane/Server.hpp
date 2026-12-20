@@ -2,6 +2,7 @@
 
 #include "pane/MainColor.hpp"
 #include "pane/SignalListener.hpp"
+#include "pane/SessionOutput.hpp"
 #include "pane/TouchMapping.hpp"
 #include "pane/TouchPointTracker.hpp"
 #include "pane/TouchPressRing.hpp"
@@ -273,6 +274,7 @@ private:
 	static bool filterGlobal(const wl_client* client, const wl_global* global,
 		void* data);
 	static void handleOutputLayoutChange(wl_listener* listener, void* data);
+	static void saveSessionOutputs(wl_listener* listener, void* data);
 	static void handleSessionActive(wl_listener* listener, void* data);
 	static void handleNewOutput(wl_listener* listener, void* data);
 	static void handleNewInput(wl_listener* listener, void* data);
@@ -359,6 +361,8 @@ private:
 	SignalListener newPopupListener_;
 	SignalListener newLayerSurfaceListener_;
 	SignalListener requestSelectionListener_;
+	std::vector<SessionOutput> sessionOutputs_;
+	SignalListener saveSessionOutputsListener_;
 	SignalListener sessionActiveListener_;
 };
 

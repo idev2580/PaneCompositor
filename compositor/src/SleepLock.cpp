@@ -1,5 +1,6 @@
 #include "pane/SleepLock.hpp"
 
+#include "pane/PowerManager.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
 
@@ -159,6 +160,7 @@ int SleepLock::handlePrepareForSleep(sd_bus_message* message, void* userdata,
 		}
 	} else {
 		self.takeInhibitor();
+		self.server_.powerManager().resumeFromSleep();
 	}
 	return 0;
 }

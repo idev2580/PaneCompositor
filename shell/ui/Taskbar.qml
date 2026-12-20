@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 Item {
     id: taskbar
@@ -14,32 +15,30 @@ Item {
     function menuY(buttonHeight, menuHeight) { return positionTop ? buttonHeight : -menuHeight }
     signal windowsRequested(string appId)
     Button {
+        id: activityButton
         objectName: "activeAppsButton"
         visible: taskbar.portrait
         anchors.verticalCenter: parent.verticalCenter
-        // Compositor icon (assets/compositor-icon.svg), no text (D50).
+        text: qsTr("Activity")
         Accessible.name: qsTr("Active windows")
         onClicked: taskbar.windowsRequested("")
-        contentItem: Item {
-            implicitWidth: 24
-            implicitHeight: 24
+        contentItem: RowLayout {
             Image {
                 objectName: "activeAppsIcon"
-                anchors.fill: parent
                 source: "icons/compositor-icon.svg"
                 sourceSize: Qt.size(24, 24)
                 fillMode: Image.PreserveAspectFit
             }
-        }
-        // Window count, kept from the former "ActiveApps (N)" label, in the
-        // corner like the taskbar's own count.
-        Label {
-            objectName: "activeAppsCount"
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: 2
-            text: taskbar.windows.windows.length
-            font.pixelSize: 11
+            Label {
+                text: activityButton.text
+                color: activityButton.palette.buttonText
+            }
+            Label {
+                objectName: "activeAppsCount"
+                text: taskbar.windows.windows.length
+                color: activityButton.palette.buttonText
+                font.pixelSize: 11
+            }
         }
     }
     ListView {

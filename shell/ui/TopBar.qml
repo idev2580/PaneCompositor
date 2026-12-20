@@ -37,16 +37,15 @@ PanelWindow {
         anchors.rightMargin: 8
         spacing: 8
         Button {
+            id: launcherButton
             objectName: "launcherButton"
-            Accessible.name: qsTr("Apps")
+            text: qsTr("Apps")
             onClicked: bar.launcherRequested()
-            contentItem: Item {
-                implicitWidth: appsIcon.implicitWidth
-                implicitHeight: appsIcon.implicitHeight
-                AppsIcon {
-                    id: appsIcon
-                    anchors.centerIn: parent
-                    color: bar.palette.buttonText
+            contentItem: RowLayout {
+                AppsIcon { color: launcherButton.palette.buttonText }
+                Label {
+                    text: launcherButton.text
+                    color: launcherButton.palette.buttonText
                 }
             }
         }

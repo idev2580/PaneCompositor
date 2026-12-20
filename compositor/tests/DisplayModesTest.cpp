@@ -1,5 +1,7 @@
 #include "pane/DisplayModes.hpp"
 #include "pane/Wlroots.hpp"
+#include "pane/SessionOutput.hpp"
+#include "pane/SignalListener.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -75,9 +77,52 @@ void checkCurrentModeReport() {
 	assert(pane::withCurrentModeReport({}, 1280, 0, 0).empty());
 }
 
+void checkSessionOutput() {
+	pane::SessionOutput saved{
+		.info = {.name = "DP-1", .make = "Pane", .model = "Panel",
+			.serial = "123", .width = 2560, .height = 1600, .refresh = 59950,
+			.scale = 1.75, .transform = 1, .x = -915, .y = 150, .enabled = true}
+	};
+	assert(saved.matches("DP-1", "Pane", "Panel", "123"));
+	assert(!saved.matches("DP-1", "Pane", "Panel", "456"));
+	assert(!saved.matches("DP-2", "Pane", "Panel", "123"));
+	const auto config = saved.config();
+	assert(config.hasMode && config.width == 2560 && config.height == 1600);
+	assert(config.refresh == 59950 && config.hasScale && config.scale == 1.75);
+	assert(config.hasPosition && config.x == -915 && config.y == 150);
+	assert(config.hasTransform && config.transform == 1);
+	saved.automatic = true;
+	saved.info.enabled = false;
+	const auto disabled = saved.config();
+	assert(disabled.hasEnabled && !disabled.enabled && !disabled.hasMode);
+	assert(!disabled.hasPosition);
+}
+
+void checkSessionListenerOrder() {
+	wl_signal signal;
+	wl_signal_init(&signal);
+	std::string order;
+	pane::SignalListener drm{&order, [](wl_listener* listener, void*) {
+		pane::SignalListener::owner<std::string>(listener) += "drm ";
+	}};
+	pane::SignalListener save{&order, [](wl_listener* listener, void*) {
+		pane::SignalListener::owner<std::string>(listener) += "save ";
+	}};
+	pane::SignalListener finish{&order, [](wl_listener* listener, void*) {
+		pane::SignalListener::owner<std::string>(listener) += "finish ";
+	}};
+	drm.connect(signal);
+	save.connectFirst(signal);
+	finish.connect(signal);
+	wl_signal_emit_mutable(&signal, nullptr);
+	assert(order == "save drm finish ");
+}
+
 } // namespace
 
 int main() {
+	checkSessionOutput();
+	checkSessionListenerOrder();
 	checkCollectModes();
 	checkCurrentModeReport();
 	std::puts("pane-display-modes: all checks passed");

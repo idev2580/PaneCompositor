@@ -293,6 +293,7 @@ TestCase {
     function test_controlPanelWifiPage() {
         shell.toggleControls()
         const pages = findChild(shell.controls, "controlPages")
+        verify(pages.clip)
         findChild(shell.controls, "wifiPageButton").clicked()
         tryCompare(pages, "depth", 2)
         compare(network.calls[network.calls.length - 1], "scan")
@@ -675,6 +676,31 @@ TestCase {
         network.activeStrength = 0
         bluetooth.connectedCount = 0
     }
+    function test_wifiNameKeepsToggleSizes() {
+        shell.toggleControls()
+        const wifi = findChild(shell.controls, "wifiToggle")
+        const bt = findChild(shell.controls, "bluetoothToggle")
+        const detail = findChild(wifi, "wifiDetail")
+        waitForRendering(wifi)
+        const width = wifi.width
+        const height = wifi.height
+        const otherWidth = bt.width
+        try {
+            network.activeSsid = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+            for (const state of ["connecting", "connected"]) {
+                network.activeState = state
+                waitForRendering(wifi)
+                verify(detail.truncated)
+                compare(wifi.width, width)
+                compare(wifi.height, height)
+                compare(bt.width, otherWidth)
+                compare(bt.height, height)
+            }
+        } finally {
+            network.activeState = "disconnected"
+            network.activeSsid = ""
+        }
+    }
     function test_panelsAreMutuallyExclusive() {
         toggleLauncher()
         verify(shell.launcher.visible)
@@ -700,9 +726,13 @@ TestCase {
         tryCompare(shell.launcher, "visible", false)
     }
     function test_topBarButtons() {
-        findChild(shell.topBar, "launcherButton").clicked()
+        shell.topBar.show()
+        waitForRendering(shell.topBar.contentItem)
+        mouseClick(findChild(shell.topBar, "launcherButton"))
         verify(shell.launcher.visible)
-        findChild(shell.topBar, "controlsButton").clicked()
+        compare(shell.launcher.height, shell.controls.height)
+        verify(shell.topBar.visible)
+        mouseClick(findChild(shell.topBar, "controlsButton"))
         verify(shell.controls.visible)
         tryCompare(shell.launcher, "visible", false)
     }
@@ -1039,6 +1069,20 @@ TestCase {
         verify(section !== null)
         compare(section.text, "T")
     }
+    function test_launcherRecoversFromPausedAnimation() {
+        const panel = shell.launcher
+        const reveal = findChild(panel, "launcherReveal")
+        panel.open()
+        reveal.animator.pause()
+        reveal.finishStalledTransition()
+        compare(reveal.progress, 1)
+        verify(findChild(panel, "launcherSheet").enabled)
+        panel.dismiss()
+        reveal.animator.pause()
+        reveal.finishStalledTransition()
+        verify(!panel.visible)
+        compare(reveal.progress, 0)
+    }
     function test_launcherClockIsLarge() {
         const time = findChild(shell.launcher, "launcherTime")
         const date = findChild(shell.launcher, "launcherDate")
@@ -1138,26 +1182,9 @@ TestCase {
         mouseClick(zone, 5, 5)
         tryCompare(shell.launcher, "visible", false)
         toggleLauncher()
-        const button = findChild(shell.launcher, "launcherExitButton")
-        // The button shows its X: drawn, visible, and white where the
-        // two strokes cross.
-        const glyph = findChild(button, "launcherExitIcon")
-        verify(glyph !== null)
-        verify(glyph.visible)
-        verify(glyph.width >= 16 && glyph.height >= 16)
-        // grabImage(item) crops by the item's parent-relative x/y, so grab
-        // the whole launcher window and read the glyph's centre mapped
-        // into it.
-        const root = shell.launcher.contentItem
-        const shot = grabImage(root)
-        const p = glyph.mapToItem(root, glyph.width / 2, glyph.height / 2)
-        const mid = shot.pixel(Math.floor(p.x), Math.floor(p.y))
-        verify(mid.r > 0.9 && mid.g > 0.9 && mid.b > 0.9)
-        // The button sits in the middle of the zone.
-        const centre = button.mapToItem(zone, button.width / 2, button.height / 2)
-        verify(Math.abs(centre.x - zone.width / 2) < 1)
-        verify(Math.abs(centre.y - zone.height / 2) < 1)
-        mouseClick(button, button.width / 2, button.height / 2)
+        verify(!findChild(zone, "launcherExitButton"))
+        verify(!findChild(zone, "launcherExitIcon"))
+        mouseClick(zone, zone.width / 2, zone.height / 2)
         tryCompare(shell.launcher, "visible", false)
     }
     function test_exitZonePlacement_data() {
@@ -1456,18 +1483,19 @@ TestCase {
             content.height = oldHeight
         }
     }
-    function test_barButtonsUseIcons() {
+    function test_barButtonsWithLabels() {
         const apps = findChild(shell.topBar, "launcherButton")
-        compare(apps.text, "")
+        compare(apps.text, "Apps")
         const taskbar = findChild(shell.topBar, "taskbar")
         const oldPortrait = taskbar.portrait
         try {
             taskbar.portrait = true
             const button = findChild(taskbar, "activeAppsButton")
-            compare(button.text, "")
+            compare(button.text, "Activity")
             const icon = findChild(button, "activeAppsIcon")
             tryCompare(icon, "status", Image.Ready)
-            windows.windows = [{id: 1, appId: "a", title: "A"}, {id: 2, appId: "b", title: "B"}]
+            windows.windows = [{id: 1, appId: "a", title: "A", active: true},
+                {id: 2, appId: "b", title: "B", active: false}]
             compare(findChild(button, "activeAppsCount").text, "2")
         } finally { taskbar.portrait = oldPortrait }
     }

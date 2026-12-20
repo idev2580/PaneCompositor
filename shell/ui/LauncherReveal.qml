@@ -12,6 +12,24 @@ Item {
     readonly property bool animating: revealAnimation.running
     readonly property bool opening: animating && shown
     readonly property bool closing: animating && !shown
+    property QtObject timeout
+    property Connections timeoutHandler: Connections {
+        target: reveal.timeout
+        function onTimeout() { reveal.finishStalledTransition() }
+    }
+    function finishStalledTransition() {
+        if (!animating) return
+        console.warn("Launcher animation stalled", shown ? "opening" : "closing",
+                     "progress", progress, "size", width, height)
+        revealAnimation.stop()
+        progress = shown ? 1 : 0
+        if (!shown) closed()
+    }
+    onAnimatingChanged: {
+        if (!timeout) return
+        if (animating) timeout.start(animationDuration * 3)
+        else timeout.stop()
+    }
     signal closed()
     function reset() { revealAnimation.stop(); progress = 0 }
     default property alias contents: content.data

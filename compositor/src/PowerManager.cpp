@@ -118,6 +118,26 @@ void PowerManager::sessionActiveChanged(bool active) {
 	restartIdleTimer();
 }
 
+void PowerManager::resumeFromSleep() {
+	if (shutDown_) {
+		return;
+	}
+	wlr_log(WLR_INFO, "Resuming from sleep: active=%d, screen off=%d, lid off=%d",
+		sessionActive_, powerButtonOff_, lidOff_);
+	// A sleeping machine may have blanked before suspend. Leave lid policy
+	// and the session lock intact. Even a lit screen needs a fresh idle
+	// period so a timeout due at suspend cannot blank it on return.
+	if (powerButtonOff_) {
+		setScreenOff(false);
+	} else {
+		refreshOutputs();
+		restartIdleTimer();
+	}
+	if (sessionActive_) {
+		server_.scheduleFrames();
+	}
+}
+
 bool PowerManager::setPowerButtonAction(PowerAction action) {
 	if (!isPowerButtonAction(action)) {
 		return false;
@@ -152,6 +172,10 @@ bool PowerManager::setLidCloseAction(PowerAction action) {
 bool PowerManager::handlePowerKey() {
 	if (shutDown_) {
 		return false;
+	}
+	if (wakeRetryAt_) {
+		wakeOnInput();
+		return true;
 	}
 	if (powerButtonOff_) {
 		// Screens turned off (by this key or SetScreenOff) come back on
@@ -239,6 +263,22 @@ bool PowerManager::wakeOnInput() {
 	if (shutDown_) {
 		return false;
 	}
+	if (wakeRetryAt_) {
+		// A broken monitor must not swallow input on the working ones.
+		bool dark = true;
+		for (const Output* output : server_.outputList()) {
+			if (output->wlrOutput() && output->wlrOutput()->enabled) {
+				dark = false;
+				break;
+			}
+		}
+		if (nowMillis() >= wakeRetryAt_) {
+			wlr_log(WLR_INFO, "Retrying output wake after input");
+			refreshOutputs();
+		}
+		noteActivity();
+		return dark;
+	}
 	if (!powerButtonOff_) {
 		noteActivity();
 		return false;
@@ -253,8 +293,15 @@ bool PowerManager::outputShouldBeOff(std::string_view name) const noexcept {
 }
 
 void PowerManager::refreshOutputs() {
+	wakeRetryAt_ = 0;
 	for (Output* output : server_.outputList()) {
-		if (!output->setScreenOff(outputShouldBeOff(output->name()))) {
+		const bool off = outputShouldBeOff(output->name());
+		if (!output->setScreenOff(off)) {
+			// A failed modeset leaves the output dark even after the global
+			// screen-off flag cleared. Retry on the next wake event.
+			if (!off) {
+				wakeRetryAt_ = nowMillis() + 500;
+			}
 			wlr_log(WLR_ERROR, "Output %s kept its previous power state",
 				output->name());
 		}

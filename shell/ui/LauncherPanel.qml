@@ -10,9 +10,9 @@ PanelWindow {
     required property var windows
     required property var session
     width: Screen.width
-    height: Screen.height
     color: "transparent"
     property int currentTab: 0
+    property QtObject revealTimeout
     property bool requestedOpen: false
     property bool barOnTop: true
     function open() { requestedOpen = true; show() }
@@ -29,6 +29,7 @@ PanelWindow {
     }
     LauncherReveal {
         id: reveal
+        timeout: panel.revealTimeout
         anchors.fill: parent
         shown: panel.visible && panel.requestedOpen
         fromBottom: !panel.barOnTop

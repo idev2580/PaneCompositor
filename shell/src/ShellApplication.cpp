@@ -19,6 +19,7 @@
 #include <QMetaObject>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
+#include <QTimer>
 #include <QWindow>
 #include <cstdlib>
 
@@ -84,6 +85,10 @@ int ShellApplication::run(int argc, char** argv) {
         qCritical("Shell UI is missing a required window.");
         return EXIT_FAILURE;
     }
+    // QML Timer shares the animation clock, so it cannot rescue a stalled reveal.
+    auto* revealTimeout = new QTimer(launcher);
+    revealTimeout->setSingleShot(true);
+    launcher->setProperty("revealTimeout", QVariant::fromValue(revealTimeout));
     const auto position = [&shellSettings] {
         return LayerSurface::positionFromString(shellSettings.barPosition());
     };
@@ -92,6 +97,7 @@ int ShellApplication::run(int argc, char** argv) {
     LayerSurface::configure(*tasks, LayerSurface::Role::Tasks, barHeight, position());
     QObject::connect(&shellSettings, &ShellSettings::barPositionChanged, [&] {
         const auto next = position();
+        LayerSurface::reposition(*launcher, LayerSurface::Role::Launcher, barHeight, next);
         LayerSurface::reposition(*controls, LayerSurface::Role::Controls, barHeight, next);
         LayerSurface::reposition(*tasks, LayerSurface::Role::Tasks, barHeight, next);
     });

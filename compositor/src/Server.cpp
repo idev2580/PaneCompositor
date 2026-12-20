@@ -57,6 +57,7 @@ Server::Server() noexcept
 	  newPopupListener_{this, &Server::handleNewPopup},
 	  newLayerSurfaceListener_{this, &Server::handleNewLayerSurface},
 	  requestSelectionListener_{this, &Server::handleRequestSelection},
+	  saveSessionOutputsListener_{this, &Server::saveSessionOutputs},
 	  sessionActiveListener_{this, &Server::handleSessionActive} {}
 
 std::unique_ptr<Server> Server::create() {
@@ -147,13 +148,13 @@ bool Server::initialize() {
 	}
 	// Installed before any client connects, as libwayland requires.
 	wl_display_set_global_filter(display_, &Server::filterGlobal, this);
+	powerManager_ = std::make_unique<PowerManager>(*this);
 	sleepLock_ = SleepLock::create(*this);
 	testInput_ = TestInput::create(*this);
 	updateSeatCapabilities();
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
 	shortcuts_ = std::make_unique<Shortcuts>(*this);
-	powerManager_ = std::make_unique<PowerManager>(*this);
 	// The inputs name is owned before the display one: the settings
 	// daemon waits on the display service, which then implies inputs.
 	inputDbus_ = InputDbus::create(*this);
@@ -177,6 +178,7 @@ bool Server::initialize() {
 	}
 
 	if (session_) {
+		saveSessionOutputsListener_.connectFirst(session_->events.active);
 		sessionActiveListener_.connect(session_->events.active);
 	}
 	newOutputListener_.connect(backend_->events.new_output);
@@ -193,6 +195,8 @@ bool Server::createProtocolGlobals() {
 	compositor_ = wlr_compositor_create(display_, 6, renderer_);
 	subcompositor_ = wlr_subcompositor_create(display_);
 	viewporter_ = wlr_viewporter_create(display_);
+	// Scene surfaces send preferred_scale as the primary output changes.
+	if (!wlr_fractional_scale_manager_v1_create(display_, 1)) return false;
 	dataDeviceManager_ = wlr_data_device_manager_create(display_);
 	xdgShell_ = wlr_xdg_shell_create(display_, 6);
 	layerShell_ = wlr_layer_shell_v1_create(display_, 5);
@@ -227,6 +231,7 @@ Server::~Server() {
 	lockscreenProcess_.reset();
 	sessionLock_.reset();
 
+	saveSessionOutputsListener_.disconnect();
 	sessionActiveListener_.disconnect();
 	newOutputListener_.disconnect();
 	newInputListener_.disconnect();
@@ -458,6 +463,9 @@ wlr_box Server::placementArea(wlr_output* output) const noexcept {
 }
 
 void Server::refreshViewLayouts() {
+	// Avoid moving windows onto the last remaining monitor or resetting
+	// X11 to scale 1 while DRM disconnects and rescans the connectors.
+	if (!sessionOutputs_.empty()) return;
 	if (cursor_) cursor_->refreshMaximizePreview();
 	// Outputs or reservations changed: X11's screen and scale follow first.
 	if (xwayland_) xwayland_->refresh();
@@ -904,11 +912,28 @@ void Server::handleOutputLayoutChange(wl_listener* listener, void*) {
 	}
 }
 
+void Server::saveSessionOutputs(wl_listener* listener, void*) {
+	auto& server = SignalListener::owner<Server>(listener);
+	if (server.session_->active) return;
+	// Runs before the DRM session listener destroys the first output.
+	server.sessionOutputs_.clear();
+	for (const auto& output : server.outputs_) {
+		auto* entry = wlr_output_layout_get(server.outputLayout_, output->wlrOutput());
+		if (!entry) continue;
+		server.sessionOutputs_.push_back({output->info(false), entry->auto_configured});
+	}
+}
+
 void Server::handleSessionActive(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& server = SignalListener::owner<Server>(listener);
 	if (server.powerManager_ && server.session_) {
 		server.powerManager_->sessionActiveChanged(server.session_->active);
+		if (server.session_->active && !server.sessionOutputs_.empty()) {
+			// DRM has finished scanning, including monitors unplugged while away.
+			server.sessionOutputs_.clear();
+			if (!server.outputs_.empty()) server.refreshViewLayouts();
+		}
 	}
 }
 
@@ -917,8 +942,17 @@ void Server::handleNewOutput(wl_listener* listener, void* data) {
 	auto* wlrOutput = static_cast<wlr_output*>(data);
 	// A monitor plugged in while the screens are off stays off: it is
 	// created dark instead of being lit and then turned off.
+	DisplayConfig restore;
+	for (const auto& saved : server.sessionOutputs_) {
+		if (saved.matches(wlrOutput->name, wlrOutput->make ? wlrOutput->make : "",
+				wlrOutput->model ? wlrOutput->model : "",
+				wlrOutput->serial ? wlrOutput->serial : "")) {
+			restore = saved.config();
+			break;
+		}
+	}
 	auto output = Output::create(server, wlrOutput,
-		server.powerManager_->outputShouldBeOff(wlrOutput->name));
+		server.powerManager_->outputShouldBeOff(wlrOutput->name), restore);
 	if (!output) {
 		wlr_log(WLR_ERROR, "Failed to configure a new output");
 		return;

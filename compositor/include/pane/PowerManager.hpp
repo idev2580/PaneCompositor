@@ -76,6 +76,8 @@ public:
 	// The wlroots session became active (back on our VT) or inactive.
 	// Commits fail while inactive, so outputs are re-synced on return.
 	void sessionActiveChanged(bool active);
+	// logind resumes without necessarily switching VTs.
+	void resumeFromSleep();
 	// Compositor teardown: releases locks and the timer; every handler
 	// becomes a no-op so device destruction cannot trigger actions.
 	void shutdown();
@@ -110,6 +112,7 @@ private:
 	LogindInhibitor powerKeyLock_{"handle-power-key"};
 	LogindInhibitor lidSwitchLock_{"handle-lid-switch"};
 	bool powerButtonOff_{};
+	std::uint64_t wakeRetryAt_{};
 	bool lidOff_{};
 	bool lidClosed_{};
 	std::uint32_t screenOffTimeout_{};

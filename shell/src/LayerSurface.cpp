@@ -41,36 +41,27 @@ void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position
     layer->setLayer(Layer::LayerOverlay);
     layer->setExclusiveZone(0);
     layer->setKeyboardInteractivity(Layer::KeyboardInteractivityOnDemand);
-    if (role == Role::Launcher) {
-        layer->setScope(QStringLiteral("pane-launcher-panel"));
-        layer->setAnchors(Layer::Anchors{Layer::AnchorTop} | Layer::AnchorBottom |
-            Layer::AnchorLeft | Layer::AnchorRight);
-        layer->setDesiredSize(QSize{0, 0});
-        layer->setMargins(QMargins{});
-    } else if (role == Role::Tasks) {
+    layer->setMargins(edgeMargins(position, barHeight));
+    if (role == Role::Tasks) {
         layer->setScope(QStringLiteral("pane-window-list"));
         const auto edge = position == Position::Top
             ? Layer::AnchorTop
             : Layer::AnchorBottom;
         layer->setAnchors(Layer::Anchors{edge});
         layer->setDesiredSize(window.size());
-        layer->setMargins(edgeMargins(position, barHeight));
     } else {
-        layer->setScope(QStringLiteral("pane-control-panel"));
-        // The whole screen except the bar: the panel is drawn on the right
-        // and a press on the transparent rest closes it
-        // (docs/design/ControlPanel.md D50).
+        // Both overlays span the output except for the interactive bar.
+        layer->setScope(role == Role::Launcher ? QStringLiteral("pane-launcher-panel")
+                                               : QStringLiteral("pane-control-panel"));
         layer->setAnchors(Layer::Anchors{Layer::AnchorTop} | Layer::AnchorBottom |
             Layer::AnchorLeft | Layer::AnchorRight);
         layer->setDesiredSize(QSize{0, 0});
-        layer->setMargins(edgeMargins(position, barHeight));
     }
 }
 
 void LayerSurface::reposition(QWindow& window, Role role, int barHeight, Position position) {
     using Layer = LayerShellQt::Window;
     auto* layer = Layer::get(&window);
-    if (role == Role::Launcher) return;
     if (role == Role::TopBar) {
         layer->setAnchors(barAnchors(position));
         layer->setExclusiveZone(barHeight);

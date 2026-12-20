@@ -25,6 +25,11 @@ public:
 		wl_signal_add(&signal, &listener_);
 	}
 
+	void connectFirst(wl_signal& signal) noexcept {
+		disconnect();
+		wl_list_insert(&signal.listener_list, &listener_.link);
+	}
+
 	void disconnect() noexcept {
 		if (listener_.link.next != &listener_.link) {
 			wl_list_remove(&listener_.link);
