@@ -53,9 +53,6 @@ Kirigami.ScrollablePage {
             objectName: "powerButtonCombo"
             Kirigami.FormData.label: qsTr("When the power button is pressed:")
             enabled: root.powerClient.available
-            // Size to the widest entry, not the current one, so the
-            // form does not re-layout when the selection changes.
-            implicitContentWidthPolicy: ComboBox.WidestText
             textRole: "text"
             valueRole: "value"
             model: [
@@ -79,9 +76,6 @@ Kirigami.ScrollablePage {
             objectName: "lidCloseCombo"
             Kirigami.FormData.label: qsTr("When the laptop lid is closed:")
             enabled: root.powerClient.available
-            // Size to the widest entry, not the current one, so the
-            // form does not re-layout when the selection changes.
-            implicitContentWidthPolicy: ComboBox.WidestText
             textRole: "text"
             valueRole: "value"
             model: [
@@ -105,9 +99,6 @@ Kirigami.ScrollablePage {
             objectName: "screenOffTimeoutCombo"
             Kirigami.FormData.label: qsTr("Turn screens off after no input for:")
             enabled: root.powerClient.available
-            // Size to the widest entry, not the current one, so the
-            // form does not re-layout when the selection changes.
-            implicitContentWidthPolicy: ComboBox.WidestText
             textRole: "text"
             valueRole: "value"
             model: [
