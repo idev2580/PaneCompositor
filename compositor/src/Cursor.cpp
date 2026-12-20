@@ -149,6 +149,7 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 			grabX_ = horizontalAnchor * normal.width;
 			grabY_ = std::clamp(grabY_, 0.0, static_cast<double>(std::min(32, normal.height)));
 			restorePending_ = false;
+			snapGesture_.ignoreStartZone();
 			grabbedView_->restoreForDrag(static_cast<int>(cursor_->x - grabX_),
 				static_cast<int>(cursor_->y - grabY_));
 		}
@@ -361,7 +362,7 @@ SnapTarget Cursor::snapZone(wlr_output* output) const {
 void Cursor::updateMaximizePreview() {
 	if (mode_ != CursorMode::Move || !grabbedView_) return;
 	if (restorePending_ || grabbedView_->restoring()) {
-		snapGesture_.reset();
+		snapGesture_.disarm();
 		maximizePreview_->hide();
 		return;
 	}
