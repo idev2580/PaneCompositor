@@ -31,6 +31,7 @@ Kirigami.ScrollablePage {
             objectName: "pinStatus"
             Kirigami.FormData.label: qsTr("PIN:")
             Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
             wrapMode: Text.Wrap
             // Nothing is known while the daemon is not there.
             text: !root.lockClient.available ? qsTr("Unknown")
@@ -45,6 +46,9 @@ Kirigami.ScrollablePage {
                 visible: !root.lockClient.pinSet
                 enabled: root.lockClient.available && !root.lockClient.busy
                 text: qsTr("Set PIN")
+                // Theme icon first (tinted for dark and light themes); the
+                // bundled file when the theme has none.
+                icon.name: "list-add"
                 icon.source: Qt.resolvedUrl("icons/pin-set.svg")
                 onClicked: pinDialog.openFor("set")
             }
@@ -53,6 +57,7 @@ Kirigami.ScrollablePage {
                 visible: root.lockClient.pinSet
                 enabled: root.lockClient.available && !root.lockClient.busy
                 text: qsTr("Change PIN")
+                icon.name: "document-edit"
                 icon.source: Qt.resolvedUrl("icons/pin-change.svg")
                 onClicked: pinDialog.openFor("change")
             }
@@ -92,13 +97,9 @@ Kirigami.ScrollablePage {
             to: 3600
             editable: true
             value: root.lockClient.lockDelay
-            // Arrow steps apply at once; typed numbers when editing ends,
-            // not at every keystroke.
-            onValueModified: if (!contentItem.activeFocus) apply()
-            Connections {
-                target: delaySpin.contentItem
-                function onEditingFinished() { delaySpin.apply() }
-            }
+            // valueModified comes on each step and when a typed number is
+            // accepted (Enter or focus out), not on every keystroke.
+            onValueModified: apply()
             function apply() {
                 if (value !== root.lockClient.lockDelay) root.lockClient.setLockDelay(value)
                 value = Qt.binding(() => root.lockClient.lockDelay)
@@ -106,6 +107,9 @@ Kirigami.ScrollablePage {
         }
         Label {
             Layout.fillWidth: true
+            // FormLayout gives a field its implicit width; cap it so the
+            // text wraps instead of running out of the window.
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
             wrapMode: Text.Wrap
             font.italic: true
             text: qsTr("0 locks as soon as the screen turns off. If the screen comes back on before then, it does not lock. The screen also locks before the computer sleeps, and with the lock shortcut (Win+L by default).")
@@ -213,7 +217,7 @@ Kirigami.ScrollablePage {
                 text: root.lockClient.busy ? qsTr("Checking the password…")
                     : pinDialog.error.length > 0 ? pinDialog.error
                     : pinDialog.needsPin && newPin.text.length > 0 && !pinDialog.pinValid
-                        ? qsTr("The PIN must be at least 4 digits.")
+                        ? qsTr("The PIN must be 4 to 32 digits.")
                     : pinDialog.needsPin && confirmPin.text.length > 0 && newPin.text !== confirmPin.text
                         ? qsTr("The two PINs differ.")
                     : ""
@@ -225,6 +229,7 @@ Kirigami.ScrollablePage {
                 objectName: "pinDialogCancel"
                 text: qsTr("Cancel")
                 enabled: !root.lockClient.busy
+                icon.name: "dialog-cancel"
                 icon.source: Qt.resolvedUrl("icons/dialog-cancel.svg")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }

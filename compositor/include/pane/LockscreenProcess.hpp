@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <list>
 #include <memory>
 #include <string>
 
@@ -36,13 +37,18 @@ public:
 	void stop() noexcept;
 	// Starts the program again after a delay if the session is still
 	// locked then. The delay doubles with each restart in a row (1 s up
-	// to 30 s) and goes back to 1 s once a lock screen attached.
+	// to 30 s) and goes back to 1 s once a lock surface was shown.
 	void restartLater();
 	// The session was unlocked: the program should exit by itself now.
 	// It is killed if it is still there after a grace period.
 	void retire();
-	// The program attached its lock object: it is working.
+	// The program attached its lock object.
 	void attached();
+	// Its lock object went away while it keeps running.
+	void detached();
+	// A lock surface of it was mapped: it works, so the restart delay
+	// starts again from 1 s.
+	void working();
 	[[nodiscard]] bool running() const noexcept { return processId_ > 0; }
 	[[nodiscard]] wl_client* client() const noexcept { return client_; }
 
@@ -50,7 +56,16 @@ private:
 	explicit LockscreenProcess(Server& server) noexcept;
 	bool initialize();
 	[[nodiscard]] std::string executable() const;
+	struct Zombie {
+		LockscreenProcess* owner{};
+		pid_t pid{-1};
+		int fd{-1};
+		wl_event_source* source{};
+	};
 	void reap(bool killed) noexcept;
+	// SIGKILL without waiting; collected later from its pidfd.
+	void abandon() noexcept;
+	static int handleZombieExit(int fd, std::uint32_t mask, void* data);
 	void dropClient() noexcept;
 
 	static int handleProcessExit(int fd, std::uint32_t mask, void* data);
@@ -68,6 +83,7 @@ private:
 	wl_event_source* watchdogSource_{};
 	int restartDelayMs_{0};
 	bool retiring_{false};
+	std::list<std::unique_ptr<Zombie>> zombies_;
 	wl_client* client_{};
 	wl_listener clientDestroy_{};
 };

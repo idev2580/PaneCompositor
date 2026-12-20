@@ -33,6 +33,7 @@ Q_SIGNALS:
 private:
 	void addScreen(QScreen* screen);
 	void removeScreen(QScreen* screen);
+	void failed();
 
 	SessionLockIntegration& integration_;
 	LockController& controller_;

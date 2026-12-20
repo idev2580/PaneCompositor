@@ -57,7 +57,7 @@ private:
 	};
 	void finishWhenDone(QThread* worker, const QDBusMessage& message,
 		const std::shared_ptr<PinChangeResult>& result);
-	void finishPinChange(const QDBusMessage& message, const QString& error,
+	void finishPinChange(QDBusMessage reply, const QString& error,
 		bool changed);
 
 	SessionClient* client_;

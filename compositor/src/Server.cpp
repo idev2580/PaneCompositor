@@ -881,6 +881,18 @@ void Server::lockscreenAttached() {
 	}
 }
 
+void Server::lockscreenDetached() {
+	if (lockscreenProcess_) {
+		lockscreenProcess_->detached();
+	}
+}
+
+void Server::lockscreenWorking() {
+	if (lockscreenProcess_) {
+		lockscreenProcess_->working();
+	}
+}
+
 void Server::sessionUnlocked() {
 	if (lockscreenProcess_) {
 		lockscreenProcess_->retire();

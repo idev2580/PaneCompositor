@@ -4,6 +4,7 @@
 
 #include <security/pam_appl.h>
 
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <pwd.h>
@@ -74,25 +75,41 @@ QByteArray pamServiceName() {
 	return QByteArrayLiteral("login");
 }
 
-bool checkPassword(const QByteArray& password) {
-	// getpwuid_r: the GUI thread may read the passwd database meanwhile.
-	passwd entry{};
-	passwd* user = nullptr;
-	std::vector<char> buffer(16384);
-	if (::getpwuid_r(::getuid(), &entry, buffer.data(), buffer.size(),
-			&user) != 0 || !user || !user->pw_name) {
+QByteArray currentUserName() {
+	long suggested = ::sysconf(_SC_GETPW_R_SIZE_MAX);
+	std::vector<char> buffer(suggested > 0 ? static_cast<std::size_t>(suggested)
+										   : 16384U);
+	for (;;) {
+		passwd entry{};
+		passwd* user = nullptr;
+		const int result = ::getpwuid_r(::getuid(), &entry, buffer.data(),
+			buffer.size(), &user);
+		if (result == ERANGE && buffer.size() < (1U << 20U)) {
+			buffer.resize(buffer.size() * 2);
+			continue;
+		}
+		if (result == 0 && user && user->pw_name) {
+			return QByteArray{user->pw_name};
+		}
+		return qgetenv("USER");
+	}
+}
+
+bool checkPassword(const QByteArray& password, bool refreshCredentials) {
+	const QByteArray userName = currentUserName();
+	if (userName.isEmpty()) {
 		return false;
 	}
 	const QByteArray service = pamServiceName();
 	pam_conv conversation{&converse, const_cast<QByteArray*>(&password)};
 	pam_handle_t* handle = nullptr;
-	int result = pam_start(service.constData(), user->pw_name, &conversation,
-		&handle);
+	int result = pam_start(service.constData(), userName.constData(),
+		&conversation, &handle);
 	if (result != PAM_SUCCESS) {
 		return false;
 	}
 	result = pam_authenticate(handle, 0);
-	if (result == PAM_SUCCESS) {
+	if (result == PAM_SUCCESS && refreshCredentials) {
 		// Like other lock screens: renew credentials such as Kerberos
 		// tickets. A failure here does not keep the user locked out.
 		static_cast<void>(pam_setcred(handle, PAM_REFRESH_CRED));

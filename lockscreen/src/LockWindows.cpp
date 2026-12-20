@@ -3,7 +3,10 @@
 #include "pane/lockscreen/LockController.hpp"
 #include "pane/lockscreen/SessionLockIntegration.hpp"
 
+#include <QCoreApplication>
 #include <QGuiApplication>
+
+#include <cstdlib>
 #include <QQuickView>
 #include <QScreen>
 #include <QtWaylandClient/private/qwaylandintegration_p.h>
@@ -38,12 +41,11 @@ bool LockWindows::start() {
 		&LockWindows::addScreen);
 	connect(qGuiApp, &QGuiApplication::screenRemoved, this,
 		&LockWindows::removeScreen);
-	const QList<QScreen*> screens = QGuiApplication::screens();
-	if (screens.isEmpty()) {
-		qWarning("No screen yet; waiting for one");
-	}
-	for (QScreen* screen : screens) {
+	for (QScreen* screen : QGuiApplication::screens()) {
 		addScreen(screen);
+	}
+	if (windows_.empty()) {
+		qWarning("No screen yet; waiting for one");
 	}
 	return true;
 }
@@ -70,6 +72,7 @@ void LockWindows::addScreen(QScreen* screen) {
 		for (const auto& error : view->errors()) {
 			qCritical("%s", qPrintable(error.toString()));
 		}
+		failed();
 		return;
 	}
 	view->create();
@@ -77,11 +80,21 @@ void LockWindows::addScreen(QScreen* screen) {
 		dynamic_cast<QtWaylandClient::QWaylandWindow*>(view->handle());
 	if (!waylandWindow) {
 		qCritical("The lock window is not a Wayland window");
+		failed();
 		return;
 	}
 	waylandWindow->setShellIntegration(&integration_);
 	view->show();
 	windows_.emplace(screen, std::move(view));
+}
+
+void LockWindows::failed() {
+	// A screen without its lock window would stay black for good. Exit
+	// instead: the session stays locked (the lock is never destroyed) and
+	// the compositor starts pane-lockscreen again. Queued, because this
+	// can run before the event loop.
+	QMetaObject::invokeMethod(qApp, [] { QCoreApplication::exit(EXIT_FAILURE); },
+		Qt::QueuedConnection);
 }
 
 void LockWindows::removeScreen(QScreen* screen) {

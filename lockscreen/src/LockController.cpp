@@ -29,16 +29,7 @@ LockController::LockController(QObject* parent)
 	  mode_{pinAvailable_ ? QStringLiteral("pin") : QStringLiteral("password")} {}
 
 QString LockController::userName() const {
-	// getpwuid_r: the password check reads the passwd database on its own
-	// thread at the same time.
-	passwd entry{};
-	passwd* user = nullptr;
-	std::vector<char> buffer(16384);
-	if (::getpwuid_r(::getuid(), &entry, buffer.data(), buffer.size(),
-			&user) == 0 && user && user->pw_name) {
-		return QString::fromLocal8Bit(user->pw_name);
-	}
-	return qEnvironmentVariable("USER");
+	return QString::fromLocal8Bit(currentUserName());
 }
 
 QUrl LockController::userIcon() const {
@@ -87,7 +78,7 @@ void LockController::submit(const QString& secret) {
 	QThread* worker = QThread::create(
 		[result, pinMode, bytes = secret.toUtf8()]() mutable {
 			const bool accepted = pinMode ? verifyPin(bytes, readPinHash())
-										  : checkPassword(bytes);
+										  : checkPassword(bytes, true);
 			wipe(bytes);
 			result->store(accepted);
 		});

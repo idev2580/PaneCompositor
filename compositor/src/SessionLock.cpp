@@ -57,8 +57,11 @@ struct SessionLock::LockSurface {
 					self.lock.server_.seat()->keyboard_state.focused_surface)) {
 			self.lock.focusLockSurface();
 		}
-		// Pointer enter now, so a click works without moving first.
-		self.lock.server_.cursor().refreshFocus();
+		self.lock.server_.lockscreenWorking();
+		// Pointer enter, so a click works without moving first. Deferred:
+		// the scene node gets the surface's buffer only after this map
+		// signal, so a hit test now would miss the new surface.
+		self.lock.schedulePointerRefresh();
 	}
 
 	static void handleDestroy(wl_listener* listener, void* data) {
@@ -104,7 +107,28 @@ bool SessionLock::initialize() {
 	return true;
 }
 
+void SessionLock::schedulePointerRefresh() {
+	if (refreshSource_) {
+		return;
+	}
+	refreshSource_ = wl_event_loop_add_idle(server_.eventLoop(),
+		&SessionLock::handlePointerRefresh, this);
+}
+
+void SessionLock::handlePointerRefresh(void* data) {
+	auto& self = *static_cast<SessionLock*>(data);
+	// An idle source removes itself after running.
+	self.refreshSource_ = nullptr;
+	if (self.locked_) {
+		self.server_.cursor().refreshFocus();
+	}
+}
+
 SessionLock::~SessionLock() {
+	if (refreshSource_) {
+		wl_event_source_remove(refreshSource_);
+		refreshSource_ = nullptr;
+	}
 	newLockListener_.disconnect();
 	saveFocus(nullptr);
 	dropLockObject();
@@ -323,6 +347,8 @@ void SessionLock::finishUnlock() {
 	wlr_surface* previous = savedFocus_;
 	saveFocus(nullptr);
 	server_.restoreFocusAfterUnlock(previous);
+	// The window under the cursor gets pointer enter without a move.
+	server_.cursor().refreshFocus();
 	server_.sessionUnlocked();
 	server_.scheduleFrames();
 	server_.emitLockedChanged();
@@ -409,6 +435,9 @@ void SessionLock::handleLockDestroy(wl_listener* listener, void* data) {
 	// The surfaces are destroyed with the lock object; do not keep
 	// pointers to them. The covers stay while still locked.
 	self.surfaces_.clear();
+	if (self.locked_) {
+		self.server_.lockscreenDetached();
+	}
 }
 
 } // namespace pane

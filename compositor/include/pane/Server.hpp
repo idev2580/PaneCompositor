@@ -182,8 +182,11 @@ public:
 	[[nodiscard]] bool lockShown() const noexcept;
 	[[nodiscard]] wl_client* lockscreenClient() const noexcept;
 	void lockscreenExited();
-	// pane-lockscreen attached its lock object (it works).
+	// pane-lockscreen attached its lock object, lost it while still
+	// running, or showed a lock surface.
 	void lockscreenAttached();
+	void lockscreenDetached();
+	void lockscreenWorking();
 	// The lock screen unlocked the session.
 	void sessionUnlocked();
 	void emitLockedChanged();

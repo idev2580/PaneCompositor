@@ -175,6 +175,10 @@ void SleepLock::dispatch() {
 			wlr_log(WLR_ERROR, "System bus connection lost (%s); no longer "
 				"locking before sleep", std::strerror(-result));
 			stopWatching();
+			// Without the signal the inhibitor would only delay every
+			// suspend until logind's timeout.
+			releaseInhibitor();
+			preparingForSleep_ = false;
 			return;
 		}
 		if (result == 0) {

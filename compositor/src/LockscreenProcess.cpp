@@ -25,10 +25,6 @@ namespace pane {
 namespace {
 
 constexpr const char* programName = "pane-lockscreen";
-// Honoured only in a PANE_TEST_INPUT=1 test session: in a real session the
-// program that receives the typed password must not come from the
-// environment.
-constexpr const char* overrideVariable = "PANE_LOCKSCREEN_EXECUTABLE";
 // The fd number pane-lockscreen finds its Wayland connection on.
 constexpr int childSocketFd = 3;
 // Wait before starting a program that died while locked again, so a
@@ -93,14 +89,9 @@ LockscreenProcess::~LockscreenProcess() {
 }
 
 std::string LockscreenProcess::executable() const {
-	const char* testFlag = std::getenv("PANE_TEST_INPUT");
-	if (testFlag && std::strcmp(testFlag, "1") == 0) {
-		if (const char* overridePath = std::getenv(overrideVariable)) {
-			if (*overridePath == '/') {
-				return overridePath;
-			}
-		}
-	}
+	// The program that receives the typed password never comes from the
+	// environment: next to pane-compositor (build tree, or the install
+	// directory), else the compiled-in install directory.
 	char selfPath[4096]{};
 	const ssize_t length =
 		::readlink("/proc/self/exe", selfPath, sizeof(selfPath) - 1);
@@ -124,7 +115,7 @@ bool LockscreenProcess::start() {
 		}
 		wlr_log(WLR_INFO, "Replacing the %s of the previous lock",
 			programName);
-		reap(true);
+		abandon();
 	}
 	retiring_ = false;
 	wl_event_source_timer_update(retireSource_, 0);
@@ -234,6 +225,73 @@ void LockscreenProcess::stop() noexcept {
 	if (processId_ > 0) {
 		reap(true);
 	}
+	// Shutdown: these were already sent SIGKILL; collect them now.
+	for (const auto& zombie : zombies_) {
+		wl_event_source_remove(zombie->source);
+		::close(zombie->fd);
+		pid_t result = -1;
+		do {
+			result = ::waitpid(zombie->pid, nullptr, 0);
+		} while (result < 0 && errno == EINTR);
+	}
+	zombies_.clear();
+}
+
+void LockscreenProcess::abandon() noexcept {
+	// The old process loses the protocol at once.
+	dropClient();
+	wl_event_source_timer_update(retireSource_, 0);
+	wl_event_source_timer_update(watchdogSource_, 0);
+	retiring_ = false;
+	if (processId_ <= 0) {
+		return;
+	}
+	::kill(processId_, SIGKILL);
+	if (exitSource_) {
+		wl_event_source_remove(exitSource_);
+		exitSource_ = nullptr;
+	}
+	// Collect it when its pidfd says it is gone, not by blocking here: a
+	// hung process can take long to die (e.g. stuck in a GPU call), and
+	// the compositor must keep running meanwhile.
+	auto zombie = std::make_unique<Zombie>();
+	zombie->owner = this;
+	zombie->pid = processId_;
+	zombie->fd = processFd_;
+	processId_ = -1;
+	processFd_ = -1;
+	zombie->source = wl_event_loop_add_fd(server_.eventLoop(), zombie->fd,
+		WL_EVENT_READABLE, &LockscreenProcess::handleZombieExit,
+		zombie.get());
+	if (!zombie->source) {
+		::close(zombie->fd);
+		pid_t result = -1;
+		do {
+			result = ::waitpid(zombie->pid, nullptr, 0);
+		} while (result < 0 && errno == EINTR);
+		return;
+	}
+	zombies_.push_back(std::move(zombie));
+}
+
+int LockscreenProcess::handleZombieExit(int fd, std::uint32_t mask,
+	void* data) {
+	static_cast<void>(fd);
+	static_cast<void>(mask);
+	auto* zombie = static_cast<Zombie*>(data);
+	pid_t result = -1;
+	do {
+		result = ::waitpid(zombie->pid, nullptr, WNOHANG);
+	} while (result < 0 && errno == EINTR);
+	if (result == 0) {
+		return 0;
+	}
+	wl_event_source_remove(zombie->source);
+	::close(zombie->fd);
+	LockscreenProcess* owner = zombie->owner;
+	owner->zombies_.remove_if(
+		[zombie](const auto& item) { return item.get() == zombie; });
+	return 0;
 }
 
 void LockscreenProcess::reap(bool killed) noexcept {
@@ -283,15 +341,12 @@ int LockscreenProcess::handleProcessExit(int fd, std::uint32_t mask,
 	static_cast<void>(fd);
 	static_cast<void>(mask);
 	auto& self = *static_cast<LockscreenProcess*>(data);
-	const bool wasRetiring = self.retiring_;
 	self.retiring_ = false;
 	wl_event_source_timer_update(self.retireSource_, 0);
 	wl_event_source_timer_update(self.watchdogSource_, 0);
 	self.reap(false);
-	if (wasRetiring) {
-		return 0;
-	}
-	// Restarts the program through restartLater() if still locked.
+	// Restarts the program through restartLater() only if still locked
+	// (after a normal unlock this does nothing).
 	self.server_.lockscreenExited();
 	return 0;
 }
@@ -316,6 +371,19 @@ void LockscreenProcess::retire() {
 
 void LockscreenProcess::attached() {
 	wl_event_source_timer_update(watchdogSource_, 0);
+	wl_event_source_timer_update(retireSource_, 0);
+	retiring_ = false;
+}
+
+void LockscreenProcess::detached() {
+	// The lock object went away but the process lives on: it must put up
+	// a new lock in time or be replaced.
+	if (processId_ > 0 && !retiring_) {
+		wl_event_source_timer_update(watchdogSource_, watchdogMs);
+	}
+}
+
+void LockscreenProcess::working() {
 	restartDelayMs_ = 0;
 }
 
@@ -332,7 +400,9 @@ int LockscreenProcess::handleRetireTimeout(void* data) {
 	if (self.retiring_ && self.processId_ > 0) {
 		wlr_log(WLR_ERROR, "%s did not exit after unlocking; killing it",
 			programName);
-		self.reap(true);
+		self.abandon();
+		// Starts a new one only if the session was locked again.
+		self.server_.lockscreenExited();
 	}
 	self.retiring_ = false;
 	return 0;
@@ -344,7 +414,7 @@ int LockscreenProcess::handleWatchdog(void* data) {
 			self.server_.sessionLocked()) {
 		wlr_log(WLR_ERROR, "%s did not put up a lock screen in time; "
 			"restarting it", programName);
-		self.reap(true);
+		self.abandon();
 		self.server_.lockscreenExited();
 	}
 	return 0;

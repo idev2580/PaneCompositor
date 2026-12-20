@@ -13,7 +13,13 @@ namespace pane::lockscreen {
 // otherwise KDE's "kde" service (auth include common-auth), otherwise
 // "login".
 [[nodiscard]] QByteArray pamServiceName();
+// The name of the user running this process (getpwuid_r, safe on any
+// thread), or $USER.
+[[nodiscard]] QByteArray currentUserName();
 // True when `password` is the password of the user running this process.
-[[nodiscard]] bool checkPassword(const QByteArray& password);
+// refreshCredentials: renew credentials such as Kerberos tickets after a
+// good password (the lock screen does, the settings daemon does not).
+[[nodiscard]] bool checkPassword(const QByteArray& password,
+	bool refreshCredentials = false);
 
 } // namespace pane::lockscreen

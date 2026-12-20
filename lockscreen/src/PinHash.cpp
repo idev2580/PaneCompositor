@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <utility>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -93,8 +94,11 @@ QByteArray readPinHash() {
 	struct stat status{};
 	if (::fstat(file.handle(), &status) != 0 || status.st_uid != ::getuid() ||
 			(status.st_mode & 077) != 0 || !S_ISREG(status.st_mode)) {
-		qWarning("Ignoring %s: it must be a 0600 file of this user",
-			qPrintable(file.fileName()));
+		static bool warned = false;
+		if (!std::exchange(warned, true)) {
+			qWarning("Ignoring %s: it must be a 0600 file of this user",
+				qPrintable(file.fileName()));
+		}
 		return {};
 	}
 	const QByteArray hash = file.readAll().trimmed();
@@ -104,8 +108,11 @@ QByteArray readPinHash() {
 			return hash;
 		}
 	}
-	qWarning("Ignoring %s: unsupported hash method",
-		qPrintable(file.fileName()));
+	static bool warned = false;
+	if (!std::exchange(warned, true)) {
+		qWarning("Ignoring %s: unsupported hash method",
+			qPrintable(file.fileName()));
+	}
 	return {};
 }
 

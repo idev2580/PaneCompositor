@@ -6,6 +6,7 @@
 #include <memory>
 
 struct wl_client;
+struct wl_event_source;
 struct wl_global;
 struct wlr_output;
 struct wlr_scene_rect;
@@ -77,6 +78,8 @@ private:
 	void dropLockObject();
 	void removeSurface(LockSurface& surface);
 	void saveFocus(wlr_surface* surface);
+	void schedulePointerRefresh();
+	static void handlePointerRefresh(void* data);
 
 	static void handleSavedFocusDestroy(wl_listener* listener, void* data);
 	static void handleNewLock(wl_listener* listener, void* data);
@@ -95,6 +98,7 @@ private:
 	std::list<std::unique_ptr<LockSurface>> surfaces_;
 	// Keyboard focus before locking, given back on unlock.
 	wlr_surface* savedFocus_{};
+	wl_event_source* refreshSource_{};
 
 	SignalListener newLockListener_;
 	SignalListener newSurfaceListener_;

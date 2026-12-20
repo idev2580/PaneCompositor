@@ -73,7 +73,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 
 | 메서드/시그널 | 방향 | 값 |
 |---|---|---|
-| `Lock() → b` | 지금 잠금 | 잠금을 시작했으면 true |
+| `Lock() → b` | 지금 잠금 | 호출 뒤 잠겨 있으면 true (이미 잠겨 있어도 true) |
 | `GetLocked() → b` | 조회 | 잠겨 있으면 true |
 | `GetLockAfterScreenOff() → bu` | 조회 | 화면 끌 때 잠금 켬/끔, 꺼진 뒤 초(0 = 즉시) |
 | `SetLockAfterScreenOff(bu) → b` | 적용 | 같은 값. 화면이 이미 꺼져 있으면 꺼진 시각부터 다시 잰다 |
@@ -133,7 +133,7 @@ PIN은 해시만 `~/.config/pane/lockscreen-pin`(0600)에 둔다.
 | `RemovePin(s password) → s` | 계정 비밀번호 확인 후 PIN 삭제 | 성공 `""`, 실패 시 메시지 |
 | `LockAfterScreenOffChanged()` / `LockDelayChanged()` / `PinSetChanged()` | 변경 알림 | |
 
-PIN은 숫자만, 4자리 이상(32자리까지). `SetPin`, `RemovePin`은 비밀번호 확인이 끝난 뒤 답한다.
+PIN은 숫자만, 4자리 이상(32자리까지; 32는 구현상의 상한). `SetPin`, `RemovePin`은 비밀번호 확인이 끝난 뒤 답한다.
 
 | 소비자 | 용도 |
 |---|---|

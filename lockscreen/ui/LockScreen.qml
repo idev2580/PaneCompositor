@@ -42,7 +42,8 @@ Rectangle {
         id: column
         anchors.horizontalCenter: parent.horizontalCenter
         transformOrigin: Item.Top
-        scale: Math.min(1, Math.max(0.5, (root.available - 12) / implicitHeight))
+        // Not below 0.85, so 52 px keys stay at 44 px or more.
+        scale: Math.min(1, Math.max(0.85, (root.available - 12) / implicitHeight))
         y: Math.max(6, (root.available - implicitHeight * scale) / 2)
         spacing: 0
 
@@ -190,6 +191,7 @@ Rectangle {
         enabled: !root.controller.busy
         cornerRadius: height / 2
         // At least 44 px high: a finger target.
+        implicitHeight: Math.max(44, implicitContentHeight + topPadding + bottomPadding)
         leftPadding: 16
         rightPadding: 16
         topPadding: 13

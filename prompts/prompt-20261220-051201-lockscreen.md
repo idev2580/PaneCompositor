@@ -40,7 +40,7 @@
 - 컴포지터: ext-session-lock-v1 잠금. 잠긴 동안 창·바·런처를 숨기고 출력마다 검은 바탕, 입력은 잠금 화면에만. 컴포지터가 띄운 pane-lockscreen만 잠금 프로토콜을 쓸 수 있게. 잠금 프로그램이 죽어도 잠긴 채로 다시 띄움.
 - Win+L로 잠금 (qt-j-shortcuts 브랜치와 합칠 때 단축키 표로 옮김).
 - 절전 전에 잠금 (logind PrepareForSleep, delay inhibitor).
-- 화면 끌 때 잠금: 켬/끔 + 꺼진 뒤 N초(0 = 즉시). 기본 켬, 0초. 화면 끄기 자체는 전원 쪽(qt-e-power 브랜치).
+- 화면 끌 때 잠금: 켬/끔 + 꺼진 뒤 N초(0 = 즉시). 기본 켬, 0초(제안, 기본값에 대한 사용자 답은 없음). 화면 끄기 자체는 전원 쪽(qt-e-power 브랜치).
 - pane-lockscreen: 모든 모니터에 시계, 날짜, 사용자, 입력칸, (PIN 모드) 숫자 패드. 비밀번호 모드(PAM)와 PIN 모드. PIN이 없으면 비밀번호, 있으면 PIN 먼저. "Use password"/"Use PIN" 전환 버튼. 틀린 횟수 제한 없음.
 - PIN: 숫자만 4자리 이상. 해시만 저장. 설정·변경·해제는 설정앱에서 계정 비밀번호 확인 후 설정 데몬이 한다.
 - 설정앱 Lock Screen 페이지, 설정 데몬 `org.pane.Settings.Lock`, 컴포지터 `org.pane.Compositor.Session` (`docs/Dbus.md`).

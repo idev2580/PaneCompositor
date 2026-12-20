@@ -73,7 +73,7 @@ bool LockService::GetPinSet() {
 QString LockService::SetPin(const QString& password, const QString& pin,
 	const QDBusMessage& message) {
 	if (!lockscreen::isValidPin(pin)) {
-		return tr("The PIN must be digits only, 4 or more.");
+		return tr("The PIN must be 4 to 32 digits.");
 	}
 	if (password.isEmpty()) {
 		return tr("Enter your password.");
@@ -141,17 +141,21 @@ void LockService::finishWhenDone(QThread* worker, const QDBusMessage& message,
 	const std::shared_ptr<PinChangeResult>& result) {
 	// Queued to this thread after the worker returned; the connection is
 	// dropped if the service is gone by then.
-	connect(worker, &QThread::finished, this, [this, message, result] {
-		finishPinChange(message, result->error, result->changed);
+	// Keep only an empty reply: the request itself still carries the
+	// password and PIN as arguments.
+	QDBusMessage reply = message.createReply();
+	connect(worker, &QThread::finished, this, [this, reply, result] {
+		finishPinChange(reply, result->error, result->changed);
 	});
 	connect(worker, &QThread::finished, worker, &QObject::deleteLater);
 	worker->start();
 }
 
-void LockService::finishPinChange(const QDBusMessage& message,
-	const QString& error, bool changed) {
+void LockService::finishPinChange(QDBusMessage reply, const QString& error,
+	bool changed) {
 	pinChangeRunning_ = false;
-	QDBusConnection::sessionBus().send(message.createReply(error));
+	reply << error;
+	QDBusConnection::sessionBus().send(reply);
 	if (changed) {
 		emit PinSetChanged();
 	}
