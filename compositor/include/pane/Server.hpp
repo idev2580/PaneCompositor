@@ -35,6 +35,7 @@ struct wlr_seat_client;
 struct wlr_session;
 struct wlr_subcompositor;
 struct wlr_surface;
+struct wlr_viewporter;
 struct wlr_xdg_shell;
 struct wlr_xdg_toplevel;
 struct wlr_xdg_output_manager_v1;
@@ -219,6 +220,10 @@ private:
 
 	wlr_compositor* compositor_{};
 	wlr_subcompositor* subcompositor_{};
+	// wp_viewporter: Firefox scales its content surface with a viewport
+	// destination instead of wl_surface.set_buffer_scale. Without it Firefox
+	// shows its buffer unscaled, larger than the window it takes input in.
+	wlr_viewporter* viewporter_{};
 	wlr_data_device_manager* dataDeviceManager_{};
 	wlr_xdg_shell* xdgShell_{};
 	wlr_layer_shell_v1* layerShell_{};
