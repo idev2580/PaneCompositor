@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 // Quick controls. Every control talks to the settings daemon through the
@@ -77,7 +76,16 @@ PanelWindow {
                 Label { text: qsTr("Quick Controls"); font.bold: true; Layout.fillWidth: true }
                 // Replaces the former "Open Settings" button (D50).
                 ToolButton {
+                    id: settingsButton
                     objectName: "settingsButton"
+                    hoverEnabled: true
+                    padding: 8
+                    background: Rectangle {
+                        color: "transparent"
+                        radius: 6
+                        border.width: settingsButton.hovered || settingsButton.visualFocus ? 1 : 0
+                        border.color: settingsButton.palette.buttonText
+                    }
                     Accessible.name: qsTr("Settings")
                     onClicked: {
                         panel.settingsApp.open()
@@ -97,137 +105,30 @@ PanelWindow {
                 columns: 2
                 uniformCellWidths: true
                 Layout.fillWidth: true
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    Button {
-                        id: wifiToggle
-                        objectName: "wifiToggle"
-                        text: qsTr("Wi-Fi")
-                        // Second, smaller line: the network in use.
-                        readonly property string detail: panel.network.activeState === "connected"
-                            ? panel.network.activeSsid
-                            : panel.network.activeState === "connecting"
-                                ? qsTr("Connecting to %1\u2026").arg(panel.network.activeSsid) : ""
-                        icon.source: panel.network.available && panel.network.enabled ? "qrc:/pane/icons/wifi.svg" : "qrc:/pane/icons/wifi_off.svg"
-                        contentItem: ColumnLayout {
-                            spacing: 0
-                            IconImage {
-                                objectName: "wifiToggleIcon"
-                                Layout.alignment: Qt.AlignHCenter
-                                source: wifiToggle.icon.source
-                                sourceSize: Qt.size(22, 22)
-                                color: wifiToggle.palette.buttonText
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                text: wifiToggle.text
-                                color: wifiToggle.checked ? wifiToggle.palette.brightText : wifiToggle.palette.buttonText
-                            }
-                            Label {
-                                objectName: "wifiDetail"
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
-                                horizontalAlignment: Text.AlignHCenter
-                                textFormat: Text.PlainText
-                                maximumLineCount: 1
-                                elide: Text.ElideRight
-                                font.pixelSize: 11
-                                text: wifiToggle.detail
-                                color: wifiToggle.checked ? wifiToggle.palette.brightText : wifiToggle.palette.buttonText
-                            }
-                        }
-                        // Shows the daemon's state only: a click asks for the
-                        // change and puts the binding back (D31).
-                        // Checked toggles: pressed goes to a darker main colour
-                        // and the focus outline is the focus ring colour, so
-                        // both show on the main colour (PanelWindow.qml).
-                        palette.mid: checked ? Theme.accentPressed : Theme.surfacePressed
-                        palette.highlight: Theme.focusRing
-                        checkable: true
-                        checked: panel.network.available && panel.network.enabled
-                        enabled: panel.network.available
-                        Layout.fillWidth: true
-                        onToggled: {
-                            panel.network.setEnabled(checked)
-                            checked = Qt.binding(() => panel.network.available && panel.network.enabled)
-                        }
-                    }
-                    ToolButton {
-                        objectName: "wifiPageButton"
-                        icon.source: "qrc:/pane/icons/chevron_right.svg"
-                        display: AbstractButton.IconOnly
-                        ToolTip.visible: hovered
-                        ToolTip.text: text
-                        text: qsTr("Wi-Fi networks")
-                        enabled: panel.network.available
-                        onClicked: pages.push(wifiPage)
-                    }
+                ConnectivityTile {
+                    key: "wifi"
+                    title: qsTr("Wi-Fi")
+                    pageTitle: qsTr("Wi-Fi networks")
+                    enabled: panel.network.available
+                    powered: enabled && panel.network.enabled
+                    symbol: powered ? "qrc:/pane/icons/wifi.svg" : "qrc:/pane/icons/wifi_off.svg"
+                    detail: panel.network.activeState === "connected" ? panel.network.activeSsid
+                        : panel.network.activeState === "connecting"
+                            ? qsTr("Connecting to %1…").arg(panel.network.activeSsid) : ""
+                    onPowerRequested: value => panel.network.setEnabled(value)
+                    onPageRequested: pages.push(wifiPage)
                 }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    Button {
-                        id: bluetoothToggle
-                        objectName: "bluetoothToggle"
-                        text: qsTr("Bluetooth")
-                        // Second, smaller line: how many devices are connected.
-                        readonly property string detail: panel.bluetooth.connectedCount > 0
-                            ? qsTr("%n connected", "", panel.bluetooth.connectedCount) : ""
-                        icon.source: "qrc:/pane/icons/bluetooth.svg"
-                        contentItem: ColumnLayout {
-                            spacing: 0
-                            IconImage {
-                                objectName: "bluetoothToggleIcon"
-                                Layout.alignment: Qt.AlignHCenter
-                                source: bluetoothToggle.icon.source
-                                sourceSize: Qt.size(22, 22)
-                                color: bluetoothToggle.palette.buttonText
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                text: bluetoothToggle.text
-                                color: bluetoothToggle.checked ? bluetoothToggle.palette.brightText : bluetoothToggle.palette.buttonText
-                            }
-                            Label {
-                                objectName: "bluetoothDetail"
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
-                                horizontalAlignment: Text.AlignHCenter
-                                textFormat: Text.PlainText
-                                maximumLineCount: 1
-                                elide: Text.ElideRight
-                                font.pixelSize: 11
-                                text: bluetoothToggle.detail
-                                color: bluetoothToggle.checked ? bluetoothToggle.palette.brightText : bluetoothToggle.palette.buttonText
-                            }
-                        }
-                        // Checked toggles: pressed goes to a darker main colour
-                        // and the focus outline is the focus ring colour, so
-                        // both show on the main colour (PanelWindow.qml).
-                        palette.mid: checked ? Theme.accentPressed : Theme.surfacePressed
-                        palette.highlight: Theme.focusRing
-                        checkable: true
-                        checked: panel.bluetooth.available && panel.bluetooth.powered
-                        enabled: panel.bluetooth.available
-                        Layout.fillWidth: true
-                        onToggled: {
-                            panel.bluetooth.setPowered(checked)
-                            checked = Qt.binding(() => panel.bluetooth.available && panel.bluetooth.powered)
-                        }
-                    }
-                    ToolButton {
-                        objectName: "bluetoothPageButton"
-                        icon.source: "qrc:/pane/icons/chevron_right.svg"
-                        display: AbstractButton.IconOnly
-                        ToolTip.visible: hovered
-                        ToolTip.text: text
-                        text: qsTr("Bluetooth devices")
-                        enabled: panel.bluetooth.available
-                        onClicked: pages.push(bluetoothPage)
-                    }
+                ConnectivityTile {
+                    key: "bluetooth"
+                    title: qsTr("Bluetooth")
+                    pageTitle: qsTr("Bluetooth devices")
+                    enabled: panel.bluetooth.available
+                    powered: enabled && panel.bluetooth.powered
+                    symbol: "qrc:/pane/icons/bluetooth.svg"
+                    detail: panel.bluetooth.connectedCount > 0
+                        ? qsTr("%n connected", "", panel.bluetooth.connectedCount) : ""
+                    onPowerRequested: value => panel.bluetooth.setPowered(value)
+                    onPageRequested: pages.push(bluetoothPage)
                 }
                 Button {
                     objectName: "autoRotateToggle"

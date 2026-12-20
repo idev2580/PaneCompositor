@@ -17,4 +17,34 @@ DismissArea {
         anchors.bottomMargin: zone.sheetAbove ? 0 : -zone.sheetRadius
         color: "#0f1115"
     }
+    Row {
+        anchors.centerIn: parent
+        spacing: 10
+        Item {
+            objectName: "launcherExitIcon"
+            width: 24
+            height: 24
+            anchors.verticalCenter: parent.verticalCenter
+            Repeater {
+                model: [45, -45]
+                Rectangle {
+                    required property int modelData
+                    anchors.centerIn: parent
+                    width: 22
+                    height: 2.5
+                    radius: 1.25
+                    color: "#ffffff"
+                    rotation: modelData
+                    antialiasing: true
+                }
+            }
+        }
+        Text {
+            objectName: "launcherExitLabel"
+            text: qsTr("Close")
+            font.pixelSize: 16
+            color: "#ffffff"
+            anchors.verticalCenter: parent.verticalCenter
+        }
+    }
 }

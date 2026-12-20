@@ -676,6 +676,19 @@ TestCase {
         network.activeStrength = 0
         bluetooth.connectedCount = 0
     }
+    function test_settingsHoverOnlyOutlinesGear() {
+        shell.toggleControls()
+        const gear = findChild(shell.controls, "settingsButton")
+        waitForRendering(gear)
+        mouseMove(gear, -20, 10)
+        tryCompare(gear.background.border, "width", 0)
+        compare(gear.background.color.a, 0)
+        mouseMove(gear, gear.width / 2, gear.height / 2)
+        tryCompare(gear.background.border, "width", 1)
+        compare(gear.background.color.a, 0)
+        mouseMove(gear, -20, 10)
+        tryCompare(gear.background.border, "width", 0)
+    }
     function test_wifiNameKeepsToggleSizes() {
         shell.toggleControls()
         const wifi = findChild(shell.controls, "wifiToggle")
@@ -695,6 +708,15 @@ TestCase {
                 compare(wifi.height, height)
                 compare(bt.width, otherWidth)
                 compare(bt.height, height)
+                verify(height < 100)
+                for (const key of ["wifi", "bluetooth"]) {
+                    const arrow = findChild(shell.controls, key + "PageButton")
+                    const toggle = findChild(shell.controls, key + "Toggle")
+                    compare(arrow.height, toggle.height)
+                    compare(arrow.y, toggle.y)
+                    const icon = findChild(toggle, key + "ToggleIcon")
+                    verify(Math.abs(icon.mapToItem(toggle, icon.width / 2, 0).x - toggle.width / 2) <= 1)
+                }
             }
         } finally {
             network.activeState = "disconnected"
@@ -1183,7 +1205,8 @@ TestCase {
         tryCompare(shell.launcher, "visible", false)
         toggleLauncher()
         verify(!findChild(zone, "launcherExitButton"))
-        verify(!findChild(zone, "launcherExitIcon"))
+        verify(findChild(zone, "launcherExitIcon").visible)
+        compare(findChild(zone, "launcherExitLabel").text, "Close")
         mouseClick(zone, zone.width / 2, zone.height / 2)
         tryCompare(shell.launcher, "visible", false)
     }

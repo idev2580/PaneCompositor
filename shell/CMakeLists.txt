@@ -42,7 +42,7 @@ qt_add_qml_module(pane-shell
     URI PaneShell
     NO_IMPORT_SCAN
     QML_FILES ui/Main.qml ui/TopBar.qml ui/ClockWidget.qml
-              ui/LauncherPanel.qml ui/ControlPanel.qml ui/PanelWindow.qml
+              ui/LauncherPanel.qml ui/ControlPanel.qml ui/ConnectivityTile.qml ui/PanelWindow.qml
               ui/Taskbar.qml ui/WindowList.qml ui/WindowListEntry.qml ui/LauncherHeader.qml
               ui/AppTile.qml ui/FavoritesView.qml ui/AllAppsView.qml
               ui/CategoryChips.qml ui/LauncherClock.qml ui/PowerMenu.qml ui/AppListEntry.qml
