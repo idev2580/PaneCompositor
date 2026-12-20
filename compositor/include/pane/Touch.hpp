@@ -30,6 +30,8 @@ public:
 private:
 	Touch(Server& server, wlr_input_device* device) noexcept;
 	void cancelPoints();
+	void cancelTitleBarPoints() noexcept;
+	bool beginTitleBarPoint(std::int32_t touchId, double lx, double ly);
 	[[nodiscard]] bool isOwnEvent(const void* touch) const noexcept;
 	static void handleDown(wl_listener* listener, void* data);
 	static void handleMotion(wl_listener* listener, void* data);
@@ -41,6 +43,15 @@ private:
 	wlr_input_device* device_;
 	// Device-local IDs are translated to IDs unique across the seat.
 	std::map<std::int32_t, std::int32_t> points_;
+	// Contacts on a compositor-drawn X11 title bar: no client sees them.
+	// Touch up carries no position, so the last one is kept for the
+	// release test of title bar buttons.
+	struct TitleBarPoint {
+		std::int32_t seatId;
+		double lx;
+		double ly;
+	};
+	std::map<std::int32_t, TitleBarPoint> titleBarPoints_;
 	SignalListener downListener_;
 	SignalListener motionListener_;
 	SignalListener upListener_;

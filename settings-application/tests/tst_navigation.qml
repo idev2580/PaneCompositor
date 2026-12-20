@@ -85,6 +85,7 @@ TestCase {
         ]
         property bool available: true
         property var touchDevices: []
+        property bool xwaylandScaleApps: false
         property var lastConfig: ({})
         property string lastPrimary: ""
         property int refreshCount: 0
@@ -114,6 +115,10 @@ TestCase {
             return true
         }
         function setOutputTouch(name, ids) {
+            return true
+        }
+        function setXwaylandScaleApps(enabled) {
+            xwaylandScaleApps = enabled
             return true
         }
     }
@@ -250,6 +255,7 @@ TestCase {
         appWin.height = 640
         fakeClient.available = true
         fakeClient.touchDevices = []
+        fakeClient.xwaylandScaleApps = false
         fakeClient.refreshCount = 0
         fakeInputClient.tapToClick = true
         fakeInputClient.available = true
@@ -305,6 +311,19 @@ TestCase {
         compare(combo.count, 3)
         verify(combo.textAt(1) !== combo.textAt(2))
         verify(combo.textAt(1).indexOf("ELAN Touchscreen") === 0)
+    }
+
+    function test_xwaylandScaleDefaultsToNotEnlarged() {
+        clickRow("display")
+        let combo = null
+        tryVerify(function () {
+            combo = findChild(detailPage(), "xwaylandScaleCombo")
+            return combo !== null
+        })
+        compare(combo.count, 2)
+        compare(combo.currentIndex, 0)
+        fakeClient.xwaylandScaleApps = true
+        compare(combo.currentIndex, 1)
     }
 
     function test_selectInputsWide() {

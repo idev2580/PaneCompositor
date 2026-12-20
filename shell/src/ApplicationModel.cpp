@@ -30,9 +30,13 @@ ApplicationModel::ApplicationModel(QObject* parent) : QAbstractListModel{parent}
             }
         }
         QStringList categories;
+        QString startupWmClass;
         if (G_IS_DESKTOP_APP_INFO(app)) {
             const char* value = g_desktop_app_info_get_categories(G_DESKTOP_APP_INFO(app));
             if (value) categories = QString::fromUtf8(value).split(';', Qt::SkipEmptyParts);
+            const char* wmClass =
+                g_desktop_app_info_get_startup_wm_class(G_DESKTOP_APP_INFO(app));
+            if (wmClass) startupWmClass = QString::fromUtf8(wmClass);
         }
         // Use the freedesktop main categories, rather than exposing technical
         // subcategories such as GTK or Qt in the launcher selector.
@@ -48,7 +52,7 @@ ApplicationModel::ApplicationModel(QObject* parent) : QAbstractListModel{parent}
         entries_.push_back({std::unique_ptr<GAppInfo, Unref>{app},
             QString::fromUtf8(g_app_info_get_id(app)), name,
             (name + " " + description).toCaseFolded(), description, applicationSection(name),
-            iconName, iconSource, visibleCategories});
+            iconName, iconSource, visibleCategories, startupWmClass});
     }
     g_list_free(apps);
     QCollator collator;
@@ -141,6 +145,20 @@ QVariantMap ApplicationModel::application(const QString& id) const {
     for (const auto& entry : entries_) {
         if (entry.id.compare(id, Qt::CaseInsensitive) == 0 ||
             entry.id.compare(id + ".desktop", Qt::CaseInsensitive) == 0) return entryData(entry);
+    }
+    if (id.isEmpty()) return {{"appId", id}, {"name", tr("Application")},
+        {"iconName", "application-x-executable"}, {"iconSource", ""}};
+    // X11 windows report their WM_CLASS as the app ID (docs/design/Xwayland.md
+    // X2), which often differs from the desktop file name: match the
+    // desktop file's StartupWMClass, then a reverse-DNS name ending in it
+    // (WM_CLASS "kcalc" -> org.kde.kcalc.desktop).
+    for (const auto& entry : entries_) {
+        if (!entry.startupWmClass.isEmpty() &&
+            entry.startupWmClass.compare(id, Qt::CaseInsensitive) == 0) return entryData(entry);
+    }
+    const QString suffix = QLatin1Char('.') + id + QStringLiteral(".desktop");
+    for (const auto& entry : entries_) {
+        if (entry.id.endsWith(suffix, Qt::CaseInsensitive)) return entryData(entry);
     }
     return {{"appId", id}, {"name", id.isEmpty() ? tr("Application") : id},
         {"iconName", "application-x-executable"}, {"iconSource", ""}};

@@ -257,5 +257,28 @@ ScrollView {
                 return qsTr("Using: %1").arg(names.join(", "));
             }
         }
+
+        // Applies to every monitor, not only the selected one.
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("X11 Apps")
+        }
+        ComboBox {
+            objectName: "xwaylandScaleCombo"
+            Kirigami.FormData.label: qsTr("Enlarge X11 apps:")
+            Layout.fillWidth: true
+            enabled: displayClient.available
+            model: [qsTr("Don't enlarge"), qsTr("Enlarge")]
+            currentIndex: displayClient.xwaylandScaleApps ? 1 : 0
+            onActivated: displayClient.setXwaylandScaleApps(index === 1)
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font.italic: true
+            text: displayClient.xwaylandScaleApps
+                ? qsTr("X11 apps are stretched by the monitor scale: same size as other apps, but blurry.")
+                : qsTr("X11 apps stay sharp, but look smaller on scaled monitors.")
+        }
     }
 }

@@ -95,6 +95,15 @@ QVariantMap shellToMap(const QJsonObject& object) {
 	return map;
 }
 
+QVariantMap xwaylandToMap(const QJsonObject& object) {
+	QVariantMap map;
+	if (object.value(QStringLiteral("scale_apps")).isBool()) {
+		map.insert(QStringLiteral("scale_apps"),
+			object.value(QStringLiteral("scale_apps")).toBool());
+	}
+	return map;
+}
+
 } // namespace
 
 QString SettingsStore::defaultFilePath() {
@@ -125,6 +134,7 @@ bool SettingsStore::load() {
 	legacyOutputs_.clear();
 	inputs_.clear();
 	shell_.clear();
+	xwayland_.clear();
 	brightness_.clear();
 	primary_ = root.value(QStringLiteral("primary")).toString();
 	// Version-1 files only have "outputs"; version-2 files may carry both
@@ -137,6 +147,10 @@ bool SettingsStore::load() {
 	}
 	if (root.value(QStringLiteral("shell")).isObject()) {
 		shell_ = shellToMap(root.value(QStringLiteral("shell")).toObject());
+	}
+	if (root.value(QStringLiteral("xwayland")).isObject()) {
+		xwayland_ =
+			xwaylandToMap(root.value(QStringLiteral("xwayland")).toObject());
 	}
 	const QJsonObject brightness =
 		root.value(QStringLiteral("brightness")).toObject();
@@ -179,6 +193,9 @@ bool SettingsStore::save() const {
 	}
 	if (!shell_.isEmpty()) {
 		root.insert(QStringLiteral("shell"), mapToJson(shell_));
+	}
+	if (!xwayland_.isEmpty()) {
+		root.insert(QStringLiteral("xwayland"), mapToJson(xwayland_));
 	}
 	if (!brightness_.isEmpty()) {
 		QJsonObject brightness;
@@ -261,6 +278,12 @@ void SettingsStore::updateInputConfig(const QVariantMap& patch) {
 void SettingsStore::updateShellConfig(const QVariantMap& patch) {
 	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
 		shell_.insert(it.key(), it.value());
+	}
+}
+
+void SettingsStore::updateXwaylandConfig(const QVariantMap& patch) {
+	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
+		xwayland_.insert(it.key(), it.value());
 	}
 }
 

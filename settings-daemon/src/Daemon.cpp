@@ -142,6 +142,8 @@ bool Daemon::start() {
 		&DisplayService::TouchDevicesChanged);
 	connect(inputClient_, &InputClient::tapToClickChanged, inputService_,
 		&InputService::TapToClickChanged);
+	connect(client_, &CompositorClient::xwaylandScaleAppsChanged, service_,
+		&DisplayService::XwaylandScaleAppsChanged);
 	connect(sensor_, &SensorMonitor::orientationChanged, this,
 		&Daemon::applyOrientation);
 	qInfo() << "Startup: waiting for compositor";
@@ -151,6 +153,7 @@ bool Daemon::start() {
 		qInfo() << "Startup: compositor found, applying stored configs";
 		applyStoredConfigs();
 		applyStoredInputs();
+		applyStoredXwayland();
 	}
 	// Unlike the compositor, the quick control backends are optional:
 	// each one reports itself unavailable instead of failing startup.
@@ -266,6 +269,13 @@ void Daemon::applyStoredInputs() {
 							 .value(QStringLiteral("tap_to_click"), true)
 							 .toBool();
 	inputClient_->setTapToClick(enabled);
+}
+
+void Daemon::applyStoredXwayland() {
+	const bool scaleApps = store_->xwaylandConfig()
+							   .value(QStringLiteral("scale_apps"), false)
+							   .toBool();
+	client_->setXwaylandScaleApps(scaleApps);
 }
 
 void Daemon::applyOrientation(unsigned transform) {

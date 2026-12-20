@@ -31,11 +31,14 @@ public:
 	QList<QVariantMap> touchDevices(bool* ok = nullptr);
 	QStringList outputTouch(const QString& name, bool* ok = nullptr);
 	bool setOutputTouch(const QString& name, const QStringList& touches);
+	bool xwaylandScaleApps(bool* ok = nullptr);
+	bool setXwaylandScaleApps(bool enabled);
 
 signals:
 	void outputsChanged();
 	void outputChanged(const QString& name);
 	void touchDevicesChanged();
+	void xwaylandScaleAppsChanged();
 
 private:
 	QDBusInterface* iface_{nullptr};

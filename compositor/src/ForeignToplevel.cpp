@@ -16,8 +16,8 @@ std::unique_ptr<ForeignToplevel> ForeignToplevel::create(Server& server, View& v
     auto item = std::unique_ptr<ForeignToplevel>{new ForeignToplevel{server, view}};
     item->handle_ = wlr_foreign_toplevel_handle_v1_create(manager);
     if (!item->handle_) return nullptr;
-    item->titleListener_.connect(view.toplevel()->events.set_title);
-    item->appIdListener_.connect(view.toplevel()->events.set_app_id);
+    item->titleListener_.connect(view.titleChanged());
+    item->appIdListener_.connect(view.appIdChanged());
     item->activateListener_.connect(item->handle_->events.request_activate);
     item->closeListener_.connect(item->handle_->events.request_close);
     item->maximizeListener_.connect(item->handle_->events.request_maximize);
@@ -35,12 +35,13 @@ ForeignToplevel::~ForeignToplevel() {
     if (handle_) wlr_foreign_toplevel_handle_v1_destroy(handle_);
 }
 void ForeignToplevel::update() {
-    auto* top = view_.toplevel();
-    wlr_foreign_toplevel_handle_v1_set_title(handle_, top->title ? top->title : "");
-    wlr_foreign_toplevel_handle_v1_set_app_id(handle_, top->app_id ? top->app_id : "");
-    wlr_foreign_toplevel_handle_v1_set_maximized(handle_, top->current.maximized);
+    const char* title = view_.title();
+    const char* appId = view_.appId();
+    wlr_foreign_toplevel_handle_v1_set_title(handle_, title ? title : "");
+    wlr_foreign_toplevel_handle_v1_set_app_id(handle_, appId ? appId : "");
+    wlr_foreign_toplevel_handle_v1_set_maximized(handle_, view_.maximizedState());
     wlr_foreign_toplevel_handle_v1_set_minimized(handle_, view_.minimized());
-    wlr_foreign_toplevel_handle_v1_set_fullscreen(handle_, top->current.fullscreen);
+    wlr_foreign_toplevel_handle_v1_set_fullscreen(handle_, view_.fullscreenState());
 }
 void ForeignToplevel::setActive(bool active) {
     wlr_foreign_toplevel_handle_v1_set_activated(handle_, active);
@@ -54,7 +55,7 @@ void ForeignToplevel::handleActivate(wl_listener* listener, void* data) {
     if (event->seat != item.server_.seat()) return;
     // Activating a minimized window from a taskbar restores it first.
     item.view_.setMinimized(false);
-    item.view_.focus(item.view_.toplevel()->base->surface);
+    item.view_.focus(item.view_.surface());
 }
 void ForeignToplevel::handleClose(wl_listener* listener, void*) {
     SignalListener::owner<ForeignToplevel>(listener).view_.close();

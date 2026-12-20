@@ -38,6 +38,7 @@ public:
 	void emitOutputChanged(const std::string& name);
 	void emitTouchDevicesChanged();
 	void emitToggleLauncher();
+	void emitXwaylandScaleAppsChanged();
 
 private:
 	explicit DisplayDbus(Server& server) noexcept;
@@ -66,6 +67,10 @@ private:
 		sd_bus_error* retError);
 	static int methodSetOutputTouch(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
+	static int methodGetXwaylandScaleApps(sd_bus_message* message,
+		void* userdata, sd_bus_error* retError);
+	static int methodSetXwaylandScaleApps(sd_bus_message* message,
+		void* userdata, sd_bus_error* retError);
 
 	Server& server_;
 	sd_bus* bus_{};

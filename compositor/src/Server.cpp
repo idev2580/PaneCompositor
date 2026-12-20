@@ -13,7 +13,8 @@
 #include "pane/PolkitAgentProcess.hpp"
 #include "pane/SettingsDaemonProcess.hpp"
 #include "pane/ShellProcess.hpp"
-#include "pane/View.hpp"
+#include "pane/XdgView.hpp"
+#include "pane/XwaylandManager.hpp"
 #include "pane/Touch.hpp"
 #include "pane/TouchMapper.hpp"
 #include "pane/Wlroots.hpp"
@@ -98,10 +99,11 @@ bool Server::initialize() {
 	backgroundLayer_ = wlr_scene_tree_create(&scene_->tree);
 	bottomLayer_ = wlr_scene_tree_create(&scene_->tree);
 	viewTree_ = wlr_scene_tree_create(&scene_->tree);
+	unmanagedTree_ = wlr_scene_tree_create(&scene_->tree);
 	topLayer_ = wlr_scene_tree_create(&scene_->tree);
 	overlayLayer_ = wlr_scene_tree_create(&scene_->tree);
-	if (!backgroundLayer_ || !bottomLayer_ || !viewTree_ || !topLayer_ ||
-			!overlayLayer_) {
+	if (!backgroundLayer_ || !bottomLayer_ || !viewTree_ ||
+			!unmanagedTree_ || !topLayer_ || !overlayLayer_) {
 		return false;
 	}
 	outputLayoutChangeListener_.connect(outputLayout_->events.change);
@@ -120,6 +122,9 @@ bool Server::initialize() {
 	if (!cursor_ || !shellProcess_ || !polkitAgent_) {
 		return false;
 	}
+	// X11 applications are optional: without Xwayland the compositor runs
+	// Wayland clients only.
+	xwayland_ = XwaylandManager::create(*this, xwaylandScaleApps_);
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
 	// The inputs name is owned before the display one: the settings
@@ -161,6 +166,8 @@ bool Server::createProtocolGlobals() {
 
 Server::~Server() {
 	terminate();
+	// Destroys the X11 windows while the views, seat and scene still exist.
+	xwayland_.reset();
 	displayDbus_.reset();
 	inputDbus_.reset();
 	polkitAgent_.reset();
@@ -242,6 +249,18 @@ bool Server::run() {
 	if (::setenv("GDK_BACKEND", "wayland", 1) != 0) {
 		wlr_log(WLR_ERROR, "Failed to select the Wayland GDK backend");
 		return false;
+	}
+	// Set before the shell starts so every application it launches can
+	// reach Xwayland. Without Xwayland, drop an inherited DISPLAY (e.g. a
+	// parent session's when running nested) so X11 clients do not end up
+	// outside this compositor.
+	if (const char* x11Display = xwayland_ ? xwayland_->displayName() : nullptr) {
+		if (::setenv("DISPLAY", x11Display, 1) != 0) {
+			wlr_log(WLR_ERROR, "Failed to export DISPLAY");
+			return false;
+		}
+	} else {
+		::unsetenv("DISPLAY");
 	}
 	// The settings daemon is mandatory infrastructure: every settings
 	// consumer (compositor policy, shell chrome) is driven by it, so a
@@ -384,6 +403,8 @@ wlr_box Server::placementArea(wlr_output* output) const noexcept {
 
 void Server::refreshViewLayouts() {
 	if (cursor_) cursor_->refreshMaximizePreview();
+	// Outputs or reservations changed: X11's screen and scale follow first.
+	if (xwayland_) xwayland_->refresh();
 	for (const auto& view : views_) view->refreshLayout();
 }
 
@@ -417,6 +438,9 @@ void Server::focusSurface(wlr_surface* surface) {
 		exclusive && root != exclusive) {
 		return;
 	}
+	if (xwayland_ && !xwayland_->acceptsFocus(root)) {
+		return;
+	}
 
 	wlr_surface* previous = seat_->keyboard_state.focused_surface;
 	if (previous == surface) {
@@ -445,7 +469,7 @@ View* Server::viewForSurface(wlr_surface* surface) const noexcept {
 		root = wlr_surface_get_root_surface(popup->parent);
 	}
 	for (const auto& view : views_) {
-		if (view->toplevel()->base->surface == root) {
+		if (view->surface() == root) {
 			return view.get();
 		}
 	}
@@ -472,7 +496,7 @@ void Server::focusNext(View* current) {
 	bool afterCurrent = current == nullptr;
 	for (const auto& view : views_) {
 		if (afterCurrent && view.get() != current && view->mapped()) {
-			view->focus(view->toplevel()->base->surface);
+			view->focus(view->surface());
 			return;
 		}
 		if (view.get() == current) {
@@ -484,7 +508,7 @@ void Server::focusNext(View* current) {
 			break;
 		}
 		if (view->mapped()) {
-			view->focus(view->toplevel()->base->surface);
+			view->focus(view->surface());
 			return;
 		}
 	}
@@ -503,8 +527,8 @@ bool Server::centerWindow(std::string_view appId, std::string_view title) {
 		if (!view->mapped()) {
 			continue;
 		}
-		const char* id = view->toplevel()->app_id;
-		const char* name = view->toplevel()->title;
+		const char* id = view->appId();
+		const char* name = view->title();
 		if (!id || appId != id) {
 			continue;
 		}
@@ -638,7 +662,31 @@ void Server::removeOutput(Output& output) {
 	touchMapper_->refresh();
 	emitOutputsChanged();
 }
+void Server::addView(std::unique_ptr<View> view) {
+	views_.push_back(std::move(view));
+}
 void Server::removeView(View& view) { eraseOwned(views_, view); }
+
+bool Server::xwaylandScaleApps() const noexcept {
+	return xwayland_ ? xwayland_->scaleApps() : xwaylandScaleApps_;
+}
+
+void Server::setXwaylandScaleApps(bool scaleApps) {
+	const bool changed = xwaylandScaleApps() != scaleApps;
+	xwaylandScaleApps_ = scaleApps;
+	if (xwayland_) xwayland_->setScaleApps(scaleApps);
+	if (changed) emitXwaylandScaleAppsChanged();
+}
+
+void Server::emitXwaylandScaleAppsChanged() {
+	if (displayDbus_) {
+		displayDbus_->emitXwaylandScaleAppsChanged();
+	}
+}
+
+double Server::surfaceInputScale(wlr_surface* surface) const noexcept {
+	return xwayland_ ? xwayland_->inputScale(surface) : 1.0;
+}
 void Server::removePopup(Popup& popup) { eraseOwned(popups_, popup); }
 void Server::removePointer(Pointer& pointer) {
 	inputManager_->removeDevice(pointer.device());
@@ -757,7 +805,7 @@ void Server::handleNewPopup(wl_listener* listener, void* data) {
 
 void Server::handleNewToplevel(wl_listener* listener, void* data) {
 	auto& server = SignalListener::owner<Server>(listener);
-	auto view = View::create(server, static_cast<wlr_xdg_toplevel*>(data));
+	auto view = XdgView::create(server, static_cast<wlr_xdg_toplevel*>(data));
 	if (view) {
 		server.views_.push_back(std::move(view));
 	} else {

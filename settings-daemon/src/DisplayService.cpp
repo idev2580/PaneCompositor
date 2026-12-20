@@ -16,6 +16,7 @@ constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
 constexpr const char* touchKey = "touch";
+constexpr const char* scaleAppsKey = "scale_apps";
 
 } // namespace
 
@@ -172,6 +173,26 @@ bool DisplayService::knownOutput(const QString& name) {
 			QStringLiteral("Unknown output '%1'").arg(name));
 	}
 	return false;
+}
+
+bool DisplayService::GetXwaylandScaleApps() {
+	bool ok = false;
+	const bool live = client_->xwaylandScaleApps(&ok);
+	if (ok) {
+		return live;
+	}
+	return store_->xwaylandConfig()
+		.value(QString::fromLatin1(scaleAppsKey), false)
+		.toBool();
+}
+
+bool DisplayService::SetXwaylandScaleApps(bool enabled) {
+	store_->updateXwaylandConfig(
+		QVariantMap{{QString::fromLatin1(scaleAppsKey), enabled}});
+	store_->save();
+	// The compositor emits XwaylandScaleAppsChanged on a change, which the
+	// daemon forwards as its own signal.
+	return client_->setXwaylandScaleApps(enabled);
 }
 
 } // namespace pane::daemon

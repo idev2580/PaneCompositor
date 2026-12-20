@@ -39,11 +39,15 @@ public slots:
 	QList<QVariantMap> GetTouchDevices();
 	QStringList GetOutputTouch(const QString& name);
 	bool SetOutputTouch(const QString& name, const QStringList& touches);
+	// Whether X11 apps are enlarged on scaled monitors (default false).
+	bool GetXwaylandScaleApps();
+	bool SetXwaylandScaleApps(bool enabled);
 
 signals:
 	void OutputsChanged();
 	void OutputChanged(const QString& name);
 	void TouchDevicesChanged();
+	void XwaylandScaleAppsChanged();
 
 private:
 	bool knownOutput(const QString& name);

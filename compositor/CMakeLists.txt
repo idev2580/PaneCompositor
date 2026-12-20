@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(PaneCompositor VERSION 0.1.0 LANGUAGES CXX)
+project(PaneCompositor VERSION 0.1.0 LANGUAGES C CXX)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -11,6 +11,37 @@ pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(SYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
 pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
 pkg_check_modules(LIBUDEV REQUIRED IMPORTED_TARGET libudev)
+# XWayland support: wlroots' Xwayland header includes the xcb headers, and the
+# compositor draws X11 title bars with cairo and pango.
+pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb xcb-ewmh xcb-icccm)
+pkg_check_modules(PANGOCAIRO REQUIRED IMPORTED_TARGET cairo pangocairo)
+# XwaylandSceneSurface builds pixman regions itself.
+pkg_check_modules(PIXMAN REQUIRED IMPORTED_TARGET pixman-1)
+pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
+pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
+pkg_check_modules(WAYLAND_SCANNER REQUIRED wayland-scanner)
+pkg_get_variable(WAYLAND_SCANNER_BIN wayland-scanner wayland_scanner)
+
+# Xwayland gets its own xdg-output global (XwaylandOutputs), so the
+# compositor needs the protocol's server header and interface code.
+set(PROTOCOL_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/protocols")
+file(MAKE_DIRECTORY "${PROTOCOL_OUTPUT_DIR}")
+set(XDG_OUTPUT_XML
+    "${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml")
+add_custom_command(
+    OUTPUT "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.h"
+    COMMAND "${WAYLAND_SCANNER_BIN}" server-header "${XDG_OUTPUT_XML}"
+        "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.h"
+    DEPENDS "${XDG_OUTPUT_XML}"
+    VERBATIM
+)
+add_custom_command(
+    OUTPUT "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.c"
+    COMMAND "${WAYLAND_SCANNER_BIN}" private-code "${XDG_OUTPUT_XML}"
+        "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.c"
+    DEPENDS "${XDG_OUTPUT_XML}"
+    VERBATIM
+)
 
 # wlroots 0.20 exposes a handful of C99 `array[static N]` declarations in two
 # public headers. They have pointer ABI in C but aren't valid C++ syntax. Create
@@ -24,6 +55,11 @@ foreach(include_dir IN LISTS WLROOTS_INCLUDE_DIRS)
 endforeach()
 if(NOT WLROOTS_HEADER_ROOT)
     message(FATAL_ERROR "Could not locate wlroots public headers")
+endif()
+
+if(NOT EXISTS "${WLROOTS_HEADER_ROOT}/wlr/xwayland/xwayland.h")
+    message(FATAL_ERROR "wlroots was built without Xwayland support "
+        "(wlr/xwayland/xwayland.h is missing)")
 endif()
 
 set(WLROOTS_CXX_COMPAT_DIR "${CMAKE_CURRENT_BINARY_DIR}/wlroots-cxx-compat")
@@ -46,13 +82,17 @@ enum zwlr_layer_surface_v1_keyboard_interactivity {\n
 foreach(header IN ITEMS
         wlr/render/color.h
         wlr/types/wlr_scene.h
-        wlr/types/wlr_layer_shell_v1.h)
+        wlr/types/wlr_layer_shell_v1.h
+        wlr/xwayland/xwayland.h)
     get_filename_component(header_dir "${header}" DIRECTORY)
     file(MAKE_DIRECTORY "${WLROOTS_CXX_COMPAT_DIR}/${header_dir}")
     file(READ "${WLROOTS_HEADER_ROOT}/${header}" header_contents)
     string(REGEX REPLACE "\\[static ([0-9]+)\\]" "[\\1]"
         header_contents "${header_contents}")
     string(REPLACE "char *namespace;" "char *namespace_;"
+        header_contents "${header_contents}")
+    # wlr_xwayland_surface's WM_CLASS field is named after a C++ keyword.
+    string(REPLACE "char *class;" "char *class_;"
         header_contents "${header_contents}")
     file(WRITE "${WLROOTS_CXX_COMPAT_DIR}/${header}" "${header_contents}")
 endforeach()
@@ -61,7 +101,7 @@ add_executable(pane-compositor
     src/main.cpp
     src/Server.cpp
     src/Output.cpp
-    src/View.cpp
+    src/XdgView.cpp
     src/Popup.cpp
     src/ForeignToplevel.cpp
     src/Cursor.cpp
@@ -91,6 +131,16 @@ add_executable(pane-compositor
     src/WindowsDbus.cpp
     src/BusWait.cpp
     src/ShellDbus.cpp
+    src/CairoBuffer.cpp
+    src/SceneSurfaceOrigin.cpp
+    src/XwaylandManager.cpp
+    src/XwaylandOutputs.cpp
+    src/XwaylandSceneSurface.cpp
+    src/XwaylandTitleBar.cpp
+    src/XwaylandUnmanaged.cpp
+    src/XwaylandView.cpp
+    "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.h"
+    "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.c"
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
@@ -109,9 +159,13 @@ target_compile_options(pane-compositor PRIVATE
 target_include_directories(pane-compositor SYSTEM BEFORE PRIVATE
     "${WLROOTS_CXX_COMPAT_DIR}"
 )
-target_include_directories(pane-compositor PRIVATE include)
+target_include_directories(pane-compositor PRIVATE include
+    "${PROTOCOL_OUTPUT_DIR}")
 target_link_libraries(pane-compositor PRIVATE
     PkgConfig::WLROOTS
+    PkgConfig::XCB
+    PkgConfig::PANGOCAIRO
+    PkgConfig::PIXMAN
     PkgConfig::WAYLAND_SERVER
     PkgConfig::XKBCOMMON
     PkgConfig::SYSTEMD

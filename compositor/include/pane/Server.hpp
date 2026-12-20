@@ -56,6 +56,7 @@ class PolkitAgentProcess;
 class ShellProcess;
 class View;
 class Touch;
+class XwaylandManager;
 class TouchMapper;
 
 class Server final {
@@ -78,6 +79,27 @@ public:
 	}
 	[[nodiscard]] wlr_scene* scene() const noexcept { return scene_; }
 	[[nodiscard]] wlr_scene_tree* viewTree() const noexcept { return viewTree_; }
+	// X11 override-redirect windows (menus, tooltips): above the managed
+	// windows, below the top layer.
+	[[nodiscard]] wlr_scene_tree* unmanagedTree() const noexcept {
+		return unmanagedTree_;
+	}
+	[[nodiscard]] wlr_compositor* compositor() const noexcept {
+		return compositor_;
+	}
+	[[nodiscard]] wlr_xdg_output_manager_v1* xdgOutputManager() const noexcept {
+		return xdgOutputManager_;
+	}
+	// Null when X11 applications are unavailable (no Xwayland).
+	[[nodiscard]] XwaylandManager* xwayland() const noexcept {
+		return xwayland_.get();
+	}
+	[[nodiscard]] bool xwaylandScaleApps() const noexcept;
+	void setXwaylandScaleApps(bool scaleApps);
+	void emitXwaylandScaleAppsChanged();
+	// Surface pixels per layout pixel for input sent to `surface` (above 1
+	// only for X11 windows when the X11 scale is above 1).
+	[[nodiscard]] double surfaceInputScale(wlr_surface* surface) const noexcept;
 	[[nodiscard]] wlr_scene_tree* layerTree(std::uint32_t layer) const noexcept;
 	[[nodiscard]] wlr_scene_output_layout* sceneOutputLayout() const noexcept {
 		return sceneOutputLayout_;
@@ -137,6 +159,7 @@ public:
 	void emitTapToClickChanged();
 
 	void removeOutput(Output& output);
+	void addView(std::unique_ptr<View> view);
 	void removeView(View& view);
 	void removePopup(Popup& popup);
 	void removePointer(Pointer& pointer);
@@ -198,6 +221,7 @@ private:
 	wlr_scene_tree* backgroundLayer_{};
 	wlr_scene_tree* bottomLayer_{};
 	wlr_scene_tree* viewTree_{};
+	wlr_scene_tree* unmanagedTree_{};
 	wlr_scene_tree* topLayer_{};
 	wlr_scene_tree* overlayLayer_{};
 	wlr_scene_output_layout* sceneOutputLayout_{};
@@ -211,6 +235,9 @@ private:
 	std::unique_ptr<PolkitAgentProcess> polkitAgent_;
 	std::unique_ptr<DisplayDbus> displayDbus_;
 	std::unique_ptr<InputDbus> inputDbus_;
+	std::unique_ptr<XwaylandManager> xwayland_;
+	// Wanted before Xwayland exists (settings daemon) or without it.
+	bool xwaylandScaleApps_{};
 	std::string primaryOutputName_;
 
 	std::list<std::unique_ptr<Output>> outputs_;
