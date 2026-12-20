@@ -13,6 +13,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 컴포지터 | `org.pane.Compositor.Inputs` | `/org/pane/Compositor/Inputs` | `org.pane.Compositor.Inputs` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Windows` | `org.pane.Compositor.Windows` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Shell` | `org.pane.Compositor.Shell` |
+| 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Session` | `org.pane.Compositor.Session` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Display` | `org.pane.Settings.Display` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Inputs` | `org.pane.Settings.Inputs` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shell` | `org.pane.Settings.Shell` |
@@ -20,6 +21,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Bluetooth` | `org.pane.Settings.Bluetooth` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Brightness` | `org.pane.Settings.Brightness` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Audio` | `org.pane.Settings.Audio` |
+| 데몬 | `org.pane.Settings` | `/org/pane/Settings/Lock` | `org.pane.Settings.Lock` |
 
 ## 컴포지터 제공 API
 
@@ -65,6 +67,22 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | 셸 `CompositorEvents` | 구독 후 `Main.toggleLauncher()` 호출 |
 
+### Session (`org.pane.Compositor.Session`)
+
+세션 잠금 ([잠금화면 설계](design/LockScreen.md)).
+
+| 메서드/시그널 | 방향 | 값 |
+|---|---|---|
+| `Lock() → b` | 지금 잠금 | 잠금을 시작했으면 true |
+| `GetLocked() → b` | 조회 | 잠겨 있으면 true |
+| `GetLockAfterScreenOff() → bu` | 조회 | 화면 끌 때 잠금 켬/끔, 꺼진 뒤 초(0 = 즉시) |
+| `SetLockAfterScreenOff(bu) → b` | 적용 | 같은 값. 화면이 이미 꺼져 있으면 꺼진 시각부터 다시 잰다 |
+| `LockedChanged(b)` | 변경 알림 | 잠김/풀림 |
+
+| 소비자 | 용도 |
+|---|---|
+| 데몬 `SessionClient` | 저장한 "화면 끌 때 잠금" 값 적용 |
+
 ## 데몬 제공 API (정책 저장소)
 
 데몬은 모든 설정의 단일 소유자다. 파일(`~/.config/pane/display-settings.json`)에
@@ -100,6 +118,26 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | 설정 앱 `shellClient` | Shell 설정 UI 읽기/쓰기 |
 | 셸 `ShellSettings` | 읽기 전용 구독, 바 위치·모니터 모드 실시간 반영 |
+
+### Settings.Lock (`org.pane.Settings.Lock`)
+
+저장 위치는 `display-settings.json`의 `"lock": {"lock_after_screen_off": true, "lock_delay": 0}`.
+PIN은 해시만 `~/.config/pane/lockscreen-pin`(0600)에 둔다.
+
+| 메서드/시그널 | 방향 | 값 |
+|---|---|---|
+| `GetLockAfterScreenOff() → b` / `SetLockAfterScreenOff(b) → b` | 조회/저장 후 컴포지터에 적용 | 기본 true |
+| `GetLockDelay() → u` / `SetLockDelay(u) → b` | 조회/저장 후 컴포지터에 적용 | 초, 0~3600, 기본 0 |
+| `GetPinSet() → b` | 조회 | PIN이 설정돼 있으면 true |
+| `SetPin(s password, s pin) → s` | 계정 비밀번호(PAM) 확인 후 PIN 저장 | 성공 `""`, 실패 시 사용자에게 보일 메시지 |
+| `RemovePin(s password) → s` | 계정 비밀번호 확인 후 PIN 삭제 | 성공 `""`, 실패 시 메시지 |
+| `LockAfterScreenOffChanged()` / `LockDelayChanged()` / `PinSetChanged()` | 변경 알림 | |
+
+PIN은 숫자만, 4자리 이상(32자리까지). `SetPin`, `RemovePin`은 비밀번호 확인이 끝난 뒤 답한다.
+
+| 소비자 | 용도 |
+|---|---|
+| 설정 앱 `lockClient` | Lock Screen 페이지 읽기/쓰기 |
 
 ### Settings.Network / Bluetooth / Brightness / Audio — [빠른 제어 API](controls/QuickControlsDbus.md) 참조
 

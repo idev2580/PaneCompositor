@@ -1,6 +1,6 @@
 # 잠금화면 설계 (요구사항 15번, 묶음 I)
 
-상태: 설계안. 2026-12-20 사용자 답을 반영했다(7절). 9번 읽는 방법은 확인 중이다.
+상태: 구현됨(qt-i-lockscreen 브랜치). 2026-12-20 사용자 답과 결정 카드 답을 반영했다(7절). 화면 끌 때 잠금은 qt-e-power 브랜치와 합친 뒤에 동작한다(8절).
 
 ## 원문
 
@@ -72,22 +72,22 @@
 
 ### 2.4 설정 (설정 데몬 `org.pane.Settings.Lock`, 저장 `~/.config/pane/` JSON)
 
-| 설정 | 값 | 기본값 (제안) |
+| 설정 | 값 | 기본값 |
 |---|---|---|
-| 화면 자동끄기 | 전원 설정 페이지로 옮김 (7절 답 7) | |
-| 자동잠금 | 화면이 꺼진 뒤 N초 (7절 답 9) | 확인 중 |
-| 화면 끌 때 잠금 | 켬/끔 | 켬 |
+| 화면 끌 때 잠금 | 켬/끔 + 꺼진 뒤 N초(0 = 즉시). 켜면 화면이 꺼지고 N초 뒤에 잠근다 (7절 답 9, 결정 "하나로") | 켬, 0초 |
 | PIN | 설정됨/안 됨 (설정, 변경, 해제) | 안 됨 |
+| 화면 자동끄기 | 이 페이지에 없음. 전원 설정 페이지(qt-e-power 브랜치)에 둔다 (7절 답 7) | |
 
-- 시간은 마지막 키보드, 포인터, 터치 입력으로부터 잰다. 영상 재생처럼 앱이 화면 꺼짐을 막아 달라고 요청하면(idle-inhibit 프로토콜) 그동안은 세지 않는다.
-- 화면이 꺼진 뒤 아무 입력이 들어오면 화면을 다시 켠다.
+- N초가 지나기 전에 화면이 다시 켜지면 잠그지 않는다.
 - "화면 끌 때 잠금"은 화면 자동끄기로 꺼질 때와 전원 버튼으로 끌 때(14번) 모두에 적용한다.
+- 화면이 꺼져 있는 동안 설정을 바꾸면 새 N초를 화면이 꺼진 시각부터 잰다.
+- 마지막 입력으로부터 재는 시간, 입력이 오면 화면을 켜는 것, 영상 재생 중 꺼짐 방지(idle-inhibit)는 화면 자동끄기의 일이라 전원 쪽(qt-e-power 브랜치)에 있다.
 - 데몬이 저장하고, 컴포지터에 `org.pane.Compositor.Session`으로 적용한다. 기존 Display, Inputs와 같은 흐름이다.
 
 ### 2.5 단축키 Win+L
 
-- 16번 단축키 구조(qt-j-shortcuts 브랜치)에 "잠금" 동작으로 올린다. 기본값 Meta+L(Win+L).
-- 지금 Super 키는 누르는 순간 런처를 연다. 그대로 두면 Win+L을 누를 때 런처가 먼저 열린다. Super 단독은 "Super를 뗐을 때, 그 사이에 다른 키가 없었으면" 런처를 열도록 바꿔야 한다. 단축키 스레드와 맞춘다.
+- 16번 단축키 구조(qt-j-shortcuts 브랜치)에 "잠금" 동작으로 올린다. 기본값 Win+L.
+- 이 브랜치만 놓고 보면 Super 키는 누르는 순간 런처를 열어서, Win+L을 누르면 런처가 먼저 열린다. qt-j-shortcuts 브랜치는 Super 단독 단축키를 "뗐을 때, 그 사이에 다른 키가 없었으면" 실행하도록 이미 바꿨다(`Shortcuts::handleModifierRelease`, `cancelModifierOnly`). 합치면 Win+L은 잠그기만 한다.
 
 ### 2.6 화면 끄기와 전원 스레드(14번, qt-e-power 브랜치)
 
@@ -104,28 +104,30 @@
 화면 구성:
 
 - 시계(HH:mm)와 날짜. 날짜 형식은 22번(YYYY-MM-DD(Day))을 따른다.
-- 사용자 사진(`~/.face`, 없으면 기본 아이콘)과 사용자 이름.
+- 사용자 사진(`~/.face.icon`, `~/.face`, `/var/lib/AccountsService/icons/사용자`, 없으면 기본 아이콘)과 사용자 이름.
 - PIN 모드: 입력칸(점으로 표시)과 숫자 패드(0~9, 지우기 아이콘). 확인은 화살표 아이콘 버튼. 실제 키보드 숫자와 Enter도 받는다.
 - 비밀번호 모드: 입력칸, 보기/숨기기 아이콘(눈), 확인 화살표 아이콘.
 - 틀리면 입력칸 아래에 빨간 글씨로 "Incorrect PIN" / "Incorrect password".
 - 아래쪽 모드 전환 버튼(열쇠 아이콘 "Use password", 숫자패드 아이콘 "Use PIN"). PIN이 설정됐을 때만 보인다.
+- 손가락으로 누르는 버튼은 모두 44px 이상이다(시안의 36px 버튼을 키웠다). 화면 높이가 모자라면(가로 720px 등) 모드 전환 버튼 위 공간에 맞게 가운데 묶음을 줄인다.
 
 ## 4. 새로 생기는 것
 
 | 위치 | 내용 |
 |---|---|
 | `lockscreen/` (새 프로그램 `pane-lockscreen`) | Qt Quick 잠금 화면, ext-session-lock-v1 클라이언트, PAM, PIN 확인 |
-| `compositor/` | `SessionLock` (ext-session-lock-v1 처리, 잠긴 동안 숨김과 입력 차단), `IdleTimer` (자동끄기, 자동잠금), `LockscreenProcess` (pane-lockscreen 실행, 죽으면 다시 실행), `SessionDbus` (`org.pane.Compositor.Session`) |
+| `compositor/` | `SessionLock` (ext-session-lock-v1 처리, 잠긴 동안 숨김과 입력 차단), `ScreenOffLock` (화면 꺼진 뒤 N초에 잠금), `SleepLock` (절전 전 잠금), `LockscreenProcess` (pane-lockscreen 실행, 죽으면 다시 실행), `SessionDbus` (`org.pane.Compositor.Session`), `TestInput` (아래 5절) |
 | `settings-daemon/` | `LockService` (`org.pane.Settings.Lock`), PIN 해시 파일 쓰기 |
 | `settings-application/` | 사이드바 "Lock Screen" 페이지 |
 | `docs/Dbus.md` | 새 인터페이스 두 개 추가 |
-| 빌드 의존 | `pam-devel`, `libxcrypt-devel`, `qt6-waylandclient-private-devel` (미니PC 설치 여부 확인 중) |
+| 빌드 의존 | `pam-devel`, `libxcrypt-devel`, `qt6-waylandclient-private-devel`, `qt6-base-private-devel` (미니PC에 설치됨) |
 
 ## 5. 확인 방법
 
 - 미니PC에서 빌드한다.
 - 미니PC에서 headless 컴포지터를 띄우고 가상 키·포인터·터치 입력을 넣어 확인하고 화면을 캡처한다: 잠그기(Win+L), 창이 안 보이는지, 다른 앱에 입력이 안 가는지, 틀린 PIN, 맞는 PIN, 비밀번호 모드 전환, 자동잠금, 화면 자동끄기, pane-lockscreen 강제 종료 후에도 잠긴 상태 유지.
 - 결과 캡처 이미지는 보고에 그대로 첨부한다.
+- 시험용 입력: 컴포지터를 `PANE_TEST_INPUT=1`로 띄우면 `TestInput`이 가상 키보드, 가상 포인터, 화면 캡처(screencopy) 프로토콜을 모든 앱에 연다. wtype, wlrctl, grim이 이걸 쓴다. 이때는 키보드·포인터 기능을 늘 켜 둬서 wtype·wlrctl을 실행할 때마다 첫 입력이 버려지지 않게 한다. 실제 세션에서는 이 변수를 절대 켜지 않는다(아무 앱이나 잠금 화면에 키를 넣을 수 있게 된다). `PANE_LOCKSCREEN_EXECUTABLE`(다른 pane-lockscreen 경로)도 이 모드에서만 받는다.
 
 
 ## 7. 여쭤본 것과 답 (2026-12-20)
@@ -153,9 +155,11 @@
 - 7: 화면 자동끄기 시간은 설정앱 전원 페이지(14번, qt-e-power 브랜치)에 둔다. 잠금 화면 페이지에는 두지 않는다.
 - 8: 모든 모니터에 시계, 사용자, 입력칸, 숫자 패드를 다 띄운다.
 - 9: 자동잠금은 화면이 꺼진 뒤 N초로, 초 단위로 설정한다. 2.4절의 "마지막 입력으로부터" 자동잠금은 없앤다.
+- 10(결정 카드, "화면 끌 때 잠금"과 자동잠금을 따로 둘지 하나로 둘지): 답 "하나로: 켜면 꺼진 뒤 N초에 잠금". 설정 하나(켬/끔 + N초, 0 = 즉시)로 둔다.
 
 ## 8. qt 브랜치에 합칠 때 (다른 브랜치와 맞춘 것)
 
 - 단축키(qt-j-shortcuts): `compositor/src/ShortcutActions.cpp`의 `shortcutActions()`에 `{"session.lock", "Lock the screen", {"Super+l"}, [](Server& server) { server.lockSession(); }}`를 넣고, `Keyboard::handleShortcut`의 임시 Win+L 처리를 뺀다. `Shortcuts::run()`과 `Shortcuts::startCapture()` 첫 줄에 `if (server_.sessionLocked()) return false;`를 넣는다(그 브랜치 문서의 `isLocked()`는 이 브랜치의 `sessionLocked()`).
 - 전원(qt-e-power): `PowerManager::setScreenOff` 끝의 `server_.emitScreenOffChanged(off)` 자리에서 `server_.screenOffChanged(off)`도 부른다.
-- 스크린샷(qt-f-screenshot): `Server::filterGlobal`에서 `screencopyAccess_->allowsGlobal(...) && sessionLock_->allowsGlobal(...)`로 합친다. `TestInput`의 screencopy 생성은 뺀다.
+- 스크린샷(qt-f-screenshot): `Server::filterGlobal`에서 `screencopyAccess_->allowsGlobal(...) && sessionLock_->allowsGlobal(...)`로 합친다. `TestInput`의 screencopy 생성은 뺀다. 잠긴 동안에는 화면 캡처 요청도 거절해야 한다(잠금 화면이나 그 뒤가 찍히지 않게).
+- 단축키(qt-j-shortcuts)의 Super 단독 = 뗄 때 실행은 그대로 둔다. 이 브랜치 `Keyboard.cpp`의 "누르면 런처" 처리는 합칠 때 그쪽 것으로 바뀐다.
