@@ -28,6 +28,10 @@ DisplaySettingsClient::DisplaySettingsClient(QObject* parent)
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("TouchDevicesChanged"), this, SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("XwaylandScaleAppsChanged"), this,
+		SLOT(onDaemonChanged()));
 	connect(QDBusConnection::sessionBus().interface(),
 		&QDBusConnectionInterface::serviceOwnerChanged, this,
 		&DisplaySettingsClient::onServiceOwnerChanged);
@@ -46,6 +50,7 @@ void DisplaySettingsClient::refresh() {
 			primary_.clear();
 			allInfos_.clear();
 			touchDevices_.clear();
+			xwaylandScaleApps_ = false;
 			emit outputsChanged();
 			emit selectedOutputChanged();
 			emit outputInfoChanged();
@@ -53,6 +58,7 @@ void DisplaySettingsClient::refresh() {
 			emit primaryChanged();
 			emit allInfosChanged();
 			emit touchDevicesChanged();
+			emit xwaylandScaleAppsChanged();
 		}
 		return;
 	}
@@ -108,6 +114,13 @@ bool DisplaySettingsClient::setOutputTouch(
 	const bool ok = reply.isValid() && reply.value();
 	refresh();
 	return ok;
+}
+
+bool DisplaySettingsClient::setXwaylandScaleApps(bool enabled) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetXwaylandScaleApps"), enabled);
+	refresh();
+	return reply.isValid() && reply.value();
 }
 
 void DisplaySettingsClient::onDaemonChanged() {
@@ -171,6 +184,10 @@ bool DisplaySettingsClient::queryDaemon() {
 		}
 	}
 	emit touchDevicesChanged();
+	const QDBusReply<bool> scaleApps =
+		iface_->call(QStringLiteral("GetXwaylandScaleApps"));
+	xwaylandScaleApps_ = scaleApps.isValid() && scaleApps.value();
+	emit xwaylandScaleAppsChanged();
 	return true;
 }
 

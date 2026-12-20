@@ -21,6 +21,8 @@ private slots:
 	void touchAssignmentRoundTrip();
 	void inputConfigRoundTrip();
 	void inputConfigAbsentByDefault();
+	void xwaylandConfigRoundTrip();
+	void xwaylandConfigAbsentByDefault();
 	void shellConfigRoundTrip();
 	void shellConfigAbsentByDefault();
 	void clearMonitorKey();
@@ -191,6 +193,31 @@ void SettingsStoreTest::inputConfigAbsentByDefault() {
 	SettingsStore store{dir.filePath(QStringLiteral("does-not-exist.json"))};
 	QVERIFY(store.load());
 	QVERIFY(store.inputConfig().isEmpty());
+}
+
+void SettingsStoreTest::xwaylandConfigRoundTrip() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	store.updateXwaylandConfig(
+		QVariantMap{{QStringLiteral("scale_apps"), true}});
+	QVERIFY(store.save());
+
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	QCOMPARE(reloaded.xwaylandConfig()
+				 .value(QStringLiteral("scale_apps"), false)
+				 .toBool(),
+		true);
+}
+
+void SettingsStoreTest::xwaylandConfigAbsentByDefault() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	SettingsStore store{dir.filePath(QStringLiteral("does-not-exist.json"))};
+	QVERIFY(store.load());
+	QVERIFY(store.xwaylandConfig().isEmpty());
 }
 
 void SettingsStoreTest::shellConfigRoundTrip() {

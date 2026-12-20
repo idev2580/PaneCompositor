@@ -1,9 +1,10 @@
-#include "pane/View.hpp"
+#include "pane/XdgView.hpp"
 
 #include "pane/Cursor.hpp"
 #include "pane/ForeignToplevel.hpp"
 #include "pane/WindowRestoreAnimation.hpp"
 #include "pane/Server.hpp"
+#include "pane/ViewGrab.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
@@ -81,25 +82,25 @@ void beginRequestGrab(Server& server, View& view, wlr_seat_client* seat,
 
 } // namespace
 
-View::View(Server& server, wlr_xdg_toplevel* toplevel) noexcept
+XdgView::XdgView(Server& server, wlr_xdg_toplevel* toplevel) noexcept
 	: server_{server}, toplevel_{toplevel},
-	  mapListener_{this, &View::handleMap},
-	  unmapListener_{this, &View::handleUnmap},
-	  commitListener_{this, &View::handleCommit},
-	  destroyListener_{this, &View::handleDestroy},
-	  requestMoveListener_{this, &View::handleRequestMove},
-	  requestResizeListener_{this, &View::handleRequestResize},
-	  requestMaximizeListener_{this, &View::handleRequestMaximize},
-	  requestFullscreenListener_{this, &View::handleRequestFullscreen},
-	  requestMinimizeListener_{this, &View::handleRequestMinimize} {}
+	  mapListener_{this, &XdgView::handleMap},
+	  unmapListener_{this, &XdgView::handleUnmap},
+	  commitListener_{this, &XdgView::handleCommit},
+	  destroyListener_{this, &XdgView::handleDestroy},
+	  requestMoveListener_{this, &XdgView::handleRequestMove},
+	  requestResizeListener_{this, &XdgView::handleRequestResize},
+	  requestMaximizeListener_{this, &XdgView::handleRequestMaximize},
+	  requestFullscreenListener_{this, &XdgView::handleRequestFullscreen},
+	  requestMinimizeListener_{this, &XdgView::handleRequestMinimize} {}
 
-std::unique_ptr<View> View::create(Server& server,
+std::unique_ptr<XdgView> XdgView::create(Server& server,
 		wlr_xdg_toplevel* toplevel) {
-	auto view = std::unique_ptr<View>{new View{server, toplevel}};
+	auto view = std::unique_ptr<XdgView>{new XdgView{server, toplevel}};
 	return view->initialize() ? std::move(view) : nullptr;
 }
 
-bool View::initialize() {
+bool XdgView::initialize() {
 	sceneTree_ = wlr_scene_xdg_surface_create(server_.viewTree(),
 		toplevel_->base);
 	if (!sceneTree_) {
@@ -121,7 +122,7 @@ bool View::initialize() {
 	return true;
 }
 
-View::~View() {
+XdgView::~XdgView() {
 	if (toplevel_) toplevel_->base->data = nullptr;
 	restoreAnimation_.reset();
 	foreign_.reset();
@@ -140,7 +141,51 @@ View::~View() {
 	}
 }
 
-void View::focus(wlr_surface* surface) {
+wlr_surface* XdgView::surface() const noexcept {
+	return toplevel_ ? toplevel_->base->surface : nullptr;
+}
+
+wlr_box XdgView::geometry() const noexcept {
+	return toplevel_ ? toplevel_->base->geometry : wlr_box{};
+}
+
+const char* XdgView::title() const noexcept {
+	return toplevel_ ? toplevel_->title : nullptr;
+}
+
+const char* XdgView::appId() const noexcept {
+	return toplevel_ ? toplevel_->app_id : nullptr;
+}
+
+wl_signal& XdgView::titleChanged() noexcept {
+	return toplevel_->events.set_title;
+}
+
+wl_signal& XdgView::appIdChanged() noexcept {
+	return toplevel_->events.set_app_id;
+}
+
+bool XdgView::maximizeScheduled() const noexcept {
+	return toplevel_->scheduled.maximized;
+}
+
+bool XdgView::fullscreenScheduled() const noexcept {
+	return toplevel_->scheduled.fullscreen;
+}
+
+bool XdgView::maximizedState() const noexcept {
+	return toplevel_->current.maximized;
+}
+
+bool XdgView::fullscreenState() const noexcept {
+	return toplevel_->current.fullscreen;
+}
+
+void XdgView::requestSize(int width, int height) {
+	wlr_xdg_toplevel_set_size(toplevel_, width, height);
+}
+
+void XdgView::focus(wlr_surface* surface) {
 	if (!mapped_) {
 		return;
 	}
@@ -170,18 +215,18 @@ void View::focus(wlr_surface* surface) {
 	}
 }
 
-void View::setActive(bool active) {
+void XdgView::setActive(bool active) {
 	wlr_xdg_toplevel_set_activated(toplevel_, active);
 	if (foreign_) foreign_->setActive(active);
 }
 
-void View::close() {
+void XdgView::close() {
 	if (toplevel_) {
 		wlr_xdg_toplevel_send_close(toplevel_);
 	}
 }
 
-void View::setPosition(int x, int y) {
+void XdgView::setPosition(int x, int y) {
 	if (!fullscreen_) {
 		// Use the window's top edge, including proposals above the output,
 		// so dragging under a panel cannot hide the title bar behind it.
@@ -199,7 +244,7 @@ void View::setPosition(int x, int y) {
 	wlr_scene_node_set_position(&sceneTree_->node, x, y);
 }
 
-void View::applyPosition() {
+void XdgView::applyPosition() {
 	if (!pendingGeometry_ ||
 			static_cast<std::int32_t>(toplevel_->base->current.configure_serial - layoutSerial_) < 0) {
 		return;
@@ -215,7 +260,7 @@ void View::applyPosition() {
 	if (!maximized_ && !fullscreen_) restoreGeometry_.reset();
 }
 
-void View::refreshLayout() {
+void XdgView::refreshLayout() {
 	if (toplevel_->base->initialized && (maximized_ || fullscreen_)) {
 		configureLayout(false);
 	} else if (mapped_) {
@@ -223,20 +268,20 @@ void View::refreshLayout() {
 	}
 }
 
-void View::maximize(wlr_output* output) {
+void XdgView::maximize(wlr_output* output) {
 	if (!mapped_ || fullscreen_) return;
 	toplevel_->requested.maximized = true;
 	configureLayout(true, output);
 }
 
-void View::setMaximized(bool maximized) {
+void XdgView::setMaximized(bool maximized) {
 	if (!mapped_ || fullscreen_) return;
 	if (toplevel_->requested.maximized == maximized) return;
 	toplevel_->requested.maximized = maximized;
 	configureLayout();
 }
 
-void View::setMinimized(bool minimized) {
+void XdgView::setMinimized(bool minimized) {
 	if (!mapped_ || minimized_ == minimized) return;
 	minimized_ = minimized;
 	if (minimized) {
@@ -255,7 +300,7 @@ void View::setMinimized(bool minimized) {
 	}
 }
 
-void View::centerOnOutput() {
+void XdgView::centerOnOutput() {
 	if (!mapped_) return;
 	if (fullscreen_) {
 		focus(toplevel_->base->surface);
@@ -286,7 +331,7 @@ void View::centerOnOutput() {
 	focus(toplevel_->base->surface);
 }
 
-wlr_box View::normalGeometry() const {
+wlr_box XdgView::normalGeometry() const {
 	if (restoreGeometry_) return *restoreGeometry_;
 	// A client may have started maximized, without a previous normal size.
 	const auto& geometry = toplevel_->base->geometry;
@@ -298,11 +343,11 @@ wlr_box View::normalGeometry() const {
 		std::max(1, area.height * 2 / 3)};
 }
 
-bool View::restoring() const noexcept {
+bool XdgView::restoring() const noexcept {
 	return restoreAnimation_ && restoreAnimation_->active();
 }
 
-void View::restoreForDrag(int x, int y) {
+void XdgView::restoreForDrag(int x, int y) {
 	if (!mapped_ || !maximized_ || fullscreen_) return;
 	wlr_box from = toplevel_->base->geometry;
 	from.x = sceneTree_->node.x;
@@ -320,7 +365,7 @@ void View::restoreForDrag(int x, int y) {
 	moveForDrag(x, y);
 }
 
-void View::moveForDrag(int x, int y) {
+void XdgView::moveForDrag(int x, int y) {
 	setPosition(x, y);
 	if (restoreFromDrag_ && pendingGeometry_) {
 		// A delayed configure ACK must not move a continuing drag backwards.
@@ -330,14 +375,14 @@ void View::moveForDrag(int x, int y) {
 	if (restoring()) restoreAnimation_->moveTarget(sceneTree_->node.x, sceneTree_->node.y);
 }
 
-void View::finishRestoreAnimation() {
+void XdgView::finishRestoreAnimation() {
 	if (restoring() && restoreAnimation_->finished() && !pendingGeometry_) {
 		restoreAnimation_->hide();
 		wlr_scene_node_set_enabled(&sceneTree_->node, mapped_);
 	}
 }
 
-void View::configureLayout(bool force, wlr_output* preferredOutput) {
+void XdgView::configureLayout(bool force, wlr_output* preferredOutput) {
 	const bool maximized = toplevel_->requested.maximized;
 	const bool fullscreen = toplevel_->requested.fullscreen;
 	const bool wasManaged = maximized_ || fullscreen_;
@@ -392,9 +437,9 @@ void View::configureLayout(bool force, wlr_output* preferredOutput) {
 	}
 }
 
-void View::handleMap(wl_listener* listener, void* data) {
+void XdgView::handleMap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
+	auto& view = SignalListener::owner<XdgView>(listener);
 	if (!view.maximized_ && !view.fullscreen_) {
 		const wlr_box area = view.server_.placementArea();
 		const wlr_box geometry = view.toplevel_->base->geometry;
@@ -410,9 +455,9 @@ void View::handleMap(wl_listener* listener, void* data) {
 	view.focus(view.toplevel_->base->surface);
 }
 
-void View::handleUnmap(wl_listener* listener, void* data) {
+void XdgView::handleUnmap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
+	auto& view = SignalListener::owner<XdgView>(listener);
 	view.foreign_.reset();
 	view.mapped_ = false;
 	view.restoreAnimation_.reset();
@@ -432,9 +477,9 @@ void View::handleUnmap(wl_listener* listener, void* data) {
 	}
 }
 
-void View::handleCommit(wl_listener* listener, void* data) {
+void XdgView::handleCommit(wl_listener* listener, void* data) {
 	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
+	auto& view = SignalListener::owner<XdgView>(listener);
 	view.applyPosition();
 	if (view.restoring() && !view.pendingGeometry_ && !view.toplevel_->current.maximized) {
 		view.restoreAnimation_->useRestoredContent();
@@ -450,9 +495,9 @@ void View::handleCommit(wl_listener* listener, void* data) {
 	view.configureLayout();
 }
 
-void View::handleDestroy(wl_listener* listener, void* data) {
+void XdgView::handleDestroy(wl_listener* listener, void* data) {
 	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
+	auto& view = SignalListener::owner<XdgView>(listener);
 	Server& server = view.server_;
 	view.restoreAnimation_.reset();
 	if (server.cursor().grabbedView() == &view) {
@@ -466,36 +511,41 @@ void View::handleDestroy(wl_listener* listener, void* data) {
 	server.removeView(view);
 }
 
-void View::handleRequestMove(wl_listener* listener, void* data) {
-	auto& view = SignalListener::owner<View>(listener);
+void XdgView::handleRequestMove(wl_listener* listener, void* data) {
+	auto& view = SignalListener::owner<XdgView>(listener);
 	auto* event = static_cast<wlr_xdg_toplevel_move_event*>(data);
 	beginRequestGrab(view.server_, view, event->seat, event->serial,
 		CursorMode::Move, 0);
 }
 
-void View::handleRequestResize(wl_listener* listener, void* data) {
-	auto& view = SignalListener::owner<View>(listener);
+void XdgView::handleRequestResize(wl_listener* listener, void* data) {
+	auto& view = SignalListener::owner<XdgView>(listener);
 	auto* event = static_cast<wlr_xdg_toplevel_resize_event*>(data);
 	beginRequestGrab(view.server_, view, event->seat, event->serial,
 		CursorMode::Resize, event->edges);
 }
 
-void View::handleRequestMaximize(wl_listener* listener, void* data) {
+void XdgView::handleRequestMaximize(wl_listener* listener, void* data) {
 	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
+	auto& view = SignalListener::owner<XdgView>(listener);
 	if (view.toplevel_->base->initialized) view.configureLayout();
 }
 
-void View::handleRequestFullscreen(wl_listener* listener, void* data) {
+void XdgView::handleRequestFullscreen(wl_listener* listener, void* data) {
 	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
+	auto& view = SignalListener::owner<XdgView>(listener);
 	if (view.toplevel_->base->initialized) view.configureLayout();
 }
 
-void View::handleRequestMinimize(wl_listener* listener, void* data) {
+void XdgView::handleRequestMinimize(wl_listener* listener, void* data) {
 	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
+	auto& view = SignalListener::owner<XdgView>(listener);
 	if (view.mapped_) view.setMinimized(true);
+}
+
+void beginViewRequestGrab(Server& server, View& view, wlr_seat_client* seat,
+	std::uint32_t serial, CursorMode mode, std::uint32_t edges) {
+	beginRequestGrab(server, view, seat, serial, mode, edges);
 }
 
 } // namespace pane

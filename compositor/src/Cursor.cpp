@@ -5,6 +5,8 @@
 #include "pane/PointerGestures.hpp"
 #include "pane/MaximizePreview.hpp"
 #include "pane/View.hpp"
+#include "pane/XwaylandManager.hpp"
+#include "pane/XwaylandView.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
@@ -112,12 +114,58 @@ View* Cursor::viewAt(double lx, double ly, wlr_surface*& surface,
 	return server_.viewForSurface(surface);
 }
 
+XwaylandView* Cursor::titleBarAt(double lx, double ly,
+		XwaylandTitleBar::Part& part) const {
+	part = XwaylandTitleBar::Part::None;
+	XwaylandManager* xwayland = server_.xwayland();
+	if (!xwayland) return nullptr;
+	double nx = 0.0;
+	double ny = 0.0;
+	wlr_scene_node* node = wlr_scene_node_at(&server_.scene()->tree.node,
+		lx, ly, &nx, &ny);
+	XwaylandView* view = xwayland->titleBarOwner(node);
+	if (view) part = view->titleBarPartAt(lx, ly);
+	return part == XwaylandTitleBar::Part::None ? nullptr : view;
+}
+
+void Cursor::pressTouchTitleBar(std::int32_t seatTouchId, XwaylandView& view,
+		XwaylandTitleBar::Part part) {
+	touchTitleBarPresses_[seatTouchId] = TitleBarPress{&view, part};
+}
+
+bool Cursor::releaseTouchTitleBar(std::int32_t seatTouchId, double lx,
+		double ly) {
+	const auto iterator = touchTitleBarPresses_.find(seatTouchId);
+	if (iterator == touchTitleBarPresses_.end()) return false;
+	const TitleBarPress press = iterator->second;
+	touchTitleBarPresses_.erase(iterator);
+	XwaylandTitleBar::Part part = XwaylandTitleBar::Part::None;
+	if (titleBarAt(lx, ly, part) == press.view && part == press.part) {
+		press.view->pressTitleBarButton(part);
+	}
+	return true;
+}
+
+void Cursor::cancelTouchTitleBar(std::int32_t seatTouchId) noexcept {
+	touchTitleBarPresses_.erase(seatTouchId);
+}
+
+void Cursor::forgetTitleBarView(const XwaylandView* view) noexcept {
+	if (pressedTitleBarView_ == view) {
+		pressedTitleBarView_ = nullptr;
+		pressedTitleBarPart_ = XwaylandTitleBar::Part::None;
+	}
+	std::erase_if(touchTitleBarPresses_, [view](const auto& entry) {
+		return entry.second.view == view;
+	});
+}
+
 void Cursor::processMotion(std::uint32_t timeMsec) {
 	if (mode_ == CursorMode::Move) {
 		if (restorePending_) {
 			if (cursor_->y - grabStartY_ < restoreDragDistance) return;
 			const auto normal = grabbedView_->normalGeometry();
-			const int width = grabbedView_->toplevel()->base->geometry.width;
+			const int width = grabbedView_->geometry().width;
 			const double horizontalAnchor = std::clamp(grabX_ / std::max(1, width), 0.0, 1.0);
 			grabX_ = horizontalAnchor * normal.width;
 			grabY_ = std::clamp(grabY_, 0.0, static_cast<double>(std::min(32, normal.height)));
@@ -157,8 +205,7 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 		grabbedView_->setPosition(left, top);
 		top = grabbedView_->sceneTree()->node.y;
 		bottom = std::max(bottom, top + 1);
-		wlr_xdg_toplevel_set_size(grabbedView_->toplevel(), right - left,
-			bottom - top);
+		grabbedView_->requestSize(right - left, bottom - top);
 		return;
 	}
 
@@ -177,18 +224,18 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 
 bool Cursor::beginInteractive(View& view, CursorMode mode,
 		std::uint32_t edges, std::uint32_t serial) {
-	if (view.toplevel()->scheduled.fullscreen) return false;
-	if (view.toplevel()->scheduled.maximized && mode != CursorMode::Move) {
+	if (view.fullscreenScheduled()) return false;
+	if (view.maximizeScheduled() && mode != CursorMode::Move) {
 		return false;
 	}
 	cancelInteractive();
 	grabbedView_ = &view;
 	mode_ = mode;
 	lastRequestSerial_ = serial;
-	const wlr_box geometry = view.toplevel()->base->geometry;
+	const wlr_box geometry = view.geometry();
 	if (mode == CursorMode::Move) {
 		moveButton_ = lastPressedButton_;
-		restorePending_ = view.toplevel()->scheduled.maximized;
+		restorePending_ = view.maximizeScheduled();
 		grabStartY_ = cursor_->y;
 		grabX_ = cursor_->x - view.sceneTree()->node.x;
 		grabY_ = cursor_->y - view.sceneTree()->node.y;
@@ -274,7 +321,7 @@ void Cursor::updateMaximizePreview() {
 		wlr_output_layout_get_box(server_.outputLayout(), output, &full);
 		target = server_.placementArea(output);
 		const auto& node = grabbedView_->sceneTree()->node;
-		const auto& geometry = grabbedView_->toplevel()->base->geometry;
+		const auto geometry = grabbedView_->geometry();
 		const bool overlapsOutput = node.x < full.x + full.width &&
 			node.x + geometry.width > full.x && node.y + geometry.height > full.y;
 		// The trigger is the reserved TopBar. When the bar is elsewhere (e.g.
@@ -286,7 +333,7 @@ void Cursor::updateMaximizePreview() {
 	}
 	maximizeGesture_.update(windowAtBoundary, pointerAtBoundary);
 	if (maximizeGesture_.armed()) {
-		wlr_box from = grabbedView_->toplevel()->base->geometry;
+		wlr_box from = grabbedView_->geometry();
 		from.x = grabbedView_->sceneTree()->node.x;
 		from.y = grabbedView_->sceneTree()->node.y;
 		maximizePreview_->show(from, target);
@@ -331,13 +378,37 @@ void Cursor::handleButton(wl_listener* listener, void* data) {
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) cursor.lastPressedButton_ = event->button;
 	wlr_seat_pointer_notify_button(cursor.server_.seat(), event->time_msec,
 		event->button, event->state);
+	XwaylandTitleBar::Part part = XwaylandTitleBar::Part::None;
+	XwaylandView* titleBarView = cursor.mode_ == CursorMode::Passthrough
+		? cursor.titleBarAt(cursor.cursor_->x, cursor.cursor_->y, part)
+		: nullptr;
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED && titleBarView) {
+		// The compositor's own X11 title bar: no client sees this press.
+		titleBarView->focus(titleBarView->surface());
+		if (part == XwaylandTitleBar::Part::Drag) {
+			cursor.beginInteractive(*titleBarView, CursorMode::Move, 0, 0);
+		} else {
+			cursor.pressedTitleBarView_ = titleBarView;
+			cursor.pressedTitleBarPart_ = part;
+		}
+		return;
+	}
+	if (event->state != WL_POINTER_BUTTON_STATE_PRESSED &&
+			cursor.pressedTitleBarView_) {
+		const bool sameButton = titleBarView == cursor.pressedTitleBarView_ &&
+			part == cursor.pressedTitleBarPart_;
+		cursor.pressedTitleBarView_ = nullptr;
+		cursor.pressedTitleBarPart_ = XwaylandTitleBar::Part::None;
+		if (sameButton) titleBarView->pressTitleBarButton(part);
+		return;
+	}
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		wlr_surface* surface = nullptr;
 		double sx = 0.0;
 		double sy = 0.0;
 		if (View* view = cursor.viewAt(cursor.cursor_->x, cursor.cursor_->y,
 				surface, sx, sy)) {
-			view->focus(view->toplevel()->base->surface);
+			view->focus(view->surface());
 		} else if (surface) {
 			cursor.server_.focusSurface(surface);
 		}

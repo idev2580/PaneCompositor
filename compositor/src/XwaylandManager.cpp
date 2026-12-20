@@ -1,0 +1,300 @@
+#include "pane/XwaylandManager.hpp"
+
+#include "pane/Server.hpp"
+#include "pane/Wlroots.hpp"
+#include "pane/XwaylandOutputs.hpp"
+#include "pane/XwaylandUnmanaged.hpp"
+#include "pane/XwaylandView.hpp"
+
+extern "C" {
+#include <wlr/xcursor.h>
+#include <wlr/xwayland/server.h>
+#include <wlr/xwayland/shell.h>
+#include <wlr/xwayland/xwayland.h>
+}
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <string>
+#include <string_view>
+#include <unistd.h>
+
+namespace pane {
+namespace {
+
+// wlroots runs $WLR_XWAYLAND when set, otherwise the Xwayland it was built
+// against (found through PATH when that is a bare name). Without the binary
+// the lazily started server would only fail once an X11 client connects,
+// so check first and run without X11 instead.
+bool xwaylandAvailable() {
+	if (const char* path = std::getenv("WLR_XWAYLAND"); path && *path) {
+		return ::access(path, X_OK) == 0;
+	}
+	const char* pathList = std::getenv("PATH");
+	std::string_view directories = pathList ? pathList : "/usr/bin:/bin";
+	while (!directories.empty()) {
+		const auto colon = directories.find(':');
+		const std::string_view directory = directories.substr(0, colon);
+		if (!directory.empty()) {
+			const std::string candidate = std::string{directory} + "/Xwayland";
+			if (::access(candidate.c_str(), X_OK) == 0) return true;
+		}
+		if (colon == std::string_view::npos) break;
+		directories.remove_prefix(colon + 1);
+	}
+	return false;
+}
+
+} // namespace
+
+XwaylandManager::XwaylandManager(Server& server, bool scaleApps) noexcept
+	: server_{server}, scaleApps_{scaleApps},
+	  newSurfaceListener_{this, &XwaylandManager::handleNewSurface},
+	  readyListener_{this, &XwaylandManager::handleReady} {}
+
+std::unique_ptr<XwaylandManager> XwaylandManager::create(Server& server,
+		bool scaleApps) {
+	if (!xwaylandAvailable()) {
+		wlr_log(WLR_INFO, "Xwayland not found; X11 applications are disabled");
+		return nullptr;
+	}
+	auto manager = std::unique_ptr<XwaylandManager>{
+		new XwaylandManager{server, scaleApps}};
+	return manager->initialize() ? std::move(manager) : nullptr;
+}
+
+bool XwaylandManager::initialize() {
+	scale_ = wantedScale();
+	outputs_ = XwaylandOutputs::create(server_, scale_);
+	if (!outputs_) {
+		wlr_log(WLR_ERROR, "Failed to create the Xwayland xdg-output global");
+		return false;
+	}
+	// Lazy: the Xwayland process starts when the first X11 client connects.
+	xwayland_ = wlr_xwayland_create(server_.display(), server_.compositor(),
+		true);
+	if (!xwayland_) {
+		wlr_log(WLR_ERROR, "Failed to set up Xwayland");
+		return false;
+	}
+	wl_display_set_global_filter(server_.display(),
+		&XwaylandManager::filterGlobal, this);
+	wlr_xwayland_set_seat(xwayland_, server_.seat());
+	newSurfaceListener_.connect(xwayland_->events.new_surface);
+	readyListener_.connect(xwayland_->events.ready);
+	xcursorManager_ = wlr_xcursor_manager_create(nullptr, 24);
+	// Kept by wlroots until the X11 window manager is up.
+	updateCursor();
+	wlr_log(WLR_INFO, "Xwayland listening on DISPLAY=%s (X11 scale %.2f)",
+		xwayland_->display_name, scale_);
+	return true;
+}
+
+XwaylandManager::~XwaylandManager() {
+	newSurfaceListener_.disconnect();
+	readyListener_.disconnect();
+	if (xwayland_) {
+		// Destroys every X11 surface; their objects remove themselves.
+		wlr_xwayland_destroy(xwayland_);
+		xwayland_ = nullptr;
+	}
+	unmanaged_.clear();
+	wl_display_set_global_filter(server_.display(), nullptr, nullptr);
+	outputs_.reset();
+	if (xcursorManager_) wlr_xcursor_manager_destroy(xcursorManager_);
+}
+
+const char* XwaylandManager::displayName() const noexcept {
+	return xwayland_ ? xwayland_->display_name : nullptr;
+}
+
+double XwaylandManager::outputScale() const noexcept {
+	double largest = 0.0;
+	wlr_output_layout_output* entry = nullptr;
+	wl_list_for_each(entry, &server_.outputLayout()->outputs, link) {
+		if (entry->output && entry->output->enabled) {
+			largest = std::max(largest,
+				static_cast<double>(entry->output->scale));
+		}
+	}
+	return largest > 0.0 ? largest : 1.0;
+}
+
+double XwaylandManager::wantedScale() const noexcept {
+	return scaleApps_ ? 1.0 : outputScale();
+}
+
+void XwaylandManager::setScaleApps(bool scaleApps) {
+	if (scaleApps_ == scaleApps) return;
+	scaleApps_ = scaleApps;
+	refresh();
+}
+
+void XwaylandManager::refresh() {
+	const double wanted = wantedScale();
+	if (wanted != scale_) {
+		scale_ = wanted;
+		applyScale();
+	} else {
+		outputs_->update();
+		// Title bars follow the output scale even when X11's does not.
+		for (XwaylandView* view : views_) view->handleScaleChange();
+	}
+	updateWorkarea();
+}
+
+void XwaylandManager::applyScale() {
+	wlr_log(WLR_INFO, "X11 scale is now %.2f", scale_);
+	// Xwayland first, so the X11 screen has its new size before windows
+	// are configured into it.
+	outputs_->setScale(scale_);
+	for (XwaylandView* view : views_) view->handleScaleChange();
+	for (const auto& surface : unmanaged_) surface->handleScaleChange();
+	updateCursor();
+}
+
+int XwaylandManager::toX(double layout) const noexcept {
+	return static_cast<int>(std::lround(layout * scale_));
+}
+
+double XwaylandManager::toLayout(int x) const noexcept {
+	return x / scale_;
+}
+
+double XwaylandManager::inputScale(wlr_surface* surface) const noexcept {
+	return surface && wlr_xwayland_surface_try_from_wlr_surface(surface)
+		? scale_ : 1.0;
+}
+
+bool XwaylandManager::acceptsFocus(wlr_surface* surface) const noexcept {
+	wlr_xwayland_surface* xsurface = surface
+		? wlr_xwayland_surface_try_from_wlr_surface(surface) : nullptr;
+	if (!xsurface || !xsurface->override_redirect) return true;
+	return wlr_xwayland_surface_override_redirect_wants_focus(xsurface);
+}
+
+wlr_seat_client* XwaylandManager::seatClient() const noexcept {
+	if (!xwayland_ || !xwayland_->server || !xwayland_->server->client) {
+		return nullptr;
+	}
+	return wlr_seat_client_for_wl_client(server_.seat(),
+		xwayland_->server->client);
+}
+
+XwaylandView* XwaylandManager::titleBarOwner(
+		const wlr_scene_node* node) const noexcept {
+	if (!node) return nullptr;
+	for (XwaylandView* view : views_) {
+		if (view->ownsTitleBar(node)) return view;
+	}
+	return nullptr;
+}
+
+void XwaylandManager::addView(XwaylandView& view) {
+	views_.push_back(&view);
+}
+
+void XwaylandManager::forgetView(XwaylandView& view) {
+	std::erase(views_, &view);
+}
+
+void XwaylandManager::removeUnmanaged(XwaylandUnmanaged& surface) {
+	unmanaged_.remove_if(
+		[&surface](const auto& item) { return item.get() == &surface; });
+}
+
+void XwaylandManager::reclassify(wlr_xwayland_surface* surface) {
+	for (XwaylandView* view : views_) {
+		if (view->xwaylandSurface() == surface) {
+			server_.removeView(*view);
+			break;
+		}
+	}
+	unmanaged_.remove_if([surface](const auto& item) {
+		return item->xwaylandSurface() == surface;
+	});
+	manage(surface);
+}
+
+void XwaylandManager::manage(wlr_xwayland_surface* surface) {
+	if (surface->override_redirect) {
+		if (auto unmanaged = XwaylandUnmanaged::create(server_, *this, surface)) {
+			unmanaged_.push_back(std::move(unmanaged));
+		} else {
+			wlr_log(WLR_ERROR, "Failed to track an X11 override-redirect window");
+		}
+		return;
+	}
+	if (auto view = XwaylandView::create(server_, *this, surface)) {
+		server_.addView(std::move(view));
+	} else {
+		wlr_log(WLR_ERROR, "Failed to manage an X11 window");
+	}
+}
+
+void XwaylandManager::updateCursor() {
+	if (!xwayland_ || !xcursorManager_) return;
+	const auto scale = static_cast<float>(scale_);
+	if (!wlr_xcursor_manager_load(xcursorManager_, scale)) return;
+	wlr_xcursor* cursor =
+		wlr_xcursor_manager_get_xcursor(xcursorManager_, "default", scale);
+	if (!cursor) {
+		cursor = wlr_xcursor_manager_get_xcursor(xcursorManager_, "left_ptr",
+			scale);
+	}
+	if (!cursor || cursor->image_count == 0) return;
+	wlr_xcursor_image* image = cursor->images[0];
+	wlr_xwayland_set_cursor(xwayland_, wlr_xcursor_image_get_buffer(image),
+		static_cast<std::int32_t>(image->hotspot_x),
+		static_cast<std::int32_t>(image->hotspot_y));
+}
+
+void XwaylandManager::updateWorkarea() {
+	if (!xwayland_ || !xwayland_->xwm) return;
+	// _NET_WORKAREA holds one area per desktop (wlroots documentation);
+	// use the primary output's work area in X11 pixels.
+	const wlr_box area = server_.placementArea();
+	if (wlr_box_empty(&area)) return;
+	const int x = toX(area.x);
+	const int y = toX(area.y);
+	const wlr_box workarea{x, y, toX(area.x + area.width) - x,
+		toX(area.y + area.height) - y};
+	wlr_xwayland_set_workareas(xwayland_, &workarea, 1);
+}
+
+bool XwaylandManager::filterGlobal(const wl_client* client,
+		const wl_global* global, void* data) {
+	const auto& self = *static_cast<const XwaylandManager*>(data);
+	const bool isXwayland = self.xwayland_ && self.xwayland_->server &&
+		client == self.xwayland_->server->client;
+	// Xwayland gets the scaled xdg-output (XwaylandOutputs) instead of
+	// wlroots' one; xwayland_shell_v1 is for Xwayland only, as wlroots'
+	// documentation asks.
+	if (self.outputs_ && global == self.outputs_->global()) return isXwayland;
+	if (self.xwayland_ && self.xwayland_->shell_v1 &&
+			global == self.xwayland_->shell_v1->global) {
+		return isXwayland;
+	}
+	if (const auto* manager = self.server_.xdgOutputManager();
+			manager && global == manager->global) {
+		return !isXwayland;
+	}
+	return true;
+}
+
+void XwaylandManager::handleNewSurface(wl_listener* listener, void* data) {
+	auto& self = SignalListener::owner<XwaylandManager>(listener);
+	self.manage(static_cast<wlr_xwayland_surface*>(data));
+}
+
+void XwaylandManager::handleReady(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& self = SignalListener::owner<XwaylandManager>(listener);
+	wlr_log(WLR_INFO, "Xwayland is ready on DISPLAY=%s",
+		self.xwayland_->display_name);
+	self.updateCursor();
+	self.updateWorkarea();
+}
+
+} // namespace pane

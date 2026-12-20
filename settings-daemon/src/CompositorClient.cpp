@@ -43,6 +43,12 @@ void CompositorClient::subscribe() {
 		QStringLiteral("TouchDevicesChanged"), this,
 		SIGNAL(touchDevicesChanged()));
 	qInfo() << "Startup: subscribed TouchDevicesChanged";
+	qInfo() << "Startup: subscribing XwaylandScaleAppsChanged";
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("XwaylandScaleAppsChanged"), this,
+		SIGNAL(xwaylandScaleAppsChanged()));
+	qInfo() << "Startup: subscribed XwaylandScaleAppsChanged";
 }
 
 bool CompositorClient::waitForCompositor(int timeoutMs) {
@@ -174,6 +180,32 @@ bool CompositorClient::setOutputTouch(
 		iface_->call(QStringLiteral("SetOutputTouch"), name, touches);
 	if (!reply.isValid()) {
 		qWarning() << "SetOutputTouch failed:" << reply.error().message();
+		return false;
+	}
+	return reply.value();
+}
+
+bool CompositorClient::xwaylandScaleApps(bool* ok) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("GetXwaylandScaleApps"));
+	if (!reply.isValid()) {
+		qWarning() << "GetXwaylandScaleApps failed:" << reply.error().message();
+		if (ok) {
+			*ok = false;
+		}
+		return false;
+	}
+	if (ok) {
+		*ok = true;
+	}
+	return reply.value();
+}
+
+bool CompositorClient::setXwaylandScaleApps(bool enabled) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetXwaylandScaleApps"), enabled);
+	if (!reply.isValid()) {
+		qWarning() << "SetXwaylandScaleApps failed:" << reply.error().message();
 		return false;
 	}
 	return reply.value();

@@ -3,8 +3,10 @@
 #include "pane/SignalListener.hpp"
 #include "pane/MaximizeGesture.hpp"
 #include "pane/Wlroots.hpp"
+#include "pane/XwaylandTitleBar.hpp"
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 
@@ -21,6 +23,7 @@ class Server;
 class PointerGestures;
 class MaximizePreview;
 class View;
+class XwaylandView;
 
 enum class CursorMode {
 	Passthrough,
@@ -72,6 +75,20 @@ public:
 		double& lx, double& ly) const;
 	View* viewAt(double lx, double ly, wlr_surface*& surface,
 		double& sx, double& sy) const;
+	// The X11 window whose compositor-drawn title bar is at (lx, ly), and
+	// which part of the bar is there; nullptr when there is none.
+	XwaylandView* titleBarAt(double lx, double ly,
+		XwaylandTitleBar::Part& part) const;
+	// A finger went down on a title bar button; the button runs when the
+	// same finger lifts over it.
+	void pressTouchTitleBar(std::int32_t seatTouchId, XwaylandView& view,
+		XwaylandTitleBar::Part part);
+	// Ends a title bar touch press: runs the button when (lx, ly) is still
+	// over it. False when the touch point did not press a title bar button.
+	bool releaseTouchTitleBar(std::int32_t seatTouchId, double lx, double ly);
+	void cancelTouchTitleBar(std::int32_t seatTouchId) noexcept;
+	// Drops every pending title bar press on a window that goes away.
+	void forgetTitleBarView(const XwaylandView* view) noexcept;
 
 private:
 	Cursor(Server& server) noexcept;
@@ -107,6 +124,15 @@ private:
 	bool restorePending_{};
 	wlr_box grabGeometry_{};
 	std::uint32_t resizeEdges_{};
+	// A title bar button pressed with the pointer; it runs on release over
+	// the same button.
+	XwaylandView* pressedTitleBarView_{};
+	XwaylandTitleBar::Part pressedTitleBarPart_{XwaylandTitleBar::Part::None};
+	struct TitleBarPress {
+		XwaylandView* view;
+		XwaylandTitleBar::Part part;
+	};
+	std::map<std::int32_t, TitleBarPress> touchTitleBarPresses_;
 	SignalListener motionListener_;
 	SignalListener motionAbsoluteListener_;
 	SignalListener buttonListener_;

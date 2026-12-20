@@ -170,9 +170,14 @@ bool DisplayDbus::initialize() {
 			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("SetOutputTouch", "sas", "b", methodSetOutputTouch,
 			SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("GetXwaylandScaleApps", "", "b",
+			methodGetXwaylandScaleApps, SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("SetXwaylandScaleApps", "b", "b",
+			methodSetXwaylandScaleApps, SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_SIGNAL("OutputsChanged", "", 0),
 		SD_BUS_SIGNAL("OutputChanged", "s", 0),
 		SD_BUS_SIGNAL("TouchDevicesChanged", "", 0),
+		SD_BUS_SIGNAL("XwaylandScaleAppsChanged", "", 0),
 		SD_BUS_VTABLE_END,
 	};
 	int busError = sd_bus_open_user(&bus_);
@@ -259,6 +264,14 @@ void DisplayDbus::emitTouchDevicesChanged() {
 		sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"TouchDevicesChanged", "") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit TouchDevicesChanged");
+	}
+}
+
+void DisplayDbus::emitXwaylandScaleAppsChanged() {
+	if (bus_ &&
+		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+			"XwaylandScaleAppsChanged", "") < 0) {
+		wlr_log(WLR_ERROR, "Failed to emit XwaylandScaleAppsChanged");
 	}
 }
 
@@ -456,6 +469,25 @@ int DisplayDbus::methodGetPrimary(sd_bus_message* message, void* userdata,
 	auto& self = *static_cast<DisplayDbus*>(userdata);
 	return sd_bus_reply_method_return(message, "s",
 		self.server_.primaryOutputName().c_str());
+}
+
+int DisplayDbus::methodGetXwaylandScaleApps(sd_bus_message* message,
+	void* userdata, sd_bus_error* retError) {
+	static_cast<void>(retError);
+	auto& self = *static_cast<DisplayDbus*>(userdata);
+	return sd_bus_reply_method_return(message, "b",
+		self.server_.xwaylandScaleApps() ? 1 : 0);
+}
+
+int DisplayDbus::methodSetXwaylandScaleApps(sd_bus_message* message,
+	void* userdata, sd_bus_error* retError) {
+	auto& self = *static_cast<DisplayDbus*>(userdata);
+	int scaleApps = 0;
+	if (sd_bus_message_read(message, "b", &scaleApps) < 0) {
+		return failInvalidArgs(retError, "Expected a boolean");
+	}
+	self.server_.setXwaylandScaleApps(scaleApps != 0);
+	return sd_bus_reply_method_return(message, "b", 1);
 }
 
 int DisplayDbus::methodGetTouchDevices(sd_bus_message* message,

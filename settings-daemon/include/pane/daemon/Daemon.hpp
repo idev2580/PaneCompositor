@@ -32,6 +32,7 @@ private slots:
 	void applyStoredConfigs();
 	void applyStoredTouch();
 	void applyStoredInputs();
+	void applyStoredXwayland();
 	void applyOrientation(unsigned transform);
 
 private:

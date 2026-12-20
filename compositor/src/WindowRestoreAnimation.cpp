@@ -78,11 +78,11 @@ void WindowRestoreAnimation::captureBuffer(wlr_scene_buffer* source,
 void WindowRestoreAnimation::useRestoredContent() {
 	if (contentReady_ || !active_) return;
 	// An ACK-only commit can precede the actual redraw: wait for a new buffer.
-	if ((view_.toplevel()->base->surface->current.committed & WLR_SURFACE_STATE_BUFFER) == 0) return;
+	if ((view_.surface()->current.committed & WLR_SURFACE_STATE_BUFFER) == 0) return;
 	auto previousBuffers = std::move(buffers_);
 	buffers_.clear();
 	const auto previousGeometry = contentGeometry_;
-	contentGeometry_ = view_.toplevel()->base->geometry;
+	contentGeometry_ = view_.geometry();
 	contentGeometry_.x = view_.sceneTree()->node.x;
 	contentGeometry_.y = view_.sceneTree()->node.y;
 	captureFailed_ = false;
@@ -157,7 +157,7 @@ int WindowRestoreAnimation::handleTimer(void* data) {
 	// Keep clients rendering their restore configure, even if the ACK is late.
 	timespec now{};
 	clock_gettime(CLOCK_MONOTONIC, &now);
-	wlr_surface_for_each_surface(animation.view_.toplevel()->base->surface,
+	wlr_surface_for_each_surface(animation.view_.surface(),
 		sendFrameDone, &now);
 	if (animation.contentReady_ && animation.progress_ >= 1.0) {
 		animation.finished_ = true;

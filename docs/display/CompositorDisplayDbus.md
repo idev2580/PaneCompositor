@@ -94,6 +94,16 @@
 - `SetOutputTouch` 빈 목록 = 수동 지정 해제(자동으로 복귀). 성공 시 `true`와 `OutputChanged(name)`.
 - 모르는 출력 → `UnknownOutput` 에러. 모르는 터치 이름 → `InvalidArgs` 에러.
 
+### GetXwaylandScaleApps / SetXwaylandScaleApps
+
+- 시그니처: `GetXwaylandScaleApps() → b`, `SetXwaylandScaleApps(b scaleApps) → b`
+- X11 앱(Xwayland)을 화면 배율만큼 키울지 조회·지정한다. 기본은 `false`(키우지 않음).
+  - `false`: X11 앱 픽셀 1개 = 실제 화면 픽셀 1개. 선명하지만 배율이 걸린 화면에서는 작게 보인다.
+  - `true`: 화면 배율만큼 늘려 그린다. 크기는 Wayland 앱과 맞지만 흐릿하다.
+- 바로 적용된다. 컴포지터는 값을 저장하지 않는다(저장·시작 시 적용은 설정 데몬 담당).
+- `SetXwaylandScaleApps`는 항상 `true`를 반환하고, 값이 바뀌었을 때만 `XwaylandScaleAppsChanged`를 보낸다.
+- 동작 원리: [설계 문서 X4](../design/Xwayland.md)
+
 ## 시그널
 
 | 시그널 | 시그니처 | 발생 시점 |
@@ -101,6 +111,7 @@
 | `OutputsChanged` | `()` | 출력 추가·제거 |
 | `OutputChanged` | `(s name)` | `ApplyOutput` 성공, primary 변경, 터치 지정 변경 |
 | `TouchDevicesChanged` | `()` | 터치 기기 추가·제거 |
+| `XwaylandScaleAppsChanged` | `()` | X11 앱 키우기 설정 변경 |
 
 ## 에러
 

@@ -43,9 +43,15 @@
 - `SetOutputTouch(s, as) → b`는 컴포지터에 먼저 전달하고, 성공하면 모니터 ID 키로 저장한다
   (빈 목록이면 `touch` 키 삭제). 저장된 지정은 시작·핫플러그·기기 변경 때 다시 밀어넣는다.
 
+### GetXwaylandScaleApps / SetXwaylandScaleApps
+
+- `GetXwaylandScaleApps() → b`: 컴포지터 값을 반환한다. 컴포지터에 물을 수 없으면 저장값(없으면 `false`).
+- `SetXwaylandScaleApps(b) → b`: `xwayland.scale_apps`로 먼저 저장하고 컴포지터에 전달한다. 반환값은 컴포지터 결과.
+- 시작할 때 저장값(없으면 `false`)을 컴포지터에 적용한다.
+
 ## 시그널
 
-- `OutputsChanged()`, `OutputChanged(name)`, `TouchDevicesChanged()`: 컴포지터 시그널을 구독해 그대로 다시 내보낸다. application은 daemon 시그널만 구독하면 된다.
+- `OutputsChanged()`, `OutputChanged(name)`, `TouchDevicesChanged()`, `XwaylandScaleAppsChanged()`: 컴포지터 시그널을 구독해 그대로 다시 내보낸다. application은 daemon 시그널만 구독하면 된다.
 
 ## 시작·핫플러그 동작
 

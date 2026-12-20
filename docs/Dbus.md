@@ -30,7 +30,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 
 | 소비자 | 용도 |
 |---|---|
-| 데몬 `CompositorClient` | 저장값 적용(`ApplyOutput` 등), 핫플러그 감지(`OutputsChanged`/`OutputChanged`/`TouchDevicesChanged` 구독) |
+| 데몬 `CompositorClient` | 저장값 적용(`ApplyOutput` 등), 핫플러그 감지(`OutputsChanged`/`OutputChanged`/`TouchDevicesChanged` 구독), X11 앱 키우기 설정 적용(`SetXwaylandScaleApps`) |
 | 셸 `BarScreens` | 바 배치용 출력 정보(`GetOutputs`/`GetOutput`/`GetPrimary`) + 회전·구성 변경 감지(시그널 구독) |
 
 ### Inputs (`org.pane.Compositor.Inputs`)

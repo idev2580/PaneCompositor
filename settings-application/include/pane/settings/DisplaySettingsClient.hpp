@@ -25,6 +25,8 @@ class DisplaySettingsClient : public QObject {
 	Q_PROPERTY(QVariantList allInfos READ allInfos NOTIFY allInfosChanged)
 	Q_PROPERTY(QVariantList touchDevices READ touchDevices NOTIFY touchDevicesChanged)
 	Q_PROPERTY(bool available READ available NOTIFY availableChanged)
+	// Whether X11 apps are enlarged on scaled monitors (default false).
+	Q_PROPERTY(bool xwaylandScaleApps READ xwaylandScaleApps NOTIFY xwaylandScaleAppsChanged)
 
 public:
 	explicit DisplaySettingsClient(QObject* parent = nullptr);
@@ -37,6 +39,7 @@ public:
 	[[nodiscard]] QVariantList allInfos() const { return allInfos_; }
 	[[nodiscard]] QVariantList touchDevices() const { return touchDevices_; }
 	[[nodiscard]] bool available() const { return available_; }
+	[[nodiscard]] bool xwaylandScaleApps() const { return xwaylandScaleApps_; }
 
 	Q_INVOKABLE void refresh();
 	Q_INVOKABLE void selectOutput(const QString& name);
@@ -45,6 +48,7 @@ public:
 	Q_INVOKABLE bool setPrimary(const QString& name);
 	Q_INVOKABLE bool setOutputTouch(
 		const QString& name, const QStringList& touches);
+	Q_INVOKABLE bool setXwaylandScaleApps(bool enabled);
 
 	// Normalizes QML-side numeric types to the D-Bus wire types the
 	// daemon and compositor expect (notably transform as uint32).
@@ -59,6 +63,7 @@ signals:
 	void allInfosChanged();
 	void touchDevicesChanged();
 	void availableChanged();
+	void xwaylandScaleAppsChanged();
 
 private slots:
 	void onDaemonChanged();
@@ -78,6 +83,7 @@ private:
 	QVariantList allInfos_;
 	QVariantList touchDevices_;
 	bool available_{false};
+	bool xwaylandScaleApps_{false};
 };
 
 } // namespace pane::settings
