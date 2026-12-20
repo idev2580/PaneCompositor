@@ -34,6 +34,7 @@ private:
 	void addScreen(QScreen* screen);
 	void removeScreen(QScreen* screen);
 	void failed();
+	bool failed_{false};
 
 	SessionLockIntegration& integration_;
 	LockController& controller_;

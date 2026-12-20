@@ -44,7 +44,7 @@
 - pane-lockscreen: 모든 모니터에 시계, 날짜, 사용자, 입력칸, (PIN 모드) 숫자 패드. 비밀번호 모드(PAM)와 PIN 모드. PIN이 없으면 비밀번호, 있으면 PIN 먼저. "Use password"/"Use PIN" 전환 버튼. 틀린 횟수 제한 없음.
 - PIN: 숫자만 4자리 이상. 해시만 저장. 설정·변경·해제는 설정앱에서 계정 비밀번호 확인 후 설정 데몬이 한다.
 - 설정앱 Lock Screen 페이지, 설정 데몬 `org.pane.Settings.Lock`, 컴포지터 `org.pane.Compositor.Session` (`docs/Dbus.md`).
-- 모든 버튼에 아이콘.
+- 모든 버튼에 아이콘(숫자 키는 숫자 자체가 아이콘 역할, 시안대로).
 
 ## 구현 계획
 

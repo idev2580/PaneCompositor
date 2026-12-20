@@ -9,10 +9,7 @@
 
 #include <atomic>
 #include <memory>
-#include <vector>
 
-#include <pwd.h>
-#include <unistd.h>
 
 namespace pane::lockscreen {
 namespace {

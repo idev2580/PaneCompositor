@@ -44,7 +44,7 @@ bool LockWindows::start() {
 	for (QScreen* screen : QGuiApplication::screens()) {
 		addScreen(screen);
 	}
-	if (windows_.empty()) {
+	if (windows_.empty() && !failed_) {
 		qWarning("No screen yet; waiting for one");
 	}
 	return true;
@@ -89,9 +89,10 @@ void LockWindows::addScreen(QScreen* screen) {
 }
 
 void LockWindows::failed() {
+	failed_ = true;
 	// A screen without its lock window would stay black for good. Exit
-	// instead: the session stays locked (the lock is never destroyed) and
-	// the compositor starts pane-lockscreen again. Queued, because this
+	// instead: the compositor keeps the session locked when the lock
+	// client goes away, and starts pane-lockscreen again. Queued, because this
 	// can run before the event loop.
 	QMetaObject::invokeMethod(qApp, [] { QCoreApplication::exit(EXIT_FAILURE); },
 		Qt::QueuedConnection);

@@ -10,8 +10,8 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <atomic>
 #include <memory>
-#include <utility>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -94,8 +94,8 @@ QByteArray readPinHash() {
 	struct stat status{};
 	if (::fstat(file.handle(), &status) != 0 || status.st_uid != ::getuid() ||
 			(status.st_mode & 077) != 0 || !S_ISREG(status.st_mode)) {
-		static bool warned = false;
-		if (!std::exchange(warned, true)) {
+		static std::atomic_flag warned;
+		if (!warned.test_and_set(std::memory_order_relaxed)) {
 			qWarning("Ignoring %s: it must be a 0600 file of this user",
 				qPrintable(file.fileName()));
 		}
@@ -108,8 +108,8 @@ QByteArray readPinHash() {
 			return hash;
 		}
 	}
-	static bool warned = false;
-	if (!std::exchange(warned, true)) {
+	static std::atomic_flag warned;
+	if (!warned.test_and_set(std::memory_order_relaxed)) {
 		qWarning("Ignoring %s: unsupported hash method",
 			qPrintable(file.fileName()));
 	}

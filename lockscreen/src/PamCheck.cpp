@@ -75,7 +75,7 @@ QByteArray pamServiceName() {
 	return QByteArrayLiteral("login");
 }
 
-QByteArray currentUserName() {
+QByteArray currentUserName(bool allowEnvironment) {
 	long suggested = ::sysconf(_SC_GETPW_R_SIZE_MAX);
 	std::vector<char> buffer(suggested > 0 ? static_cast<std::size_t>(suggested)
 										   : 16384U);
@@ -91,12 +91,13 @@ QByteArray currentUserName() {
 		if (result == 0 && user && user->pw_name) {
 			return QByteArray{user->pw_name};
 		}
-		return qgetenv("USER");
+		return allowEnvironment ? qgetenv("USER") : QByteArray{};
 	}
 }
 
 bool checkPassword(const QByteArray& password, bool refreshCredentials) {
-	const QByteArray userName = currentUserName();
+	// The account to check never comes from the environment.
+	const QByteArray userName = currentUserName(false);
 	if (userName.isEmpty()) {
 		return false;
 	}

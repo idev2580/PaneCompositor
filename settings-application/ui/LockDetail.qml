@@ -98,8 +98,14 @@ Kirigami.ScrollablePage {
             editable: true
             value: root.lockClient.lockDelay
             // valueModified comes on each step and when a typed number is
-            // accepted (Enter or focus out), not on every keystroke.
-            onValueModified: apply()
+            // accepted (Enter or focus out). Applied after a short pause, so
+            // holding an arrow does not save the file at every step.
+            onValueModified: applyTimer.restart()
+            Timer {
+                id: applyTimer
+                interval: 400
+                onTriggered: delaySpin.apply()
+            }
             function apply() {
                 if (value !== root.lockClient.lockDelay) root.lockClient.setLockDelay(value)
                 value = Qt.binding(() => root.lockClient.lockDelay)

@@ -33,8 +33,9 @@ Rectangle {
         }
     }
 
-    // Space above the mode switch. On short screens (landscape 720 px)
-    // the whole column is scaled down so it never runs under the switch.
+    // Space above the mode switch. On short screens the whole column is
+    // scaled down to fit, but not below 0.85 (keys stay usable); on a
+    // window under about 600 px it can then reach the switch.
     readonly property real available: height - (modeSwitch.visible
         ? modeSwitch.height + modeSwitch.anchors.bottomMargin + 12 : 12)
 

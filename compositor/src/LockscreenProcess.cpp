@@ -225,13 +225,15 @@ void LockscreenProcess::stop() noexcept {
 	if (processId_ > 0) {
 		reap(true);
 	}
-	// Shutdown: these were already sent SIGKILL; collect them now.
+	// Shutdown: these were already sent SIGKILL. Collect the ones that are
+	// gone; one stuck in the kernel must not hang the compositor's exit
+	// (it is re-parented when the compositor exits).
 	for (const auto& zombie : zombies_) {
 		wl_event_source_remove(zombie->source);
 		::close(zombie->fd);
 		pid_t result = -1;
 		do {
-			result = ::waitpid(zombie->pid, nullptr, 0);
+			result = ::waitpid(zombie->pid, nullptr, WNOHANG);
 		} while (result < 0 && errno == EINTR);
 	}
 	zombies_.clear();
@@ -264,10 +266,12 @@ void LockscreenProcess::abandon() noexcept {
 		WL_EVENT_READABLE, &LockscreenProcess::handleZombieExit,
 		zombie.get());
 	if (!zombie->source) {
+		wlr_log(WLR_ERROR, "Cannot watch the killed %s (pid %ld)",
+			programName, static_cast<long>(zombie->pid));
 		::close(zombie->fd);
 		pid_t result = -1;
 		do {
-			result = ::waitpid(zombie->pid, nullptr, 0);
+			result = ::waitpid(zombie->pid, nullptr, WNOHANG);
 		} while (result < 0 && errno == EINTR);
 		return;
 	}
@@ -288,9 +292,11 @@ int LockscreenProcess::handleZombieExit(int fd, std::uint32_t mask,
 	}
 	wl_event_source_remove(zombie->source);
 	::close(zombie->fd);
+	// This frees the Zombie; nothing may touch it afterwards.
 	LockscreenProcess* owner = zombie->owner;
+	const void* finished = zombie;
 	owner->zombies_.remove_if(
-		[zombie](const auto& item) { return item.get() == zombie; });
+		[finished](const auto& item) { return item.get() == finished; });
 	return 0;
 }
 

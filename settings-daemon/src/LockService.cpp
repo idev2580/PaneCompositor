@@ -141,8 +141,8 @@ void LockService::finishWhenDone(QThread* worker, const QDBusMessage& message,
 	const std::shared_ptr<PinChangeResult>& result) {
 	// Queued to this thread after the worker returned; the connection is
 	// dropped if the service is gone by then.
-	// Keep only an empty reply: the request itself still carries the
-	// password and PIN as arguments.
+	// Keep only an empty reply, not the decoded password and PIN of the
+	// request (the reply still references the raw request until sent).
 	QDBusMessage reply = message.createReply();
 	connect(worker, &QThread::finished, this, [this, reply, result] {
 		finishPinChange(reply, result->error, result->changed);

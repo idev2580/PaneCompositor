@@ -14,8 +14,9 @@ namespace pane::lockscreen {
 // "login".
 [[nodiscard]] QByteArray pamServiceName();
 // The name of the user running this process (getpwuid_r, safe on any
-// thread), or $USER.
-[[nodiscard]] QByteArray currentUserName();
+// thread). If the account database cannot be read: $USER when
+// allowEnvironment (display only), otherwise empty.
+[[nodiscard]] QByteArray currentUserName(bool allowEnvironment = true);
 // True when `password` is the password of the user running this process.
 // refreshCredentials: renew credentials such as Kerberos tickets after a
 // good password (the lock screen does, the settings daemon does not).
