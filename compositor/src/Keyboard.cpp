@@ -104,6 +104,7 @@ bool Keyboard::handlePress(std::uint32_t keycode) {
 			return true;
 		}
 	}
+	if (server_.sessionLocked()) return false;
 	const std::uint32_t keysym = baseKeysym(keycode);
 	// wlroots updates the modifier state after emitting the key event, so
 	// this is the state before the key went down.
@@ -172,11 +173,6 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 		if (handled && event->keycode <= KEY_MAX) {
 			keyboard.suppressedKeys_[event->keycode] = true;
 		}
-	} else if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
-			event->keycode <= KEY_MAX &&
-			keyboard.suppressedKeys_[event->keycode]) {
-		keyboard.suppressedKeys_[event->keycode] = false;
-		handled = true;
 	}
 	if (!handled) {
 		wlr_seat_set_keyboard(keyboard.server_.seat(), keyboard.keyboard_);

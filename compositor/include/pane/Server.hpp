@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pane/MainColor.hpp"
 #include "pane/SignalListener.hpp"
 #include "pane/TouchMapping.hpp"
 #include "pane/TouchPointTracker.hpp"
@@ -145,6 +146,11 @@ public:
 	void resendKeyboardModifiers();
 	[[nodiscard]] bool tapToClick() const;
 	void setTapToClick(bool enabled);
+	// Main colour and dark/light scheme, used by the maximize preview.
+	[[nodiscard]] MainColor mainColor() const noexcept { return mainColor_; }
+	void setMainColor(MainColor color) noexcept { mainColor_ = color; }
+	[[nodiscard]] ColorScheme colorScheme() const noexcept { return colorScheme_; }
+	void setColorScheme(ColorScheme scheme) noexcept { colorScheme_ = scheme; }
 
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return foreignToplevelManager_; }
 	[[nodiscard]] wlr_box placementArea(wlr_output* output = nullptr) const noexcept;
@@ -229,6 +235,7 @@ public:
 	// output at once and starts pane-lockscreen; only pane-lockscreen can
 	// unlock. While locked, only lock surfaces get input and only the VT
 	// switch keys work.
+	void takeScreenshot();
 	void lockSession();
 	[[nodiscard]] bool sessionLocked() const noexcept;
 	// True once the lock covers every switched-on output.
@@ -274,8 +281,6 @@ private:
 	static void handleNewLayerSurface(wl_listener* listener, void* data);
 	static void handleRequestSelection(wl_listener* listener, void* data);
 	static int handleTerminateSignal(int signalNumber, void* data);
-	static bool filterGlobal(const wl_client* client, const wl_global* global,
-		void* data);
 
 	wl_display* display_{};
 	wl_event_loop* eventLoop_{};
@@ -332,6 +337,8 @@ private:
 	std::unique_ptr<SleepLock> sleepLock_;
 	std::unique_ptr<TestInput> testInput_;
 	std::string primaryOutputName_;
+	MainColor mainColor_{MainColor::Purple};
+	ColorScheme colorScheme_{ColorScheme::Dark};
 
 	std::list<std::unique_ptr<Output>> outputs_;
 	std::list<std::unique_ptr<View>> views_;

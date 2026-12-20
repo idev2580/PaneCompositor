@@ -1,5 +1,6 @@
 #include "pane/MaximizePreview.hpp"
 
+#include "pane/MainColor.hpp"
 #include "pane/Server.hpp"
 
 #include <algorithm>
@@ -10,9 +11,6 @@ namespace {
 constexpr double durationMsec = 180.0;
 constexpr int frameMsec = 16;
 constexpr int borderWidth = 2;
-// wlroots scene colors are premultiplied by alpha.
-constexpr float fillColor[]{0.045F, 0.095F, 0.15F, 0.18F};
-constexpr float borderColor[]{0.32F, 0.60F, 0.82F, 0.9F};
 }
 
 MaximizePreview::MaximizePreview(Server& server) noexcept : server_{server} {}
@@ -27,10 +25,11 @@ bool MaximizePreview::initialize() {
 	tree_ = wlr_scene_tree_create(server_.viewTree());
 	if (!tree_) return false;
 	wlr_scene_node_set_enabled(&tree_->node, false);
-	fill_ = wlr_scene_rect_create(tree_, 1, 1, fillColor);
+	const PreviewColors colors = previewColors(server_.mainColor(), server_.colorScheme());
+	fill_ = wlr_scene_rect_create(tree_, 1, 1, colors.fill.data());
 	if (!fill_) return false;
 	for (auto& border : borders_) {
-		border = wlr_scene_rect_create(tree_, 1, 1, borderColor);
+		border = wlr_scene_rect_create(tree_, 1, 1, colors.border.data());
 		if (!border) return false;
 	}
 	timer_ = wl_event_loop_add_timer(server_.eventLoop(), &MaximizePreview::handleTimer, this);
@@ -49,6 +48,10 @@ void MaximizePreview::show(const wlr_box& from, const wlr_box& target) {
 	target_ = target;
 	started_ = std::chrono::steady_clock::now();
 	visible_ = true;
+	// The colours can change between drags (colour scheme setting).
+	const PreviewColors colors = previewColors(server_.mainColor(), server_.colorScheme());
+	wlr_scene_rect_set_color(fill_, colors.fill.data());
+	for (auto* border : borders_) wlr_scene_rect_set_color(border, colors.border.data());
 	wlr_scene_node_raise_to_top(&tree_->node);
 	wlr_scene_node_set_enabled(&tree_->node, true);
 	render(0.0);

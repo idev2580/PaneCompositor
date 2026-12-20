@@ -20,10 +20,11 @@ class Server;
 // output to one PNG (see ScreenshotPath.hpp for the file name) and
 // replies with the file path once grim finished, so the call is answered
 // after the compositor event loop has served grim. One capture runs at a
-// time; a call during a capture is refused. Keyboard shortcuts are wired
-// to this method later (requirement 16).
+// time; a call during a capture is refused. Keyboard shortcuts use
+// the same capture path without a pending bus call.
 class ScreenshotDbus final {
 public:
+	void takeScreenshot();
 	static constexpr const char* objectPath =
 		"/org/pane/Compositor/Screenshot";
 	static constexpr const char* interfaceName =

@@ -85,9 +85,15 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | `ToggleLauncher()` | Super 키 입력 (`Keyboard` → `Server::toggleLauncher`) |
 
+| 메서드 | 값 |
+|---|---|
+| `SetMainColor(s) → b` | `"purple"` / `"blue"`. 창 최대화 미리보기 색을 바꾼다. 모르는 이름이면 `false` |
+| `SetColorScheme(s) → b` | `"dark"` / `"light"`. 미리보기 안쪽의 옅은 색을 그 구성에 맞춘다(테두리는 구성과 무관하게 메인 색의 중간 톤). 모르는 이름이면 `false` |
+
 | 소비자 | 용도 |
 |---|---|
 | 셸 `CompositorEvents` | 구독 후 `Main.toggleLauncher()` 호출 |
+| 데몬 `CompositorShellClient` | 데몬이 시작해 컴포지터를 찾았을 때, 색 구성·메인 색이 바뀔 때, 컴포지터가 `org.pane.Compositor` 이름을 다시 얻었을 때 `SetColorScheme`·`SetMainColor`로 전달. 응답을 기다리지 않는다(실패는 로그만) |
 
 ### Screenshot (`org.pane.Compositor.Screenshot`)
 
@@ -154,12 +160,15 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|---|
 | `GetBarPosition() → s` / `SetBarPosition(s) → b` | 조회/저장 | `"top"` / `"bottom"` |
 | `GetBarMonitors() → s` / `SetBarMonitors(s) → b` | 조회/저장 | `"primary"` / `"all"` |
-| `BarPositionChanged()` / `BarMonitorsChanged()` | 변경 알림 | |
+| `GetColorScheme() → s` / `SetColorScheme(s) → b` | 조회/저장 | `"dark"` / `"light"` (기본 `"dark"`) |
+| `GetMainColor() → s` / `SetMainColor(s) → b` | 조회/저장 | `"purple"` / `"blue"` (기본 `"purple"`) |
+| `BarPositionChanged()` / `BarMonitorsChanged()` / `ColorSchemeChanged()` / `MainColorChanged()` | 변경 알림 | |
 
 | 소비자 | 용도 |
 |---|---|
 | 설정 앱 `shellClient` | Shell 설정 UI 읽기/쓰기 |
-| 셸 `ShellSettings` | 읽기 전용 구독, 바 위치·모니터 모드 실시간 반영 |
+| 셸 `ShellSettings` | 읽기 전용 구독, 바 위치·모니터 모드·색 구성(다크/라이트, 메인 색) 실시간 반영 |
+| 인증 창 `ColorSchemeClient` | 읽기 전용 구독(`GetColorScheme`/`GetMainColor`, `ColorSchemeChanged`/`MainColorChanged`). polkit 등록 뒤 비동기로 읽고, 데몬이 없으면 다크·보라 |
 
 ### Settings.Power (`org.pane.Settings.Power`)
 
@@ -212,6 +221,8 @@ ddcutil-service(세션 버스), 사운드 서버(libpulse).
 셸 --(CenterWindow)--> 컴포지터
 셸 제어 패널 --(읽기/쓰기/시그널)--> 데몬(Network/Bluetooth/Brightness/Audio/Display)
 컴포지터 --(ToggleLauncher 시그널)--> 셸
+데몬 --(SetColorScheme/SetMainColor)--> 컴포지터(Shell 섹션)
+인증 창 --(읽기/시그널)--> 데몬(Shell 섹션의 색 구성)
 ```
 
 ## 생명주기 규칙

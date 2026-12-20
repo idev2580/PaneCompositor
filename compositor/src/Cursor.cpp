@@ -182,6 +182,7 @@ void Cursor::forgetTitleBarView(const XwaylandView* view) noexcept {
 }
 
 bool Cursor::sendPressToXwaylandMenu() {
+	if (server_.sessionLocked()) return false;
 	XwaylandManager* xwayland = server_.xwayland();
 	if (!xwayland) return false;
 	wlr_surface* hit = nullptr;

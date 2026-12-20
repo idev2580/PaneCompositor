@@ -104,6 +104,10 @@ ColumnLayout {
         }
         TextField {
             id: pairingCode
+            // Selection on the main colour: the palette's highlight is the focus
+            // ring colour (PanelWindow.qml).
+            selectionColor: Theme.accent
+            selectedTextColor: Theme.textOnAccent
             objectName: "pairingCode"
             readonly property bool wanted: pairingBox.request.kind === "pin"
                 || pairingBox.request.kind === "passkey"

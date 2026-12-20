@@ -13,8 +13,10 @@ class Server;
 
 // Shell-control adapter exposing org.pane.Compositor.Shell at
 // /org/pane/Compositor/Shell. It shares the DisplayDbus connection:
-// one service name, one more object path. The compositor only emits
-// here; the shell subscribes. Every call runs on the compositor thread.
+// one service name, one more object path. The shell subscribes to the
+// signal; the settings daemon calls SetMainColor("purple"|"blue") and
+// SetColorScheme("dark"|"light") with the stored colour scheme. Every
+// call runs on the compositor thread.
 class ShellDbus final {
 public:
 	static constexpr const char* objectPath = "/org/pane/Compositor/Shell";
@@ -33,6 +35,10 @@ public:
 
 private:
 	ShellDbus(sd_bus* bus, Server& server) noexcept;
+	static int methodSetMainColor(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodSetColorScheme(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
 
 	Server& server_;
 	sd_bus* bus_{};

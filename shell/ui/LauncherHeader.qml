@@ -37,7 +37,7 @@ ColumnLayout {
                 Label {
                     visible: !launcherHeader.compact
                     text: launcherHeader.session.userName
-                    color: "#d8ebfa"
+                    color: Theme.textSecondary
                     elide: Text.ElideRight
                     Layout.maximumWidth: 160
                 }

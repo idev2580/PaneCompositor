@@ -23,9 +23,11 @@ namespace pane {
 // Coordinates are layout coordinates. sceneTree()'s position is the
 // top-left corner of the visible window, and geometry() gives the visible
 // window size (geometry().x/y are only meaningful to the implementation).
+class Server;
+
 class View {
 public:
-	virtual ~View() = default;
+	virtual ~View() { unpairSnap(); }
 
 	View(const View&) = delete;
 	View& operator=(const View&) = delete;
@@ -59,11 +61,14 @@ public:
 	// Hides (true) or re-shows (false) a mapped view without unmapping it,
 	// so taskbars keep listing minimized windows.
 	virtual void setMinimized(bool minimized) = 0;
-	virtual void snap(wlr_output*, SnapSide) {}
-	virtual std::optional<SnapSide> snapSide() const noexcept { return {}; }
-	virtual wlr_box snapArea(wlr_output*, SnapSide) const { return {}; }
-	virtual void resizeSnap(double) {}
-	virtual bool restoresOnDrag() const noexcept { return maximizeScheduled(); }
+	// Both window systems share pairing, preview and divider resizing.
+	void snap(wlr_output* output, SnapSide side);
+	[[nodiscard]] std::optional<SnapSide> snapSide() const noexcept { return configuredSnap_; }
+	[[nodiscard]] wlr_box snapArea(wlr_output* output, SnapSide side) const;
+	void resizeSnap(double edgeX);
+	[[nodiscard]] bool restoresOnDrag() const noexcept {
+		return mapped() && !fullscreenScheduled() && (maximizeScheduled() || configuredSnap_);
+	}
 	virtual void restoreForDrag(int x, int y) = 0;
 	virtual void moveForDrag(int x, int y) = 0;
 	// Moves the view to the center of its output work area, restoring it
@@ -79,6 +84,19 @@ public:
 
 protected:
 	View() = default;
+	virtual Server& snapServer() const = 0;
+	virtual wlr_output* layoutOutput() const = 0;
+	virtual int minimumWidth() const noexcept = 0;
+	virtual void prepareSnap() = 0;
+	virtual void applySnap(bool force, wlr_output* output) = 0;
+	double snapLeftFraction(SnapSide side) const noexcept;
+	View* findSnapPartner(wlr_output* output, SnapSide side) const;
+	void unpairSnap() noexcept;
+	std::optional<SnapSide> snap_;
+	std::optional<SnapSide> configuredSnap_;
+	double snapFraction_{0.5};
+	View* snapPartner_{};
+	bool keepGrab_{};
 };
 
 } // namespace pane

@@ -24,6 +24,7 @@ class WindowsDbus;
 // method runs on the compositor thread and may call wlroots directly.
 class DisplayDbus final {
 public:
+	void takeScreenshot();
 	static constexpr const char* serviceName = "org.pane.Compositor";
 	static constexpr const char* objectPath = "/org/pane/Compositor/Display";
 	static constexpr const char* interfaceName =

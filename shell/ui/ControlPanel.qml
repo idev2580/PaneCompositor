@@ -121,7 +121,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 text: wifiToggle.text
-                                color: wifiToggle.palette.buttonText
+                                color: wifiToggle.checked ? wifiToggle.palette.brightText : wifiToggle.palette.buttonText
                             }
                             Label {
                                 objectName: "wifiDetail"
@@ -131,11 +131,16 @@ PanelWindow {
                                 elide: Text.ElideRight
                                 font.pixelSize: 11
                                 text: wifiToggle.detail
-                                color: wifiToggle.palette.buttonText
+                                color: wifiToggle.checked ? wifiToggle.palette.brightText : wifiToggle.palette.buttonText
                             }
                         }
                         // Shows the daemon's state only: a click asks for the
                         // change and puts the binding back (D31).
+                        // Checked toggles: pressed goes to a darker main colour
+                        // and the focus outline is the focus ring colour, so
+                        // both show on the main colour (PanelWindow.qml).
+                        palette.mid: checked ? Theme.accentPressed : Theme.surfacePressed
+                        palette.highlight: Theme.focusRing
                         checkable: true
                         checked: panel.network.available && panel.network.enabled
                         enabled: panel.network.available
@@ -180,7 +185,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 text: bluetoothToggle.text
-                                color: bluetoothToggle.palette.buttonText
+                                color: bluetoothToggle.checked ? bluetoothToggle.palette.brightText : bluetoothToggle.palette.buttonText
                             }
                             Label {
                                 objectName: "bluetoothDetail"
@@ -189,9 +194,14 @@ PanelWindow {
                                 visible: text !== ""
                                 font.pixelSize: 11
                                 text: bluetoothToggle.detail
-                                color: bluetoothToggle.palette.buttonText
+                                color: bluetoothToggle.checked ? bluetoothToggle.palette.brightText : bluetoothToggle.palette.buttonText
                             }
                         }
+                        // Checked toggles: pressed goes to a darker main colour
+                        // and the focus outline is the focus ring colour, so
+                        // both show on the main colour (PanelWindow.qml).
+                        palette.mid: checked ? Theme.accentPressed : Theme.surfacePressed
+                        palette.highlight: Theme.focusRing
                         checkable: true
                         checked: panel.bluetooth.available && panel.bluetooth.powered
                         enabled: panel.bluetooth.available
@@ -215,6 +225,9 @@ PanelWindow {
                 Button {
                     objectName: "autoRotateToggle"
                     text: qsTr("Auto Rotate")
+                    // Same pressed and focus colours as the Wi-Fi toggle.
+                    palette.mid: checked ? Theme.accentPressed : Theme.surfacePressed
+                    palette.highlight: Theme.focusRing
                     checkable: true
                     checked: panel.rotation.autoRotate
                     enabled: panel.rotation.available

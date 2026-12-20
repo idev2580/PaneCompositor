@@ -18,7 +18,7 @@ AppTile {
             icon.height: 36
             flat: true
             enabled: false
-            palette.disabled.buttonText: "#ffffff"
+            palette.disabled.buttonText: Theme.text
             Layout.preferredWidth: 44
             Layout.preferredHeight: 44
             Accessible.ignored: true
@@ -30,7 +30,7 @@ AppTile {
             Label {
                 text: entry.app.name
                 font.pixelSize: 17
-                color: "#ffffff"
+                color: Theme.text
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -39,7 +39,7 @@ AppTile {
                 text: entry.app.description || ""
                 visible: text.length > 0
                 font.pixelSize: 13
-                color: "#bed6e7"
+                color: Theme.textSecondary
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight

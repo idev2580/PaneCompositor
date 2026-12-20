@@ -301,6 +301,10 @@ void DisplayDbus::emitToggleLauncher() {
 	}
 }
 
+void DisplayDbus::takeScreenshot() {
+	if (screenshotDbus_) screenshotDbus_->takeScreenshot();
+}
+
 void DisplayDbus::emitShortcutCaptured(const std::string& key) {
 	if (shortcutDbus_) {
 		shortcutDbus_->emitCaptured(key);

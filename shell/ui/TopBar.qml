@@ -122,12 +122,12 @@ PanelWindow {
     // Edge line toward the screen content. Placed with y, not by swapping
     // anchors: while top and bottom anchors are both briefly set during a
     // swap, the line stretches to the bar's height and keeps it afterwards,
-    // washing the whole bar out with its translucent white.
+    // washing the whole bar out with its border colour.
     Rectangle {
         objectName: "barEdgeLine"
         y: bar.positionTop ? bar.height - height : 0
         width: parent.width
         height: 1
-        color: "#30ffffff"
+        color: Theme.border
     }
 }

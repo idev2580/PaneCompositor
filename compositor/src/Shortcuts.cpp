@@ -56,8 +56,7 @@ ShortcutTable::Result Shortcuts::setOverrides(
 }
 
 bool Shortcuts::startCapture() {
-	// The qt-i-lockscreen branch refuses the capture here while the
-	// session is locked.
+	if (server_.sessionLocked()) return false;
 	if (capturing_) {
 		return false;
 	}
@@ -77,8 +76,7 @@ void Shortcuts::cancelCapture() {
 }
 
 bool Shortcuts::run(const ShortcutKey& key) {
-	// The qt-i-lockscreen branch returns false here while the session is
-	// locked: no action runs then, and the key reaches the lock screen.
+	if (server_.sessionLocked()) return false;
 	const ShortcutAction* action = table_.find(key);
 	if (!action || !action->run) {
 		return false;

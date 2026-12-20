@@ -35,6 +35,10 @@ ColumnLayout {
     Label { text: qsTr("Hidden Network"); font.bold: true }
     TextField {
         id: ssidField
+        // Selection on the main colour: the palette's highlight is the focus
+        // ring colour (PanelWindow.qml).
+        selectionColor: Theme.accent
+        selectedTextColor: Theme.textOnAccent
         objectName: "hiddenSsid"
         Layout.fillWidth: true
         placeholderText: qsTr("Network name (SSID)")
@@ -58,6 +62,10 @@ ColumnLayout {
     }
     TextField {
         id: secretField
+        // Selection on the main colour: the palette's highlight is the focus
+        // ring colour (PanelWindow.qml).
+        selectionColor: Theme.accent
+        selectedTextColor: Theme.textOnAccent
         objectName: "hiddenPassword"
         Layout.fillWidth: true
         visible: securityBox.currentValue !== "none"
@@ -74,7 +82,7 @@ ColumnLayout {
         objectName: "hiddenError"
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        color: "#d32f2f"
+        color: Theme.error
         visible: text !== ""
         text: ssidField.byteLength > 32 ? qsTr("The network name is too long (at most 32 bytes).")
             : form.failed ? qsTr("Could not connect: Wi-Fi is not available.") : ""

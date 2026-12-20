@@ -24,6 +24,12 @@ ShellSettingsClient::ShellSettingsClient(QObject* parent) : QObject{parent} {
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("BarMonitorsChanged"), this, SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("ColorSchemeChanged"), this, SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("MainColorChanged"), this, SLOT(onDaemonChanged()));
 	connect(QDBusConnection::sessionBus().interface(),
 		&QDBusConnectionInterface::serviceOwnerChanged, this,
 		&ShellSettingsClient::onServiceOwnerChanged);
@@ -35,6 +41,7 @@ void ShellSettingsClient::refresh() {
 		setAvailable(false);
 		return;
 	}
+	queryColors();
 	setAvailable(true);
 }
 
@@ -49,6 +56,22 @@ bool ShellSettingsClient::setBarPosition(const QString& position) {
 bool ShellSettingsClient::setBarMonitors(const QString& monitors) {
 	const QDBusReply<bool> reply =
 		iface_->call(QStringLiteral("SetBarMonitors"), monitors);
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
+bool ShellSettingsClient::setColorScheme(const QString& scheme) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetColorScheme"), scheme);
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
+bool ShellSettingsClient::setMainColor(const QString& color) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetMainColor"), color);
 	const bool ok = reply.isValid() && reply.value();
 	refresh();
 	return ok;
@@ -84,6 +107,27 @@ bool ShellSettingsClient::queryDaemon() {
 		emit barMonitorsChanged();
 	}
 	return true;
+}
+
+void ShellSettingsClient::queryColors() {
+	// Kept apart from queryDaemon(), as in the shell: a failed colour read
+	// keeps the last values and leaves the bar settings usable.
+	const QDBusReply<QString> scheme =
+		iface_->call(QStringLiteral("GetColorScheme"));
+	if (scheme.isValid() && (scheme.value() == QStringLiteral("dark") ||
+			scheme.value() == QStringLiteral("light")) &&
+		colorScheme_ != scheme.value()) {
+		colorScheme_ = scheme.value();
+		emit colorSchemeChanged();
+	}
+	const QDBusReply<QString> color =
+		iface_->call(QStringLiteral("GetMainColor"));
+	if (color.isValid() && (color.value() == QStringLiteral("purple") ||
+			color.value() == QStringLiteral("blue")) &&
+		mainColor_ != color.value()) {
+		mainColor_ = color.value();
+		emit mainColorChanged();
+	}
 }
 
 void ShellSettingsClient::setAvailable(bool available) {

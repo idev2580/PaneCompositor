@@ -9,8 +9,53 @@ import QtQuick.Layouts
 Window {
     id: dialog
     required property var request
+    // ColorSchemeClient: the colour scheme stored by the settings daemon
+    // (requirement 23). Null keeps the defaults, dark and purple.
+    property var colors: null
     visible: false
-    color: "#99000000"
+    // Dims the screen behind the card.
+    color: Theme.scrim
+    Binding {
+        target: Theme
+        property: "dark"
+        when: dialog.colors !== null
+        value: dialog.colors ? dialog.colors.colorScheme !== "light" : true
+    }
+    Binding {
+        target: Theme
+        property: "mainColor"
+        when: dialog.colors !== null
+        value: dialog.colors && dialog.colors.mainColor === "blue" ? "blue" : "purple"
+    }
+    // Same palette roles as the shell panels (shell/ui/PanelWindow.qml),
+    // except highlight: the dialog has no flat or tool buttons, so the focus
+    // outline can be the focus ring colour, which also shows on the
+    // highlighted Authenticate button.
+    palette.window: Theme.background
+    palette.base: Theme.surface
+    palette.alternateBase: Theme.surface
+    palette.button: Theme.surface
+    palette.brightText: Theme.textOnAccent
+    palette.dark: Theme.accent
+    palette.mid: Theme.surfacePressed
+    palette.midlight: Theme.surfacePressed
+    palette.light: Theme.surfaceHover
+    palette.shadow: Theme.shadow
+    palette.highlight: Theme.focusRing
+    palette.highlightedText: Theme.text
+    palette.placeholderText: Theme.textSecondary
+    palette.toolTipBase: Theme.surface
+    palette.toolTipText: Theme.text
+    palette.link: Theme.accentText
+    palette.active.windowText: Theme.text
+    palette.active.text: Theme.text
+    palette.active.buttonText: Theme.text
+    palette.inactive.windowText: Theme.text
+    palette.inactive.text: Theme.text
+    palette.inactive.buttonText: Theme.text
+    palette.disabled.windowText: Theme.textDisabled
+    palette.disabled.text: Theme.textDisabled
+    palette.disabled.buttonText: Theme.textDisabled
     title: qsTr("Authentication Required")
     onVisibleChanged: if (visible) responseField.forceActiveFocus()
 
@@ -57,7 +102,7 @@ Window {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WrapAnywhere
-                opacity: 0.6
+                color: Theme.textSecondary
                 font.pixelSize: 11
                 text: dialog.request.actionId
             }
@@ -80,6 +125,10 @@ Window {
             }
             TextField {
                 id: responseField
+                // Selection on the main colour: the palette's highlight is
+                // the focus ring colour.
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.textOnAccent
                 objectName: "responseField"
                 Layout.fillWidth: true
                 enabled: dialog.request.waitingForResponse
@@ -91,7 +140,7 @@ Window {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: text !== ""
-                color: "#d32f2f"
+                color: Theme.error
                 text: dialog.request.errorText
             }
             Label {
@@ -111,6 +160,11 @@ Window {
                     id: authenticateButton
                     objectName: "authenticateButton"
                     text: qsTr("Authenticate")
+                    // The main action, drawn in the main colour.
+                    highlighted: true
+                    // Pressed: a darker main colour, so the white text keeps
+                    // its contrast (the default blends in the surface shade).
+                    palette.mid: Theme.accentPressed
                     enabled: dialog.request.waitingForResponse
                     onClicked: {
                         dialog.request.submit(responseField.text)

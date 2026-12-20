@@ -7,6 +7,7 @@
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/DisplayService.hpp"
 #include "pane/daemon/InputClient.hpp"
+#include "pane/daemon/CompositorShellClient.hpp"
 #include "pane/daemon/InputService.hpp"
 #include "pane/daemon/MonitorId.hpp"
 #include "pane/daemon/NetworkService.hpp"
@@ -23,6 +24,7 @@
 #include "pane/daemon/TouchRestore.hpp"
 
 #include <QDBusConnection>
+#include <QDBusServiceWatcher>
 #include <QDebug>
 #include <QList>
 #include <QMap>
@@ -60,6 +62,7 @@ Daemon::Daemon(QObject* parent) : QObject{parent} {
 	qInfo() << "Startup: new InputClient begin";
 	inputClient_ = new InputClient{this};
 	qInfo() << "Startup: new InputClient done";
+	compositorShell_ = new CompositorShellClient{this};
 	qInfo() << "Startup: new SensorMonitor begin";
 	sensor_ = new SensorMonitor{this};
 	qInfo() << "Startup: new SensorMonitor done";
@@ -163,6 +166,17 @@ bool Daemon::start() {
 		&InputService::TapToClickChanged);
 	connect(client_, &CompositorClient::xwaylandScaleAppsChanged, service_,
 		&DisplayService::XwaylandScaleAppsChanged);
+	connect(shellService_, &ShellService::ColorSchemeChanged, this,
+		&Daemon::applyStoredColors);
+	connect(shellService_, &ShellService::MainColorChanged, this,
+		&Daemon::applyStoredColors);
+	// A compositor that comes up again under this daemon starts with its
+	// default colours; send the stored ones once it owns its name.
+	auto* compositorWatcher = new QDBusServiceWatcher{
+		QStringLiteral("org.pane.Compositor"), QDBusConnection::sessionBus(),
+		QDBusServiceWatcher::WatchForRegistration, this};
+	connect(compositorWatcher, &QDBusServiceWatcher::serviceRegistered, this,
+		&Daemon::applyStoredColors);
 	connect(sensor_, &SensorMonitor::orientationChanged, this,
 		&Daemon::applyOrientation);
 	qInfo() << "Startup: waiting for compositor";
@@ -176,6 +190,7 @@ bool Daemon::start() {
 		shortcutService_->applyStored();
 		powerService_->applyStored();
 		lockService_->applyStored();
+		applyStoredColors();
 	}
 	// Unlike the compositor, the quick control backends are optional:
 	// each one reports itself unavailable instead of failing startup.
@@ -298,6 +313,12 @@ void Daemon::applyStoredXwayland() {
 							   .value(QStringLiteral("scale_apps"), false)
 							   .toBool();
 	client_->setXwaylandScaleApps(scaleApps);
+}
+void Daemon::applyStoredColors() {
+	// At startup (compositor found), on a change and whenever the
+	// compositor registers its bus name again.
+	compositorShell_->setColorScheme(shellService_->GetColorScheme());
+	compositorShell_->setMainColor(shellService_->GetMainColor());
 }
 
 void Daemon::applyOrientation(unsigned transform) {

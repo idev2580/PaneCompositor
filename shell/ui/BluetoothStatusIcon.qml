@@ -6,7 +6,7 @@ import QtQuick
 Canvas {
     id: icon
     property int connected: 0
-    property color color: "white"
+    property color color: Theme.text
     // One dot per connected device.
     readonly property int shownDots: Math.max(0, connected)
     implicitWidth: Math.max(12, shownDots * 5 + 2)

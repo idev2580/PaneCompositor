@@ -467,9 +467,3 @@ void WifiSecretAgent::storeInConnection(const QString& connectionPath, const Ent
 // declares metatypes (generictypes.h) that other moc output in that file
 // instantiates first.
 #include "pane/daemon/moc_WifiSecretAgent.cpp"
-
-// Compiled here rather than in AUTOMOC's mocs_compilation.cpp: there a
-// moc of another header has already instantiated QList<QVariantMap>'s
-// metatype, and NetworkManagerQt's Q_DECLARE_METATYPE(NMVariantMapList)
-// would then redefine it.
-#include "moc_WifiSecretAgent.cpp"

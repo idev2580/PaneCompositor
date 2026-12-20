@@ -411,104 +411,10 @@ wlr_output* XdgView::layoutOutput() const {
 		sceneTree_->node.y + geometry.height / 2.0);
 }
 
-double XdgView::snapLeftFraction(SnapSide side) const noexcept {
-	if (side == SnapSide::Left) return snapFraction_;
-	if (snapPartner_ && snapPartner_->snap_ == SnapSide::Left) {
-		return snapPartner_->snapFraction_;
-	}
-	return 1.0 - snapFraction_;
-}
+void XdgView::prepareSnap() { toplevel_->requested.maximized = false; }
 
 int XdgView::minimumWidth() const noexcept {
 	return std::max(minimumSnapWidth, toplevel_->current.min_width);
-}
-
-XdgView* XdgView::findSnapPartner(wlr_output* output, SnapSide side) const {
-	// The topmost window snapped to the other half of the same output.
-	const SnapSide other = oppositeSide(side);
-	for (View* candidate : server_.stackedViews()) {
-		auto* view = dynamic_cast<XdgView*>(candidate);
-		if (!view) continue;
-		if (view == this || !view->mapped_ || view->minimized_) continue;
-		if (view->configuredSnap_ == other && view->layoutOutput() == output) {
-			return view;
-		}
-	}
-	return nullptr;
-}
-
-wlr_box XdgView::snapArea(wlr_output* output, SnapSide side) const {
-	wlr_box area = server_.placementArea(output);
-	double leftFraction = 0.5;
-	if (const XdgView* partner = findSnapPartner(output, side)) {
-		const XdgView* left = side == SnapSide::Left ? this : partner;
-		const XdgView* right = side == SnapSide::Right ? this : partner;
-		const double partnerLeft = side == SnapSide::Left ?
-			1.0 - partner->snapFraction_ : partner->snapFraction_;
-		leftFraction = splitFractionAt(area.x, area.width,
-			area.x + area.width * partnerLeft, left->minimumWidth(),
-			right->minimumWidth());
-	}
-	const SnapSpan span = snapSpan(area.x, area.width, side, leftFraction);
-	area.x = span.x;
-	area.width = span.width;
-	return area;
-}
-
-void XdgView::snap(wlr_output* output, SnapSide side) {
-	if (!mapped_ || fullscreen_) return;
-	XdgView* partner = findSnapPartner(output, side);
-	unpairSnap();
-	toplevel_->requested.maximized = false;
-	snap_ = side;
-	snapFraction_ = 0.5;
-	if (partner) {
-		// The partner keeps its width and this view takes the rest, unless
-		// the rest is narrower than this view's minimum.
-		partner->unpairSnap();
-		partner->snapPartner_ = this;
-		snapPartner_ = partner;
-		const wlr_box area = server_.placementArea(output);
-		const XdgView* left = side == SnapSide::Left ? this : partner;
-		const XdgView* right = side == SnapSide::Right ? this : partner;
-		// The partner holds the other side: its own share gives the split.
-		const double partnerLeft = side == SnapSide::Left ?
-			1.0 - partner->snapFraction_ : partner->snapFraction_;
-		const double leftFraction = splitFractionAt(area.x, area.width,
-			area.x + area.width * partnerLeft, left->minimumWidth(),
-			right->minimumWidth());
-		const double ownFraction =
-			side == SnapSide::Left ? leftFraction : 1.0 - leftFraction;
-		snapFraction_ = ownFraction;
-		partner->snapFraction_ = 1.0 - ownFraction;
-	}
-	wlr_log(WLR_DEBUG, "Snapped toplevel %s to the %s half (share %.3f)%s",
-		toplevel_->app_id ? toplevel_->app_id : "(no app id)",
-		side == SnapSide::Left ? "left" : "right", snapFraction_,
-		partner ? " next to a partner" : "");
-	configureLayout(true, output);
-	if (partner) partner->configureLayout(false, output);
-}
-
-void XdgView::resizeSnap(double edgeX) {
-	if (!mapped_ || !configuredSnap_) return;
-	wlr_output* output = layoutOutput();
-	if (!output) return;
-	const wlr_box area = server_.placementArea(output);
-	const SnapSide side = *configuredSnap_;
-	XdgView* partner = snapPartner_ && snapPartner_->configuredSnap_ ==
-		oppositeSide(side) && snapPartner_->layoutOutput() == output ?
-		snapPartner_ : nullptr;
-	XdgView* left = side == SnapSide::Left ? this : partner;
-	XdgView* right = side == SnapSide::Right ? this : partner;
-	const double leftFraction = splitFractionAt(area.x, area.width, edgeX,
-		left ? left->minimumWidth() : 0, right ? right->minimumWidth() : 0);
-	if (left) left->snapFraction_ = leftFraction;
-	if (right) right->snapFraction_ = 1.0 - leftFraction;
-	keepGrab_ = true;
-	configureLayout(false, output);
-	keepGrab_ = false;
-	if (partner) partner->configureLayout(false, output);
 }
 
 void XdgView::setTiledEdges(std::optional<SnapSide> side) {
@@ -540,12 +446,6 @@ void XdgView::anchorSnapped() {
 	if (sceneTree_->node.x != x || sceneTree_->node.y != configuredArea_->y) {
 		setPosition(x, configuredArea_->y);
 	}
-}
-
-void XdgView::unpairSnap() noexcept {
-	if (!snapPartner_) return;
-	if (snapPartner_->snapPartner_ == this) snapPartner_->snapPartner_ = nullptr;
-	snapPartner_ = nullptr;
 }
 
 void XdgView::configureLayout(bool force, wlr_output* preferredOutput) {

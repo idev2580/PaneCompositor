@@ -36,6 +36,8 @@ qt_add_executable(pane-shell
     include/pane/shell/BatteryControl.hpp include/pane/shell/NotificationServer.hpp
     include/pane/shell/SettingsLauncher.hpp
 )
+# One colour scheme object shared by every shell QML file (ui/Theme.qml).
+set_source_files_properties(ui/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(pane-shell
     URI PaneShell
     NO_IMPORT_SCAN
@@ -48,6 +50,7 @@ qt_add_qml_module(pane-shell
               ui/DeviceSlider.qml ui/WifiPage.qml ui/BluetoothPage.qml ui/WifiStatusIcon.qml
               ui/MuteIcon.qml ui/BluetoothStatusIcon.qml ui/BatteryIcon.qml
               ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml
+              ui/Theme.qml
               ui/WifiPasswordBox.qml ui/WifiNetworkDetails.qml
               ui/NotificationList.qml ui/AppsIcon.qml ui/GearIcon.qml
     RESOURCES ui/icons/compositor-icon.svg

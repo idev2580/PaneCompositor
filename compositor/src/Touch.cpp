@@ -76,20 +76,13 @@ bool Touch::beginTitleBarPoint(std::int32_t touchId, double lx, double ly) {
 void Touch::cancelAll() {
 	for (const auto& [localId, seatId] : points_) {
 		static_cast<void>(localId);
-		server_.forgetTouchPoint(seatId);
-	}
-	cancelPoints();
-}
-
-void Touch::cancelAll() {
-	for (const auto& [localId, seatId] : points_) {
-		static_cast<void>(localId);
 		if (server_.cursor().touchDriver() == seatId) {
 			server_.cursor().cancelTouchGrab();
 		}
 		server_.forgetTouchPoint(seatId);
 	}
 	cancelPoints();
+	cancelTitleBarPoints();
 }
 
 void Touch::cancelPoints() {
@@ -126,7 +119,7 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 		touch.device_->name ? touch.device_->name : "(unnamed)", event.x,
 		event.y, lx, ly, sx, sy, surface ? "" : " (no surface)");
 	if (XwaylandManager* xwayland = touch.server_.xwayland();
-			xwayland && !XwaylandManager::isXwaylandSurface(surface)) {
+			!touch.server_.sessionLocked() && xwayland && !XwaylandManager::isXwaylandSurface(surface)) {
 		// Same as Cursor::sendPressToXwaylandMenu(): an open X11 menu gets
 		// a touch outside every X11 window, so the app can close it.
 		double mx = 0.0;

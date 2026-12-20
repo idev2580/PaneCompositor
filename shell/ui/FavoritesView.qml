@@ -102,7 +102,7 @@ Item {
             width: favorites.tileSize + 6
             height: favorites.tileSize + 6
             color: "transparent"
-            border.color: "#b0e1ff"
+            border.color: Theme.accentText
             border.width: 3
             radius: 3
         }

@@ -509,4 +509,4 @@ void NetworkConnections::replySecret(const QString& uuid, const QDBusMessage& re
 // moc of another header has already instantiated QList<QVariantMap>'s
 // metatype, and NetworkManagerQt's Q_DECLARE_METATYPE(NMVariantMapList)
 // would then redefine it.
-#include "moc_NetworkConnections.cpp"
+#include "pane/daemon/moc_NetworkConnections.cpp"

@@ -63,9 +63,18 @@ ScreenshotDbus::~ScreenshotDbus() {
 	}
 }
 
+void ScreenshotDbus::takeScreenshot() {
+	sd_bus_error error = SD_BUS_ERROR_NULL;
+	if (methodTakeFullScreen(nullptr, this, &error) < 0) {
+		wlr_log(WLR_ERROR, "Screenshot failed: %s", error.message ? error.message : "unknown error");
+	}
+	sd_bus_error_free(&error);
+}
+
 int ScreenshotDbus::methodTakeFullScreen(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<ScreenshotDbus*>(userdata);
+	if (self.server_.sessionLocked()) return sd_bus_error_setf(retError, failedError, "Session locked");
 	if (self.capture_) {
 		return sd_bus_error_setf(retError, busyError,
 			"A screenshot is already being taken");
@@ -111,7 +120,7 @@ int ScreenshotDbus::methodTakeFullScreen(sd_bus_message* message,
 	}
 	// Answered from finishCapture once grim exits (sd_bus_add_object_vtable:
 	// a positive return without a reply leaves the reply to the callee).
-	self.pendingCall_ = sd_bus_message_ref(message);
+	self.pendingCall_ = message ? sd_bus_message_ref(message) : nullptr;
 	self.pendingFile_ = file;
 	return 1;
 }

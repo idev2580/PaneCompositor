@@ -13,15 +13,11 @@
 #include "pane/Popup.hpp"
 #include "pane/PolkitAgentProcess.hpp"
 #include "pane/ScreencopyAccess.hpp"
-#include "pane/SettingsDaemonProcess.hpp"
-#include "pane/ShellProcess.hpp"
 #include "pane/XdgView.hpp"
 #include "pane/XwaylandManager.hpp"
 #include "pane/Shortcuts.hpp"
 #include "pane/PowerDbus.hpp"
 #include "pane/PowerManager.hpp"
-#include "pane/SettingsDaemonProcess.hpp"
-#include "pane/ShellProcess.hpp"
 #include "pane/Switch.hpp"
 #include "pane/ScreenOffLock.hpp"
 #include "pane/SessionLock.hpp"
@@ -96,8 +92,6 @@ bool Server::initialize() {
 	}
 	screencopyAccess_ =
 		std::make_unique<ScreencopyAccess>(display_, screencopyManager_);
-	// Installed before any client connects (wl_display_set_global_filter).
-	wl_display_set_global_filter(display_, &Server::filterGlobal, this);
 
 	outputLayout_ = wlr_output_layout_create(display_);
 	scene_ = wlr_scene_create();
@@ -210,12 +204,6 @@ bool Server::createProtocolGlobals() {
 		layerShell_ && screencopyManager_;
 }
 
-bool Server::filterGlobal(
-	const wl_client* client, const wl_global* global, void* data) {
-	const auto& server = *static_cast<const Server*>(data);
-	return !server.screencopyAccess_ ||
-		server.screencopyAccess_->allowsGlobal(client, global);
-}
 
 Server::~Server() {
 	terminate();
@@ -258,7 +246,7 @@ Server::~Server() {
 	// Devices destroyed with the backend (key releases, lid switch
 	// removal) must not drive power actions any more; this also releases
 	// the logind locks and the idle timer.
-	powerManager_->shutdown();
+	if (powerManager_) powerManager_->shutdown();
 	if (backend_) {
 		wlr_backend_destroy(backend_);
 		backend_ = nullptr;
@@ -1022,11 +1010,17 @@ void Server::handleRequestSelection(wl_listener* listener, void* data) {
 bool Server::filterGlobal(const wl_client* client, const wl_global* global,
 	void* data) {
 	const auto& server = *static_cast<const Server*>(data);
-	return !server.sessionLock_ ||
-		server.sessionLock_->allowsGlobal(client, global);
+	return (!server.sessionLock_ || server.sessionLock_->allowsGlobal(client, global)) &&
+		(!server.screencopyAccess_ || server.testInput_ || server.screencopyAccess_->allowsGlobal(client, global));
+}
+
+void Server::takeScreenshot() {
+	if (displayDbus_ && !sessionLocked()) displayDbus_->takeScreenshot();
 }
 
 void Server::lockSession() {
+	shortcuts().cancelCapture();
+	shortcuts().cancelModifierOnly();
 	sessionLock_->lock();
 	if (!lockscreenProcess_->start()) {
 		// The black covers stay; LockscreenProcess retries while locked.
@@ -1081,6 +1075,10 @@ void Server::sessionUnlocked() {
 }
 
 void Server::emitLockedChanged() {
+	if (sessionLocked() && shortcuts_) {
+		shortcuts_->cancelCapture();
+		shortcuts_->cancelModifierOnly();
+	}
 	if (displayDbus_) {
 		displayDbus_->emitLockedChanged(sessionLocked());
 	}
@@ -1098,7 +1096,7 @@ void Server::restoreFocusAfterUnlock(wlr_surface* previous) {
 		return;
 	}
 	if (View* view = viewForSurface(previous); view && view->mapped()) {
-		view->focus(view->toplevel()->base->surface);
+		view->focus(view->surface());
 		return;
 	}
 	if (previous) {

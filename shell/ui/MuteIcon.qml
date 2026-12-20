@@ -5,7 +5,7 @@ import QtQuick
 // it needs no icon theme.
 Canvas {
     id: icon
-    property color color: "white"
+    property color color: Theme.text
     implicitWidth: 20
     implicitHeight: 18
     onColorChanged: requestPaint()

@@ -58,6 +58,36 @@ Kirigami.ScrollablePage {
             font.italic: true
             text: qsTr("The bar moves to the chosen edge and appears on the chosen monitors immediately.")
         }
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Colors")
+        }
+        ComboBox {
+            objectName: "colorSchemeCombo"
+            Kirigami.FormData.label: qsTr("Color scheme:")
+            enabled: root.shellClient.available
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: "dark", text: qsTr("Dark") },
+                { value: "light", text: qsTr("Light") }
+            ]
+            currentValue: root.shellClient.colorScheme
+            onActivated: root.shellClient.setColorScheme(currentValue)
+        }
+        ComboBox {
+            objectName: "mainColorCombo"
+            Kirigami.FormData.label: qsTr("Main color:")
+            enabled: root.shellClient.available
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: "purple", text: qsTr("Purple") },
+                { value: "blue", text: qsTr("Blue") }
+            ]
+            currentValue: root.shellClient.mainColor
+            onActivated: root.shellClient.setMainColor(currentValue)
+        }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap

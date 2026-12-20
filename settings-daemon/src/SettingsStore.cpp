@@ -92,6 +92,14 @@ QVariantMap shellToMap(const QJsonObject& object) {
 		map.insert(QStringLiteral("bar_monitors"),
 			object.value(QStringLiteral("bar_monitors")).toString());
 	}
+	if (object.contains(QStringLiteral("color_scheme"))) {
+		map.insert(QStringLiteral("color_scheme"),
+			object.value(QStringLiteral("color_scheme")).toString());
+	}
+	if (object.contains(QStringLiteral("main_color"))) {
+		map.insert(QStringLiteral("main_color"),
+			object.value(QStringLiteral("main_color")).toString());
+	}
 	return map;
 }
 
@@ -189,10 +197,6 @@ bool SettingsStore::load() {
 		xwayland_ =
 			xwaylandToMap(root.value(QStringLiteral("xwayland")).toObject());
 	}
-	}
-	return map;
-}
-
 	if (root.value(QStringLiteral("lock")).isObject()) {
 		lock_ = lockToMap(root.value(QStringLiteral("lock")).toObject());
 	}

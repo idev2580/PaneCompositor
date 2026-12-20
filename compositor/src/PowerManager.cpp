@@ -231,6 +231,7 @@ bool PowerManager::setScreenOff(bool off) {
 	}
 	restartIdleTimer();
 	server_.emitScreenOffChanged(off);
+	server_.screenOffChanged(off);
 	return true;
 }
 

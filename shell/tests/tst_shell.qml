@@ -61,6 +61,8 @@ TestCase {
         id: shellSettings
         property string barPosition: "top"
         property string barMonitors: "primary"
+        property string colorScheme: "dark"
+        property string mainColor: "purple"
         property bool available: true
     }
     QtObject {
@@ -187,6 +189,8 @@ TestCase {
         windows.centeredIds = []
         shellSettings.barPosition = "top"
         shellSettings.barMonitors = "primary"
+        shellSettings.colorScheme = "dark"
+        shellSettings.mainColor = "purple"
         barScreens.targets = [{screen: null, name: "test", portrait: false, width: 1000}]
         barScreens.configuredBars = []
         barScreens.repositionedBars = []
@@ -1192,6 +1196,32 @@ TestCase {
             shellSettings.barPosition = "top"
             tryCompare(shell, "barOnTop", true)
         }
+    }
+    // Requirement 23: the colour scheme setting switches every panel live.
+    function test_colorSchemeFollowsSetting() {
+        verify(Theme.dark)
+        // A string copy: a color read from a property stays a live
+        // reference to that property in Qt 6, so it would change along.
+        const darkBackground = Theme.background.toString()
+        verify(Qt.colorEqual(shell.topBar.color, darkBackground))
+        shellSettings.colorScheme = "light"
+        verify(!Theme.dark)
+        verify(!Qt.colorEqual(Theme.background, darkBackground))
+        verify(Qt.colorEqual(shell.topBar.color, Theme.background))
+        verify(Qt.colorEqual(shell.controls.palette.button, Theme.surface))
+        verify(Qt.colorEqual(shell.controls.palette.dark, Theme.accent))
+        shellSettings.colorScheme = "dark"
+        verify(Theme.dark)
+        verify(Qt.colorEqual(shell.topBar.color, darkBackground))
+        // The main colour (purple by default) can be switched to blue.
+        compare(Theme.mainColor, "purple")
+        const purple = Theme.accent.toString()
+        shellSettings.mainColor = "blue"
+        compare(Theme.mainColor, "blue")
+        verify(!Qt.colorEqual(Theme.accent, purple))
+        verify(Qt.colorEqual(shell.controls.palette.dark, Theme.accent))
+        shellSettings.mainColor = "purple"
+        verify(Qt.colorEqual(Theme.accent, purple))
     }
     function test_revealAndMatchingColors() {
         shell.toggleLauncher()

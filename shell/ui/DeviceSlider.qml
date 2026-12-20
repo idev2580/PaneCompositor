@@ -28,6 +28,10 @@ ColumnLayout {
         Slider {
             id: slider
             objectName: "levelSlider"
+            // Fill against the groove (midlight): the main colour in the
+            // light scheme, its light shade in the dark one, where the main
+            // colour itself is too close to the dark groove.
+            palette.dark: Theme.dark ? Theme.accentText : Theme.accent
             Layout.fillWidth: true
             from: deviceSlider.minimum
             to: 1

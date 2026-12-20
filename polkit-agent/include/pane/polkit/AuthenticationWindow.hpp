@@ -5,6 +5,7 @@ class QQmlApplicationEngine;
 class QQuickWindow;
 namespace pane::polkit {
 class AuthenticationRequest;
+class ColorSchemeClient;
 // Owns the QML dialog. The window is a layer-shell surface on the
 // overlay layer with exclusive keyboard interactivity, anchored to all
 // edges of the output the compositor picks, so it covers the screen and
@@ -15,7 +16,7 @@ class AuthenticationWindow final : public QObject {
     Q_OBJECT
 public:
     AuthenticationWindow(QQmlApplicationEngine& engine, AuthenticationRequest& request,
-        QObject* parent = nullptr);
+        ColorSchemeClient& colors, QObject* parent = nullptr);
     // Loads the dialog. Returns false if QML failed to load.
     bool load();
 private:
@@ -23,6 +24,7 @@ private:
     void sync();
     QQmlApplicationEngine& engine_;
     AuthenticationRequest& request_;
+    ColorSchemeClient& colors_;
     QPointer<QQuickWindow> window_;
 };
 }

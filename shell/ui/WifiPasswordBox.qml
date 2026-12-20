@@ -26,6 +26,8 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         TextField {
+            selectionColor: Theme.accent
+            selectedTextColor: Theme.textOnAccent
             id: passwordField
             objectName: "wifiPasswordField"
             Layout.fillWidth: true

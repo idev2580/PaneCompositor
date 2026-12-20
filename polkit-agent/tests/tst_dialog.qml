@@ -29,6 +29,12 @@ TestCase {
         function selectIdentity(index) { selected = index }
     }
 
+    QtObject {
+        id: fakeColors
+        property string colorScheme: "dark"
+        property string mainColor: "purple"
+    }
+
     AuthenticationDialog {
         id: dialog
         request: request
@@ -45,6 +51,13 @@ TestCase {
         request.identities = ["root"]
         dialog.visible = true
         tryCompare(dialog, "visible", true)
+    }
+
+    // Restores the default scheme even when test_colorScheme fails halfway.
+    function cleanup() {
+        fakeColors.colorScheme = "dark"
+        fakeColors.mainColor = "purple"
+        dialog.colors = null
     }
 
     function test_submitPassword() {
@@ -67,6 +80,27 @@ TestCase {
         verify(!find("identityChooser").visible)
         request.identities = ["root", "admin (admin)"]
         verify(find("identityChooser").visible)
+    }
+
+    // Requirement 23: the dialog follows the stored colour scheme.
+    function test_colorScheme() {
+        const card = find("authenticationCard")
+        verify(Theme.dark)
+        const darkBackground = Theme.background.toString()
+        verify(Qt.colorEqual(card.color, darkBackground))
+        dialog.colors = fakeColors
+        fakeColors.colorScheme = "light"
+        verify(!Theme.dark)
+        verify(Qt.colorEqual(card.color, Theme.background))
+        verify(!Qt.colorEqual(card.color, darkBackground))
+        const purple = Theme.accent.toString()
+        fakeColors.mainColor = "blue"
+        compare(Theme.mainColor, "blue")
+        verify(!Qt.colorEqual(Theme.accent, purple))
+        verify(Qt.colorEqual(find("authenticateButton").palette.dark, Theme.accent))
+        const field = find("responseField")
+        verify(Qt.colorEqual(field.selectionColor, Theme.accent))
+        verify(Qt.colorEqual(field.selectedTextColor, Theme.textOnAccent))
     }
 
     function test_errorShown() {

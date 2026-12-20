@@ -200,7 +200,7 @@ ColumnLayout {
                             wrapMode: Text.Wrap
                             font.pixelSize: 12
                             visible: text !== ""
-                            color: networkRow.modelData.error ? "#d32f2f" : rowButton.palette.text
+                            color: networkRow.modelData.error ? Theme.error : rowButton.palette.text
                             text: networkRow.modelData.state === "connected" ? qsTr("Connected")
                                 : networkRow.connecting
                                     ? (wifiPage.requestedSsid === networkRow.modelData.ssid

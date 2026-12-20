@@ -144,6 +144,8 @@ TestCase {
 
         property string barPosition: "top"
         property string barMonitors: "primary"
+        property string colorScheme: "dark"
+        property string mainColor: "purple"
         property bool available: true
 
         function refresh() {
@@ -154,6 +156,14 @@ TestCase {
         }
         function setBarMonitors(monitors) {
             barMonitors = monitors
+            return true
+        }
+        function setColorScheme(scheme) {
+            colorScheme = scheme
+            return true
+        }
+        function setMainColor(color) {
+            mainColor = color
             return true
         }
     }
@@ -455,6 +465,8 @@ TestCase {
         fakeInputClient.available = true
         fakeShellClient.barPosition = "top"
         fakeShellClient.barMonitors = "primary"
+        fakeShellClient.colorScheme = "dark"
+        fakeShellClient.mainColor = "purple"
         fakeShellClient.available = true
         fakeNetwork.calls = []
         fakeBluetooth.calls = []
@@ -547,6 +559,26 @@ TestCase {
         shoot("wide-inputs.png")
     }
 
+    // Requirement 23: the settings app uses the shell's colour scheme.
+    function test_colorSchemeColorsPages() {
+        clickRow("shell")
+        tryVerify(function () { return findChild(detailPage(), "colorSchemeCombo") !== null })
+        const darkBackground = Theme.background.toString()
+        verify(Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, darkBackground))
+        verify(Qt.colorEqual(appWin.palette.window, darkBackground))
+        fakeShellClient.colorScheme = "light"
+        verify(!Theme.dark)
+        verify(Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, Theme.background))
+        verify(!Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, darkBackground))
+        verify(Qt.colorEqual(appWin.palette.window, Theme.background))
+        const purple = Theme.accent.toString()
+        fakeShellClient.mainColor = "blue"
+        verify(Qt.colorEqual(detailPage().Kirigami.Theme.highlightColor, Theme.accent))
+        verify(!Qt.colorEqual(Theme.accent, purple))
+        fakeShellClient.colorScheme = "dark"
+        fakeShellClient.mainColor = "purple"
+    }
+
     function test_selectShellWide() {
         clickRow("shell")
         let position = null
@@ -565,7 +597,20 @@ TestCase {
         monitors.currentIndex = 1
         monitors.activated(monitors.currentIndex)
         tryCompare(fakeShellClient, "barMonitors", "all")
+        // Screenshot in the default scheme, before the colour combos change it.
         shoot("wide-shell.png")
+        const scheme = findChild(detailPage(), "colorSchemeCombo")
+        verify(scheme !== null)
+        compare(scheme.currentValue, "dark")
+        scheme.currentIndex = 1
+        scheme.activated(scheme.currentIndex)
+        tryCompare(fakeShellClient, "colorScheme", "light")
+        const mainColor = findChild(detailPage(), "mainColorCombo")
+        verify(mainColor !== null)
+        compare(mainColor.currentValue, "purple")
+        mainColor.currentIndex = 1
+        mainColor.activated(mainColor.currentIndex)
+        tryCompare(fakeShellClient, "mainColor", "blue")
     }
 
     function shortcutKeys(id) {

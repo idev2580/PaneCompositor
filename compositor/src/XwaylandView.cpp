@@ -323,12 +323,46 @@ void XwaylandView::setPosition(int x, int y) {
 	}
 }
 
+void XwaylandView::clearSnap() {
+	unpairSnap();
+	snap_.reset();
+	configuredSnap_.reset();
+}
+
+void XwaylandView::prepareSnap() {
+	if (!maximized_ && !configuredSnap_) {
+		auto frame = geometry();
+		frame.x = sceneTree_->node.x;
+		frame.y = sceneTree_->node.y;
+		frame.width = contentWidth();
+		restoreGeometry_ = frame;
+	}
+	restoreAnimation_.reset();
+	wlr_scene_node_set_enabled(&sceneTree_->node, mapped_ && !minimized_);
+	maximized_ = false;
+	wlr_xwayland_surface_set_maximized(xsurface_, false, false);
+}
+
+void XwaylandView::applySnap(bool, wlr_output* output) {
+	if (!snap_) return;
+	configuredSnap_ = snap_;
+	auto area = server_.placementArea(output);
+	const auto span = snapSpan(area.x, area.width, *snap_, snapLeftFraction(*snap_));
+	area.x = span.x;
+	area.width = span.width;
+	placeFrame(area);
+	updateTitleBar();
+	if (foreign_) foreign_->update();
+}
+
 void XwaylandView::refreshLayout() {
 	if (!mapped_) return;
 	if (fullscreen_) {
 		wlr_box box{};
 		wlr_output_layout_get_box(server_.outputLayout(), currentOutput(), &box);
 		if (!wlr_box_empty(&box)) placeFrame(box);
+	} else if (snap_) {
+		applySnap(false, currentOutput());
 	} else if (maximized_) {
 		placeFrame(server_.placementArea(currentOutput()));
 	} else {
@@ -342,7 +376,7 @@ void XwaylandView::maximize(wlr_output* output) {
 		restoreAnimation_.reset();
 		wlr_scene_node_set_enabled(&sceneTree_->node, mapped_ && !minimized_);
 	}
-	if (!maximized_) {
+	if (!maximized_ && !snap_) {
 		wlr_box frame = geometry();
 		frame.x = sceneTree_->node.x;
 		frame.y = sceneTree_->node.y;
@@ -354,6 +388,7 @@ void XwaylandView::maximize(wlr_output* output) {
 	if (server_.cursor().grabbedView() == this) {
 		server_.cursor().cancelInteractive();
 	}
+	clearSnap();
 	maximized_ = true;
 	wlr_xwayland_surface_set_maximized(xsurface_, true, true);
 	placeFrame(server_.placementArea(output ? output : currentOutput()));
@@ -362,7 +397,8 @@ void XwaylandView::maximize(wlr_output* output) {
 }
 
 void XwaylandView::unmaximize() {
-	if (!maximized_) return;
+	if (!maximized_ && !snap_) return;
+	clearSnap();
 	const wlr_box target = normalGeometry();
 	maximized_ = false;
 	restoreGeometry_.reset();
@@ -402,7 +438,8 @@ void XwaylandView::setFullscreen(bool fullscreen) {
 		frame.x = sceneTree_->node.x;
 		frame.y = sceneTree_->node.y;
 		frame.width = contentWidth();
-		fullscreenRestore_ = frame;
+		fullscreenRestore_ = snap_ ? normalGeometry() : frame;
+		if (snap_) { clearSnap(); restoreGeometry_.reset(); }
 		wlr_output* output = currentOutput();
 		fullscreen_ = true;
 		wlr_scene_node_set_position(&contentTree_->node, 0, 0);
@@ -427,6 +464,7 @@ void XwaylandView::setFullscreen(bool fullscreen) {
 
 void XwaylandView::setMinimized(bool minimized) {
 	if (!mapped_ || minimized_ == minimized) return;
+	if (minimized) unpairSnap();
 	minimized_ = minimized;
 	wlr_xwayland_surface_set_minimized(xsurface_, minimized);
 	if (minimized) {
@@ -456,7 +494,7 @@ void XwaylandView::centerOnOutput() {
 	const wlr_box area = server_.placementArea(currentOutput());
 	// geometry() follows the committed buffer, which still has the
 	// maximized size right after unmaximize(): use the size asked for.
-	const wlr_box frame = maximized_ ? normalGeometry() : geometry();
+	const wlr_box frame = (maximized_ || snap_) ? normalGeometry() : geometry();
 	unmaximize();
 	setPosition(area.x + std::max(0, (area.width - frame.width) / 2),
 		area.y + std::max(0, (area.height - frame.height) / 2));
@@ -476,7 +514,8 @@ bool XwaylandView::restoring() const noexcept {
 }
 
 void XwaylandView::restoreForDrag(int x, int y) {
-	if (!mapped_ || !maximized_ || fullscreen_) return;
+	if (!restoresOnDrag()) return;
+	clearSnap();
 	wlr_box from = geometry();
 	from.x = sceneTree_->node.x;
 	from.y = sceneTree_->node.y;
@@ -713,6 +752,7 @@ void XwaylandView::onUnmap() {
 	view.placed_ = false;
 	view.active_ = false;
 	view.restoreAnimation_.reset();
+	view.clearSnap();
 	view.maximized_ = false;
 	view.fullscreen_ = false;
 	view.minimized_ = false;
@@ -756,7 +796,7 @@ void XwaylandView::handleRequestConfigure(wl_listener* listener, void* data) {
 		}
 		return;
 	}
-	if (view.maximized_ || view.fullscreen_) {
+	if (view.snap_ || view.maximized_ || view.fullscreen_) {
 		// The compositor decides the size: answer with the current one.
 		view.refreshLayout();
 		return;

@@ -4,7 +4,6 @@
 
 #include <memory>
 
-struct wlr_screencopy_manager_v1;
 struct wlr_virtual_keyboard_manager_v1;
 struct wlr_virtual_pointer_manager_v1;
 
@@ -34,7 +33,6 @@ private:
 	static void handleNewPointer(wl_listener* listener, void* data);
 
 	Server& server_;
-	wlr_screencopy_manager_v1* screencopy_{};
 	wlr_virtual_keyboard_manager_v1* keyboards_{};
 	wlr_virtual_pointer_manager_v1* pointers_{};
 	SignalListener newKeyboardListener_;

@@ -34,12 +34,92 @@ Kirigami.ApplicationWindow {
     minimumHeight: 480
     visible: true
     title: qsTr("Settings")
+    color: Theme.background
 
     // PageRow.wideMode is width >= defaultColumnWidth * 2, so 360 keeps
     // the 720 px narrow/wide breakpoint.
     pageStack.defaultColumnWidth: 360
     // Category pages draw their own text back button (DetailTitle.qml).
     pageStack.globalToolBar.showNavigationButtons: Kirigami.ApplicationHeaderStyle.NoNavigationButtons
+
+    // Colour scheme shared with the shell (requirement 23): dark or light,
+    // purple (default) or blue, as stored by the daemon.
+    Binding {
+        target: Theme
+        property: "dark"
+        value: root.shellClient.colorScheme !== "light"
+    }
+    Binding {
+        target: Theme
+        property: "mainColor"
+        value: root.shellClient.mainColor === "blue" ? "blue" : "purple"
+    }
+    // Controls (Qt Quick Controls default style) draw from this palette.
+    // Text roles per colour group: a bare palette.text binding writes every
+    // group again on a theme change and would wipe out the disabled colour.
+    palette.window: Theme.background
+    palette.base: Theme.surface
+    palette.alternateBase: Theme.surfaceHover
+    palette.button: Theme.surface
+    // Shades the default style draws borders, scroll bars, groove and
+    // shadows with; left unset they would stay the system greys.
+    palette.light: Theme.surfaceHover
+    palette.midlight: Theme.surface
+    // mid is also the scroll bar thumb and the unselected monitor outline
+    // (MonitorCanvas.qml), so it must show on the background.
+    palette.mid: Theme.textDisabled
+    palette.dark: Theme.textSecondary
+    palette.shadow: Theme.shadow
+    palette.active.windowText: Theme.text
+    palette.active.text: Theme.text
+    palette.active.buttonText: Theme.text
+    palette.inactive.windowText: Theme.text
+    palette.inactive.text: Theme.text
+    palette.inactive.buttonText: Theme.text
+    palette.brightText: Theme.textOnAccent
+    palette.highlight: Theme.accent
+    palette.highlightedText: Theme.textOnAccent
+    palette.accent: Theme.accent
+    palette.placeholderText: Theme.textSecondary
+    palette.toolTipBase: Theme.surface
+    palette.toolTipText: Theme.text
+    palette.link: Theme.accentText
+    palette.disabled.windowText: Theme.textDisabled
+    palette.disabled.text: Theme.textDisabled
+    palette.disabled.buttonText: Theme.textDisabled
+
+    // Kirigami draws pages, lists and headers from Kirigami.Theme, not from
+    // the palette. A theme that does not inherit owns its colours and
+    // passes local overrides on to every inheriting child; pages that set
+    // their own colour set (ScrollablePage) own theirs too, so each page
+    // gets the same overrides.
+    function applyThemeColors(item) {
+        if (!item)
+            return
+        const theme = item.Kirigami.Theme
+        theme.inherit = false
+        theme.backgroundColor = Qt.binding(() => Theme.background)
+        theme.alternateBackgroundColor = Qt.binding(() => Theme.surface)
+        theme.textColor = Qt.binding(() => Theme.text)
+        theme.disabledTextColor = Qt.binding(() => Theme.textDisabled)
+        theme.highlightColor = Qt.binding(() => Theme.accent)
+        theme.highlightedTextColor = Qt.binding(() => Theme.textOnAccent)
+        theme.hoverColor = Qt.binding(() => Theme.accentText)
+        theme.focusColor = Qt.binding(() => Theme.focusRing)
+        theme.activeTextColor = Qt.binding(() => Theme.accentText)
+        theme.activeBackgroundColor = Qt.binding(() => Theme.surfaceHover)
+        theme.linkColor = Qt.binding(() => Theme.accentText)
+        theme.visitedLinkColor = Qt.binding(() => Theme.accentText)
+        theme.negativeTextColor = Qt.binding(() => Theme.error)
+    }
+    function applyThemeToPages() {
+        // The window's own content item too, for anything outside the
+        // page row that draws with Kirigami.Theme.
+        applyThemeColors(root.contentItem)
+        applyThemeColors(pageStack)
+        for (let i = 0; i < pageStack.depth; ++i)
+            applyThemeColors(pageStack.get(i))
+    }
 
     readonly property bool isNarrow: !pageStack.wideMode
     // Empty means no category selected (shows the placeholder).
@@ -102,10 +182,12 @@ Kirigami.ApplicationWindow {
         pageStack.clear()
         if (!displayClient.available) {
             pageStack.push(noDaemonPage)
+            applyThemeToPages()
             return
         }
         pageStack.push(sidebarPage)
         pageStack.push(categoryPage(currentCategory))
+        applyThemeToPages()
         if (isNarrow && currentCategory === "")
             pageStack.currentIndex = 0
     }
@@ -115,6 +197,7 @@ Kirigami.ApplicationWindow {
         // Replace column 1 so the list column always stays.
         pageStack.currentIndex = pageStack.depth - 1
         pageStack.replace(categoryPage(id))
+        applyThemeToPages()
     }
 
     Component {

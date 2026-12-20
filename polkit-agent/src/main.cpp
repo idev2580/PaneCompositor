@@ -1,6 +1,7 @@
 #include "pane/polkit/AuthenticationListener.hpp"
 #include "pane/polkit/AuthenticationRequest.hpp"
 #include "pane/polkit/AuthenticationWindow.hpp"
+#include "pane/polkit/ColorSchemeClient.hpp"
 #include <PolkitQt1/Subject>
 #include <QDebug>
 #include <QGuiApplication>
@@ -19,8 +20,9 @@ int main(int argc, char** argv) {
     QGuiApplication::setQuitOnLastWindowClosed(false);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     pane::polkit::AuthenticationRequest request;
+    pane::polkit::ColorSchemeClient colors;
     QQmlApplicationEngine engine;
-    pane::polkit::AuthenticationWindow window{engine, request};
+    pane::polkit::AuthenticationWindow window{engine, request, colors};
     if (!window.load()) {
         qCritical("Failed to load the authentication dialog");
         return EXIT_FAILURE;
@@ -35,5 +37,9 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     qInfo("Registered as the polkit authentication agent");
+    // Only now ask the settings daemon for the colour scheme: registration
+    // must not wait on it. Until the replies arrive the dialog is dark and
+    // purple.
+    colors.refresh();
     return application.exec();
 }

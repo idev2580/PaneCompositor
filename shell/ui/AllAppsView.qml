@@ -11,6 +11,10 @@ ColumnLayout {
     function focusSearch() { search.forceActiveFocus() }
     TextField {
         id: search
+        // Selection on the main colour: the palette's highlight is the focus
+        // ring colour (PanelWindow.qml).
+        selectionColor: Theme.accent
+        selectedTextColor: Theme.textOnAccent
         objectName: "launcherSearch"
         Layout.fillWidth: true
         placeholderText: qsTr("Search applications")
@@ -40,7 +44,7 @@ ColumnLayout {
             text: section
             font.pixelSize: 28
             font.weight: Font.Light
-            color: "#a7dfff"
+            color: Theme.accentText
             topPadding: 16
             bottomPadding: 8
         }

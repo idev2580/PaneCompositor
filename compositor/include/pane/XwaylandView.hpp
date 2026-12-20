@@ -106,6 +106,12 @@ private:
 	[[nodiscard]] int contentWidth() const noexcept;
 	[[nodiscard]] int contentHeight() const noexcept;
 	// Frame (title bar + window) placement in layout coordinates.
+	Server& snapServer() const override { return server_; }
+	wlr_output* layoutOutput() const override { return currentOutput(); }
+	int minimumWidth() const noexcept override { return 120; }
+	void prepareSnap() override;
+	void applySnap(bool force, wlr_output* output) override;
+	void clearSnap();
 	void placeFrame(const wlr_box& frame);
 	// Sends the current position and the given content size to X11.
 	void configureContent(int width, int height);

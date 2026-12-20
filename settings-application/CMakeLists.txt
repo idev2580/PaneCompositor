@@ -17,14 +17,8 @@ qt_add_executable(pane-settings
     src/ShortcutSettingsClient.cpp
     src/DaemonObject.cpp
     include/pane/settings/DaemonObject.hpp
-    include/pane/settings/DisplaySettingsClient.hpp
-    include/pane/settings/InputSettingsClient.hpp
-    include/pane/settings/ShellSettingsClient.hpp
     include/pane/settings/ShortcutSettingsClient.hpp
     src/PowerSettingsClient.cpp
-    include/pane/settings/DisplaySettingsClient.hpp
-    include/pane/settings/InputSettingsClient.hpp
-    include/pane/settings/ShellSettingsClient.hpp
     include/pane/settings/PowerSettingsClient.hpp
     src/LockSettingsClient.cpp
     include/pane/settings/DisplaySettingsClient.hpp
@@ -32,6 +26,8 @@ qt_add_executable(pane-settings
     include/pane/settings/ShellSettingsClient.hpp
     include/pane/settings/LockSettingsClient.hpp
 )
+# The shell's colour scheme (ui/Theme.qml links to shell/ui/Theme.qml).
+set_source_files_properties(ui/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(pane-settings
     URI PaneSettings
     NO_IMPORT_SCAN
@@ -44,7 +40,7 @@ qt_add_qml_module(pane-settings
               ui/BluetoothDetail.qml ui/SoundDetail.qml ui/SoundDeviceList.qml
               ui/BrightnessDetail.qml
               ui/PowerDetail.qml
-              ui/LockDetail.qml
+              ui/LockDetail.qml ui/Theme.qml
     RESOURCES ui/icons/pin-set.svg ui/icons/pin-change.svg ui/icons/pin-remove.svg
               ui/icons/dialog-ok.svg ui/icons/dialog-cancel.svg
 )

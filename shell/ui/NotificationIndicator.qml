@@ -7,7 +7,7 @@ import QtQuick.Controls
 Item {
     id: indicator
     property int count: 0
-    property color color: "white"
+    property color color: Theme.text
     implicitWidth: 20
     implicitHeight: 20
     Rectangle {
@@ -16,8 +16,8 @@ Item {
         width: 16
         height: 16
         radius: 8
-        color: indicator.count > 0 ? indicator.color : "transparent"
-        border.color: indicator.color
+        color: indicator.count > 0 ? Theme.accent : "transparent"
+        border.color: indicator.count > 0 ? Theme.accent : indicator.color
         border.width: 1.5
         // Measures the tight bounding rectangle of the digits, so they are
         // centred by what is drawn rather than by the line box (which also
@@ -50,8 +50,7 @@ Item {
             text: indicator.count > 99 ? "99+" : indicator.count
             font.pixelSize: indicator.count > 9 ? 8 : 10
             font.bold: true
-            // Text cut out of the filled circle.
-            color: indicator.color.hslLightness > 0.5 ? "black" : "white"
+            color: Theme.textOnAccent
         }
     }
 }

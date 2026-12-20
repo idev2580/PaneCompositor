@@ -21,6 +21,18 @@ QtObject {
     required property var settingsApp
     readonly property int barHeight: 44
     readonly property bool barOnTop: shellSettings.barPosition !== "bottom"
+    // Dark unless the daemon says light, purple unless it says blue (also
+    // while it has not answered yet).
+    property Binding themeScheme: Binding {
+        target: Theme
+        property: "dark"
+        value: shell.shellSettings.colorScheme !== "light"
+    }
+    property Binding themeMainColor: Binding {
+        target: Theme
+        property: "mainColor"
+        value: shell.shellSettings.mainColor === "blue" ? "blue" : "purple"
+    }
     onBarOnTopChanged: {
         for (let i = 0; i < bars.count; ++i) barScreens.repositionBar(bars.objectAt(i))
     }

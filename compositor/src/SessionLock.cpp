@@ -297,6 +297,7 @@ void SessionLock::setOtherLayersEnabled(bool enabled) {
 		wlr_scene_node_set_enabled(&server_.layerTree(layer)->node, enabled);
 	}
 	wlr_scene_node_set_enabled(&server_.viewTree()->node, enabled);
+	wlr_scene_node_set_enabled(&server_.unmanagedTree()->node, enabled);
 }
 
 void SessionLock::focusLockSurface() {

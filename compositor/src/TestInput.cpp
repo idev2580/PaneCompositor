@@ -29,10 +29,9 @@ std::unique_ptr<TestInput> TestInput::create(Server& server) {
 }
 
 bool TestInput::initialize() {
-	screencopy_ = wlr_screencopy_manager_v1_create(server_.display());
 	keyboards_ = wlr_virtual_keyboard_manager_v1_create(server_.display());
 	pointers_ = wlr_virtual_pointer_manager_v1_create(server_.display());
-	if (!screencopy_ || !keyboards_ || !pointers_) {
+	if (!keyboards_ || !pointers_) {
 		return false;
 	}
 	newKeyboardListener_.connect(keyboards_->events.new_virtual_keyboard);
