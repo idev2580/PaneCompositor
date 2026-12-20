@@ -153,3 +153,9 @@
 - 7: 화면 자동끄기 시간은 설정앱 전원 페이지(14번, qt-e-power 브랜치)에 둔다. 잠금 화면 페이지에는 두지 않는다.
 - 8: 모든 모니터에 시계, 사용자, 입력칸, 숫자 패드를 다 띄운다.
 - 9: 자동잠금은 화면이 꺼진 뒤 N초로, 초 단위로 설정한다. 2.4절의 "마지막 입력으로부터" 자동잠금은 없앤다.
+
+## 8. qt 브랜치에 합칠 때 (다른 브랜치와 맞춘 것)
+
+- 단축키(qt-j-shortcuts): `compositor/src/ShortcutActions.cpp`의 `shortcutActions()`에 `{"session.lock", "Lock the screen", {"Super+l"}, [](Server& server) { server.lockSession(); }}`를 넣고, `Keyboard::handleShortcut`의 임시 Win+L 처리를 뺀다. `Shortcuts::run()`과 `Shortcuts::startCapture()` 첫 줄에 `if (server_.sessionLocked()) return false;`를 넣는다(그 브랜치 문서의 `isLocked()`는 이 브랜치의 `sessionLocked()`).
+- 전원(qt-e-power): `PowerManager::setScreenOff` 끝의 `server_.emitScreenOffChanged(off)` 자리에서 `server_.screenOffChanged(off)`도 부른다.
+- 스크린샷(qt-f-screenshot): `Server::filterGlobal`에서 `screencopyAccess_->allowsGlobal(...) && sessionLock_->allowsGlobal(...)`로 합친다. `TestInput`의 screencopy 생성은 뺀다.
