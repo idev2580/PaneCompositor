@@ -81,6 +81,7 @@ TestCase {
         property int activeStrength: 0
         property var networks: [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
         property string passwordRequestSsid: ""
+        property bool scanning: false
         property var calls: []
         // When true the stub acts like a daemon that refuses the change.
         property bool refuse: false
@@ -91,6 +92,9 @@ TestCase {
         function providePassword(password) { calls.push("password:" + passwordRequestSsid + ":" + password); passwordRequestSsid = ""; return true }
         function cancelPasswordRequest() { calls.push("cancelPassword:" + passwordRequestSsid); passwordRequestSsid = "" }
         function connectHidden(ssid, security, password) { calls.push("hidden:" + ssid + ":" + security + ":" + password); return !refuse }
+        function forget(uuid) { calls.push("forget:" + uuid); return true }
+        function details(uuid) { calls.push("details:" + uuid); return {state: "activated", ipv4Addresses: ["192.168.0.5/24"], security: "WPA2", frequency: 5180, bitrate: 866000} }
+        function openSettings(uuid, ssid) { calls.push("settings:" + uuid + ":" + ssid); return true }
     }
     QtObject {
         id: bluetooth
@@ -291,8 +295,10 @@ TestCase {
         const list = findChild(pages.currentItem, "wifiNetworks")
         tryVerify(function() { return list.itemAtIndex(0) !== null })
         list.itemAtIndex(0).clicked()
-        const box = findChild(pages.currentItem, "wifiPassword")
+        const box = findChild(list.itemAtIndex(0), "wifiPassword")
         verify(box.visible)
+        // The password box sits in the row, not detached below the list.
+        verify(!findChild(pages.currentItem, "wifiPasswordTop").visible)
         // WPA passwords are 8 to 64 characters, as NetworkManager checks.
         const field = findChild(box, "wifiPasswordField")
         const connect = findChild(box, "wifiConnectButton")
@@ -318,7 +324,8 @@ TestCase {
         compare(findChild(list.itemAtIndex(0), "networkStatus").text, "Connecting\u2026")
         compare(findChild(list.itemAtIndex(1), "networkStatus").text, "Failed: Wrong or missing password")
         network.passwordRequestSsid = "Home"
-        verify(findChild(pages.currentItem, "wifiPassword").visible)
+        verify(findChild(list.itemAtIndex(0), "wifiPassword").visible)
+        verify(findChild(list.itemAtIndex(0), "networkBusy").visible)
         compare(findChild(list.itemAtIndex(0), "networkStatus").text, "Waiting for password\u2026")
         network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
         shell.controls.hide()
@@ -341,15 +348,121 @@ TestCase {
         compare(network.calls.length, 0)
         verify(!findChild(pages.currentItem, "wifiPassword").visible)
         compare(findChild(list.itemAtIndex(0), "networkStatus").text,
-            "Enterprise network: needs setup that the panel cannot do yet")
+            "Enterprise network: set it up in Settings")
         // A network without a password (open or OWE) connects at once.
         list.itemAtIndex(1).clicked()
         compare(network.calls, ["connect:Free:"])
         verify(!findChild(pages.currentItem, "wifiPassword").visible)
         compare(findChild(list.itemAtIndex(0), "networkStatus").text, "")
+        // The enterprise network's setup button opens the settings
+        // application on a new profile, and the panel gets out of the way.
+        network.calls = []
+        list.itemAtIndex(0).clicked()
+        const setup = findChild(list.itemAtIndex(0), "networkSetup")
+        verify(setup.visible)
+        verify(setup.icon.source.toString().endsWith("settings.svg"))
+        setup.clicked()
+        compare(network.calls, ["settings::Corp"])
+        verify(!shell.controls.visible)
+        tryCompare(pages, "depth", 1)
+        network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
+        network.calls = []
+    }
+    function test_wifiPageIconsAndScanning() {
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        const open = findChild(shell.controls, "wifiPageButton")
+        verify(open.icon.source.toString().endsWith("chevron_right.svg"))
+        open.clicked()
+        tryCompare(pages, "depth", 2)
+        const page = pages.currentItem
+        // Buttons are icons, not words (the user's rule).
+        verify(findChild(page, "wifiBackButton").icon.source.toString().endsWith("arrow_back.svg"))
+        const refresh = findChild(page, "wifiRefreshButton")
+        verify(refresh.icon.source.toString().endsWith("refresh.svg"))
+        verify(refresh.visible)
+        verify(!findChild(page, "wifiScanBusy").visible)
+        // While a scan runs a spinner takes the refresh button's place.
+        network.scanning = true
+        verify(!refresh.visible)
+        verify(findChild(page, "wifiScanBusy").visible)
+        network.scanning = false
+        verify(refresh.visible)
+        // The list is rescanned while the page is open, as Plasma does.
+        const timer = findChild(page, "wifiRescanTimer")
+        compare(timer.interval, 10200)
+        verify(timer.running)
+        network.calls = []
+        refresh.clicked()
+        compare(network.calls, ["scan"])
+        // The page has its own Wi-Fi switch.
+        const toggle = findChild(page, "wifiPageSwitch")
+        verify(toggle.checked)
+        toggle.toggle(); toggle.toggled()
+        compare(network.calls[network.calls.length - 1], "enabled:false")
+        verify(!findChild(page, "wifiRescanTimer").running)
+        network.enabled = true
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
+        network.calls = []
+    }
+    function test_wifiConnectedNetworkDetails() {
+        network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: true, uuid: "u-home", active: true, state: "connected", error: ""},
+            {ssid: "Cafe", strength: 40, secured: true, needsPassword: true, enterprise: false, known: true, uuid: "u-cafe", active: false, state: "", error: ""}]
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        findChild(shell.controls, "wifiPageButton").clicked()
+        tryCompare(pages, "depth", 2)
+        const list = findChild(pages.currentItem, "wifiNetworks")
+        tryVerify(function() { return list.itemAtIndex(1) !== null })
+        compare(findChild(list.itemAtIndex(1), "networkStatus").text, "Saved")
+        verify(findChild(list.itemAtIndex(0), "networkStrength").source.toString().endsWith("signal_wifi_4_bar.svg"))
+        verify(findChild(list.itemAtIndex(0), "networkLock").visible)
+        network.calls = []
+        // A tap on the connected network shows its details instead of
+        // disconnecting at once.
+        list.itemAtIndex(0).clicked()
+        compare(network.calls, ["details:u-home"])
+        const details = findChild(list.itemAtIndex(0), "networkDetails")
+        verify(details.visible)
+        compare(findChild(details.item, "networkIpv4").text, "192.168.0.5/24")
+        const disconnect = findChild(details.item, "networkDisconnect")
+        verify(disconnect.icon.source.toString().endsWith("link_off.svg"))
+        disconnect.clicked()
+        compare(network.calls[network.calls.length - 1], "disconnect")
+        // A saved network that is not connected: Forget from its details.
+        findChild(list.itemAtIndex(1), "networkMore").toggle()
+        findChild(list.itemAtIndex(1), "networkMore").toggled()
+        const otherDetails = findChild(list.itemAtIndex(1), "networkDetails")
+        tryVerify(function() { return otherDetails.item !== null })
+        verify(!findChild(otherDetails.item, "networkDisconnect").visible)
+        findChild(otherDetails.item, "networkForget").clicked()
+        compare(network.calls[network.calls.length - 1], "forget:u-cafe")
         shell.controls.hide()
         tryCompare(pages, "depth", 1)
         network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
+        network.calls = []
+    }
+    function test_wifiPasswordForUnlistedNetwork() {
+        shell.toggleControls()
+        const pages = findChild(shell.controls, "controlPages")
+        findChild(shell.controls, "wifiPageButton").clicked()
+        tryCompare(pages, "depth", 2)
+        // NetworkManager asks for a network without a row (a hidden one).
+        network.passwordRequestSsid = "Secret"
+        const top = findChild(pages.currentItem, "wifiPasswordTop")
+        verify(top.visible)
+        const field = findChild(top, "wifiPasswordField")
+        field.text = "x"
+        const reveal = findChild(top, "wifiPasswordReveal")
+        compare(field.echoMode, TextInput.Password)
+        reveal.toggle(); reveal.toggled()
+        compare(field.echoMode, TextInput.Normal)
+        findChild(top, "wifiConnectButton").clicked()
+        compare(network.calls[network.calls.length - 1], "password:Secret:x")
+        verify(!top.visible)
+        shell.controls.hide()
+        tryCompare(pages, "depth", 1)
         network.calls = []
     }
     function test_bluetoothPairingCode() {
@@ -444,6 +557,8 @@ TestCase {
             findChild(first, "dismissNotification").clicked()
             compare(notifications.calls, ["dismiss:7"])
             const clear = findChild(list, "clearNotifications")
+            // Clear All is a broom, the close button an icon too.
+            verify(clear.icon.source.toString().endsWith("cleaning_services.svg"))
             verify(clear.enabled)
             clear.clicked()
             compare(notifications.calls, ["dismiss:7", "dismissAll"])

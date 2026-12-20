@@ -1,6 +1,8 @@
 #include "pane/daemon/NetworkService.hpp"
 
+#include "pane/daemon/NetworkConnections.hpp"
 #include "pane/daemon/NetworkOrder.hpp"
+#include "pane/daemon/WifiScanner.hpp"
 #include "pane/daemon/WifiSecretAgent.hpp"
 
 #include <NetworkManagerQt/AccessPoint>
@@ -163,7 +165,16 @@ QString callFailureText(const QDBusError& error) {
 
 NetworkService::NetworkService(QObject* parent)
 	: QObject{parent}, networksTimer_{new QTimer{this}},
-	  secretAgent_{new WifiSecretAgent{this}} {
+	  secretAgent_{new WifiSecretAgent{this}}, scanner_{new WifiScanner{this}},
+	  connections_{new NetworkConnections{this}} {
+	connect(scanner_, &WifiScanner::scanningChanged, this, &NetworkService::ScanningChanged);
+	connect(connections_, &NetworkConnections::changed, this, [this] {
+		emit ConnectionsChanged();
+		// A profile added, deleted or renamed changes "known" in the list.
+		scheduleNetworksChanged();
+	});
+	connect(connections_, &NetworkConnections::updateFinished, this,
+		&NetworkService::ConnectionUpdateFinished);
 	connect(secretAgent_, &WifiSecretAgent::passwordRequested, this,
 		&NetworkService::PasswordRequested);
 	connect(secretAgent_, &WifiSecretAgent::passwordRequestEnded, this,
@@ -198,6 +209,7 @@ NetworkService::NetworkService(QObject* parent)
 			}
 			device_.reset();
 		}
+		scanner_->setDevice({});
 		emit WifiAvailableChanged();
 		updateActiveNetwork();
 		scheduleNetworksChanged();
@@ -231,6 +243,7 @@ void NetworkService::attachDevice() {
 		}
 	}
 	device_ = found;
+	scanner_->setDevice(device_);
 	if (device_) {
 		qInfo() << "Network: managing Wi-Fi device" << device_->interfaceName();
 		watchDevice();
@@ -405,6 +418,7 @@ QList<QVariantMap> NetworkService::GetNetworks() {
 			continue; // hidden network
 		}
 		const auto security = securityOf(device_, network->referenceAccessPoint());
+		const QString saved = savedConnectionUuid(ssid);
 		result.append(QVariantMap{
 			{QStringLiteral("ssid"), ssid},
 			{QStringLiteral("strength"), network->signalStrength()},
@@ -417,7 +431,9 @@ QList<QVariantMap> NetworkService::GetNetworks() {
 					: needsPassword(security)       ? QStringLiteral("psk")
 													: QString{}},
 			{QStringLiteral("enterprise"), isEnterprise(security)},
-			{QStringLiteral("known"), !savedConnectionPath(ssid).isEmpty()},
+			{QStringLiteral("known"), !saved.isEmpty()},
+			// The saved profile, for Forget.
+			{QStringLiteral("uuid"), saved},
 			{QStringLiteral("active"), ssid == activeSsid},
 			{QStringLiteral("state"),
 				ssid == activeSsid && activeState != QStringLiteral("disconnected")
@@ -434,8 +450,25 @@ bool NetworkService::RequestScan() {
 	if (!device_) {
 		return false;
 	}
-	device_->requestScan();
+	scanner_->requestScan();
 	return true;
+}
+
+bool NetworkService::GetScanning() {
+	return scanner_->scanning();
+}
+
+QString NetworkService::savedConnectionUuid(const QString& ssid) const {
+	if (!device_) {
+		return {};
+	}
+	for (const NetworkManager::Connection::Ptr& connection :
+		device_->availableConnections()) {
+		if (ssidOf(connection) == ssid) {
+			return connection->uuid();
+		}
+	}
+	return {};
 }
 
 QString NetworkService::savedConnectionPath(const QString& ssid) const {
@@ -641,4 +674,57 @@ bool NetworkService::CancelPasswordRequest(const QString& ssid) {
 	return secretAgent_->cancelPassword(ssid);
 }
 
+QList<QVariantMap> NetworkService::GetConnections() {
+	return connections_->list();
+}
+
+QVariantMap NetworkService::GetConnectionSettings(const QString& uuid) {
+	return connections_->form(uuid);
+}
+
+QVariantMap NetworkService::GetConnectionDetails(const QString& uuid) {
+	return connections_->details(uuid);
+}
+
+QString NetworkService::UpdateConnection(const QString& uuid, const QVariantMap& form) {
+	return connections_->update(uuid, form);
+}
+
+QVariantMap NetworkService::AddWifiConnection(const QVariantMap& form) {
+	QString apPath;
+	if (device_) {
+		const auto network = device_->findNetwork(form.value(QStringLiteral("ssid")).toString());
+		if (network && network->referenceAccessPoint()) {
+			apPath = network->referenceAccessPoint()->uni();
+		}
+	}
+	return connections_->addWifi(form, device_ ? device_->uni() : QString{}, apPath);
+}
+
+bool NetworkService::ForgetConnection(const QString& uuid) {
+	return connections_->remove(uuid);
+}
+
+bool NetworkService::ActivateConnection(const QString& uuid) {
+	return connections_->activate(uuid);
+}
+
+bool NetworkService::DeactivateConnection(const QString& uuid) {
+	return connections_->deactivate(uuid);
+}
+
+QString NetworkService::GetConnectionSecret(const QString& uuid) {
+	// NetworkManager answers asynchronously (and may ask this session's
+	// agent, which reads the keyring), so the D-Bus reply is sent later.
+	setDelayedReply(true);
+	connections_->replySecret(uuid, message());
+	return {};
+}
+
 } // namespace pane::daemon
+
+// Compiled here rather than in AUTOMOC's mocs_compilation.cpp: there a
+// moc of another header has already instantiated QList<QVariantMap>'s
+// metatype, and NetworkManagerQt's Q_DECLARE_METATYPE(NMVariantMapList)
+// would then redefine it.
+#include "moc_NetworkService.cpp"

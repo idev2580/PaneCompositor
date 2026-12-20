@@ -13,6 +13,18 @@ Kirigami.ApplicationWindow {
     required property var inputClient
     required property var shellClient
     required property var shortcutClient
+    // DaemonObject instances for the Network, Bluetooth, Audio and
+    // Brightness objects of the settings daemon.
+    required property var networkObject
+    required property var bluetoothObject
+    required property var audioObject
+    required property var brightnessObject
+    // Command line (main.cpp): category to open first, and on the Network
+    // page a saved connection to edit or a Wi-Fi network to add. The
+    // control panel opens the application this way.
+    property string startPage: ""
+    property string startConnection: ""
+    property string startNewWifi: ""
 
     width: 960
     height: 640
@@ -54,7 +66,11 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Component.onCompleted: rebuildPages()
+    Component.onCompleted: {
+        if (startPage !== "")
+            currentCategory = startPage
+        rebuildPages()
+    }
 
     function categoryPage(id) {
         if (id === "display")
@@ -65,6 +81,14 @@ Kirigami.ApplicationWindow {
             return shellPage
         if (id === "shortcuts")
             return shortcutsPage
+        if (id === "network")
+            return networkPage
+        if (id === "bluetooth")
+            return bluetoothPage
+        if (id === "sound")
+            return soundPage
+        if (id === "brightness")
+            return brightnessPage
         return placeholderPage
     }
 
@@ -146,6 +170,63 @@ Kirigami.ApplicationWindow {
             onBackClicked: root.pageStack.goBack()
             objectName: "shortcutsPage"
             shortcutClient: root.shortcutClient
+        }
+    }
+
+    Component {
+        id: networkPage
+
+        NetworkDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "networkPage"
+            network: root.networkObject
+            Component.onCompleted: {
+                // Only the first time the page opens.
+                reload()
+                if (root.startConnection !== "" && connections.some(each => each.uuid === root.startConnection))
+                    edit(root.startConnection)
+                else if (root.startNewWifi !== "")
+                    // The panel sends here the networks it cannot set up:
+                    // enterprise ones.
+                    add(networks.find(each => each.ssid === root.startNewWifi)
+                        || {ssid: root.startNewWifi, secured: true, needsPassword: false, passwordKind: "", enterprise: true})
+                root.startConnection = ""
+                root.startNewWifi = ""
+            }
+        }
+    }
+
+    Component {
+        id: bluetoothPage
+
+        BluetoothDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "bluetoothPage"
+            bluetooth: root.bluetoothObject
+        }
+    }
+
+    Component {
+        id: soundPage
+
+        SoundDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "soundPage"
+            audio: root.audioObject
+        }
+    }
+
+    Component {
+        id: brightnessPage
+
+        BrightnessDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "brightnessPage"
+            brightness: root.brightnessObject
         }
     }
 

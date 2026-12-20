@@ -12,6 +12,10 @@ Kirigami.ScrollablePage {
     readonly property var sections: [
         { "id": "display", "title": qsTr("Display Settings") },
         { "id": "inputs", "title": qsTr("Inputs") },
+        { "id": "network", "title": qsTr("Network") },
+        { "id": "bluetooth", "title": qsTr("Bluetooth") },
+        { "id": "sound", "title": qsTr("Sound") },
+        { "id": "brightness", "title": qsTr("Brightness") },
         { "id": "shell", "title": qsTr("Shell") },
         { "id": "shortcuts", "title": qsTr("Shortcuts") }
     ]

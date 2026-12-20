@@ -48,9 +48,12 @@ qt_add_qml_module(pane-shell
               ui/DeviceSlider.qml ui/WifiPage.qml ui/BluetoothPage.qml ui/WifiStatusIcon.qml
               ui/MuteIcon.qml ui/BluetoothStatusIcon.qml ui/BatteryIcon.qml
               ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml
+              ui/WifiPasswordBox.qml ui/WifiNetworkDetails.qml
               ui/NotificationList.qml ui/AppsIcon.qml ui/GearIcon.qml
     RESOURCES ui/icons/compositor-icon.svg
 )
+include("${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/PaneIcons.cmake")
+pane_add_icons(pane-shell)
 target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS PANE_SHELL_VERSION="${PROJECT_VERSION}")
 target_compile_features(pane-shell PRIVATE cxx_std_20)
 set_target_properties(pane-shell PROPERTIES CXX_EXTENSIONS OFF)
@@ -67,6 +70,7 @@ if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest Test)
     qt_add_executable(pane-shell-ui-test tests/main.cpp)
     target_link_libraries(pane-shell-ui-test PRIVATE Qt6::QuickTest)
+    pane_add_icons(pane-shell-ui-test)
     target_compile_definitions(pane-shell-ui-test PRIVATE
         QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     qt_add_executable(pane-shell-model-test tests/ApplicationModelTest.cpp

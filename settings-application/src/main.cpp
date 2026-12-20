@@ -1,8 +1,10 @@
+#include "pane/settings/DaemonObject.hpp"
 #include "pane/settings/DisplaySettingsClient.hpp"
 #include "pane/settings/InputSettingsClient.hpp"
 #include "pane/settings/ShellSettingsClient.hpp"
 #include "pane/settings/ShortcutSettingsClient.hpp"
 
+#include <QCommandLineParser>
 #include <QDBusMetaType>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -18,13 +20,50 @@ int main(int argc, char** argv) {
 	pane::settings::InputSettingsClient inputClient;
 	pane::settings::ShellSettingsClient shellClient;
 	pane::settings::ShortcutSettingsClient shortcutClient;
+
+	// The control panel opens a page this way (NetworkControl::openSettings).
+	QCommandLineParser parser;
+	parser.addHelpOption();
+	const QCommandLineOption pageOption{QStringLiteral("page"),
+		QStringLiteral("Category to open: display, inputs, network, bluetooth, "
+					   "sound, brightness or shell."),
+		QStringLiteral("category")};
+	const QCommandLineOption connectionOption{QStringLiteral("connection"),
+		QStringLiteral("Network page: saved connection to edit."), QStringLiteral("uuid")};
+	const QCommandLineOption newWifiOption{QStringLiteral("new-wifi"),
+		QStringLiteral("Network page: Wi-Fi network to add."), QStringLiteral("ssid")};
+	parser.addOptions({pageOption, connectionOption, newWifiOption});
+	parser.process(app);
+
+	// Pages that call the daemon by method name (DaemonObject.hpp).
+	pane::settings::DaemonObject network{QStringLiteral("Network"),
+		{QStringLiteral("WifiAvailableChanged"), QStringLiteral("WifiEnabledChanged"),
+			QStringLiteral("NetworksChanged"), QStringLiteral("ScanningChanged"),
+			QStringLiteral("ConnectionsChanged"), QStringLiteral("ConnectionUpdateFinished")}};
+	pane::settings::DaemonObject bluetooth{QStringLiteral("Bluetooth"),
+		{QStringLiteral("AvailableChanged"), QStringLiteral("PoweredChanged"),
+			QStringLiteral("DiscoveringChanged"), QStringLiteral("AdapterChanged"),
+			QStringLiteral("DevicesChanged")}};
+	pane::settings::DaemonObject audio{QStringLiteral("Audio"),
+		{QStringLiteral("AvailableChanged"), QStringLiteral("DevicesChanged"),
+			QStringLiteral("VolumeChanged")}};
+	pane::settings::DaemonObject brightness{QStringLiteral("Brightness"),
+		{QStringLiteral("DevicesChanged"), QStringLiteral("BrightnessChanged")}};
+
 	QQmlApplicationEngine engine;
 	engine.setInitialProperties(
 		{{QStringLiteral("displayClient"), QVariant::fromValue(&displayClient)},
 			{QStringLiteral("inputClient"), QVariant::fromValue(&inputClient)},
 			{QStringLiteral("shellClient"), QVariant::fromValue(&shellClient)},
 			{QStringLiteral("shortcutClient"),
-				QVariant::fromValue(&shortcutClient)}});
+				QVariant::fromValue(&shortcutClient)},
+			{QStringLiteral("networkObject"), QVariant::fromValue(&network)},
+			{QStringLiteral("bluetoothObject"), QVariant::fromValue(&bluetooth)},
+			{QStringLiteral("audioObject"), QVariant::fromValue(&audio)},
+			{QStringLiteral("brightnessObject"), QVariant::fromValue(&brightness)},
+			{QStringLiteral("startPage"), parser.value(pageOption)},
+			{QStringLiteral("startConnection"), parser.value(connectionOption)},
+			{QStringLiteral("startNewWifi"), parser.value(newWifiOption)}});
 	engine.loadFromModule(
 		QStringLiteral("PaneSettings"), QStringLiteral("Main"));
 	if (engine.rootObjects().isEmpty()) {

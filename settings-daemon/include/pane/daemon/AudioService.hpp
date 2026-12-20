@@ -36,6 +36,14 @@ public slots:
 	bool SetVolume(const QString& device, double value);
 	bool GetMuted(const QString& device);
 	bool SetMuted(const QString& device, bool muted);
+	// Input devices (microphones), same keys and rules as the outputs.
+	QList<QVariantMap> GetInputDevices();
+	QString GetDefaultInputDevice();
+	bool SetDefaultInputDevice(const QString& device);
+	double GetInputVolume(const QString& device);
+	bool SetInputVolume(const QString& device, double value);
+	bool GetInputMuted(const QString& device);
+	bool SetInputMuted(const QString& device, bool muted);
 
 signals:
 	void AvailableChanged();

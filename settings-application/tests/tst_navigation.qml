@@ -227,6 +227,67 @@ TestCase {
         }
     }
 
+    FakeDaemon {
+        id: fakeNetwork
+
+        replies: ({
+            GetWifiAvailable: true,
+            GetWifiEnabled: true,
+            GetScanning: false,
+            GetConnections: [
+                { uuid: "u-home", name: "Home", type: "wifi", ssid: "Home", state: "connected", autoconnect: true, priority: 0, allUsers: false },
+                { uuid: "u-wired", name: "Wired connection 1", type: "ethernet", ssid: "", state: "", autoconnect: true, priority: 0, allUsers: true }
+            ],
+            GetNetworks: [
+                { ssid: "Home", strength: 80, secured: true, needsPassword: true, passwordKind: "psk", enterprise: false, known: true, uuid: "u-home" },
+                { ssid: "Corp", strength: 55, secured: true, needsPassword: false, passwordKind: "", enterprise: true, known: false, uuid: "" }
+            ],
+            GetConnectionSettings: {
+                uuid: "u-home", name: "Home", type: "wifi", autoconnect: true, priority: 0, allUsers: false,
+                metered: "default", ssid: "Home", hidden: false, macAddress: "default", security: "psk",
+                passwordStorage: "user", ipv4Method: "auto", ipv4Addresses: [], ipv4Gateway: "", ipv4Dns: [],
+                ipv4IgnoreAutoDns: false, ipv6Method: "auto", ipv6Addresses: [], ipv6Gateway: "", ipv6Dns: [],
+                ipv6IgnoreAutoDns: false
+            },
+            GetConnectionDetails: { state: "connected", interface: "wlan0", ipv4Addresses: ["192.168.0.5/24"], ipv4Gateway: "192.168.0.1", ipv4Dns: ["192.168.0.1"], strength: 80, frequency: 5180, bitrate: 866000, security: "WPA2" },
+            UpdateConnection: "",
+            AddWifiConnection: { uuid: "u-new", error: "" },
+            ForgetConnection: true,
+            GetConnectionSecret: "hunter22",
+            RequestScan: true
+        })
+    }
+    FakeDaemon {
+        id: fakeBluetooth
+
+        replies: ({
+            GetAvailable: true, GetPowered: true, GetDiscovering: true, GetDiscoverable: false,
+            GetAdapterName: "pane-tablet",
+            GetDevices: [
+                { address: "AA", name: "Keyboard", paired: true, connected: true, trusted: true, blocked: false, type: "keyboard", battery: 70, state: "", error: "" },
+                { address: "BB", name: "Speaker", paired: false, connected: false, trusted: false, blocked: false, type: "audio", battery: -1, state: "", error: "" }
+            ]
+        })
+    }
+    FakeDaemon {
+        id: fakeAudio
+
+        replies: ({
+            GetAvailable: true,
+            GetDevices: [{ device: "sink1", label: "Speakers", default: true }, { device: "sink2", label: "Headphones", default: false }],
+            GetInputDevices: [{ device: "source1", label: "Microphone", default: true }],
+            GetVolume: 0.5, GetMuted: false, GetInputVolume: 0.25, GetInputMuted: true
+        })
+    }
+    FakeDaemon {
+        id: fakeBrightness
+
+        replies: ({
+            GetDevices: [{ output: "eDP-1", label: "Panel (eDP-1)", kind: "backlight", internal: true }],
+            GetBrightness: 0.4
+        })
+    }
+
     Main {
         id: appWin
 
@@ -234,6 +295,10 @@ TestCase {
         inputClient: fakeInputClient
         shellClient: fakeShellClient
         shortcutClient: fakeShortcutClient
+        networkObject: fakeNetwork
+        bluetoothObject: fakeBluetooth
+        audioObject: fakeAudio
+        brightnessObject: fakeBrightness
         width: 960
         height: 640
         visible: true
@@ -333,6 +398,10 @@ TestCase {
         fakeShellClient.barPosition = "top"
         fakeShellClient.barMonitors = "primary"
         fakeShellClient.available = true
+        fakeNetwork.calls = []
+        fakeBluetooth.calls = []
+        fakeAudio.calls = []
+        fakeBrightness.calls = []
         appWin.currentCategory = ""
         appWin.rebuildPages()
         tryCompare(appWin, "width", 960)
@@ -594,5 +663,231 @@ TestCase {
         fakeClient.available = true
         tryCompare(appWin.pageStack, "depth", 2)
         compare(sidebar().objectName, "sidebarPage")
+    }
+
+    function openNetworkPage() {
+        clickRow("network")
+        tryCompare(detailPage(), "objectName", "networkPage")
+    }
+
+    function test_backButtonIsAnIcon() {
+        goNarrow()
+        clickRow("shell")
+        const back = findBack()
+        verify(back.icon.source.toString().endsWith("arrow_back.svg"))
+        pressBack()
+    }
+
+    function test_networkLists() {
+        openNetworkPage()
+        // Saved connections, Plasma's included, and the networks to add.
+        let saved = null
+        tryVerify(function () {
+            saved = findChild(detailPage(), "connection-u-home")
+            return saved !== null
+        })
+        verify(findChild(detailPage(), "connection-u-wired") !== null)
+        verify(findChild(detailPage(), "newNetwork-Corp") !== null)
+        verify(findChild(detailPage(), "newNetwork-Home") === null)
+        verify(fakeNetwork.calls.indexOf("RequestScan") >= 0)
+        verify(findChild(detailPage(), "networkRescan").icon.source.toString().endsWith("refresh.svg"))
+        shoot("wide-network.png")
+    }
+
+    function test_networkEditConnection() {
+        openNetworkPage()
+        let saved = null
+        tryVerify(function () {
+            saved = findChild(detailPage(), "connection-u-home")
+            return saved !== null
+        })
+        saved.clicked()
+        let name = null
+        tryVerify(function () {
+            name = findChild(detailPage(), "connectionName")
+            return name !== null && name.visible
+        })
+        compare(name.text, "Home")
+        compare(findChild(detailPage(), "currentIpv4").text.split("\n")[0], "192.168.0.5/24")
+        compare(findChild(detailPage(), "connectionSecurity").currentValue, "psk")
+        compare(findChild(detailPage(), "connectionPasswordStorage").currentValue, "user")
+        shoot("wide-network-edit.png")
+        // Typing a new name and applying sends the whole form.
+        name.text = "Home 5G"
+        name.textEdited()
+        const priority = findChild(detailPage(), "connectionPriority")
+        priority.value = 5
+        priority.valueModified()
+        findChild(detailPage(), "connectionSave").clicked()
+        const update = fakeNetwork.calls.find(each => each.startsWith("UpdateConnection:u-home:"))
+        verify(update !== undefined)
+        const sent = JSON.parse(update.substring("UpdateConnection:u-home:".length))
+        compare(sent.name, "Home 5G")
+        compare(sent.priority, 5)
+        // No password typed: none is sent, so the saved one stays.
+        verify(sent.password === undefined)
+        verify(findChild(detailPage(), "connectionSaving").visible)
+        fakeNetwork.daemonSignal("ConnectionUpdateFinished", ["u-home", ""])
+        verify(!findChild(detailPage(), "connectionSaving").visible)
+        // An error from the daemon is shown.
+        findChild(detailPage(), "connectionSave").clicked()
+        fakeNetwork.daemonSignal("ConnectionUpdateFinished", ["u-home", "Insufficient privileges"])
+        const message = findChild(detailPage(), "connectionError")
+        verify(message.visible)
+        compare(message.text, "Insufficient privileges")
+    }
+
+    function test_networkRevealPassword() {
+        openNetworkPage()
+        tryVerify(function () { return findChild(detailPage(), "connection-u-home") !== null })
+        findChild(detailPage(), "connection-u-home").clicked()
+        let reveal = null
+        tryVerify(function () {
+            reveal = findChild(detailPage(), "connectionPasswordReveal")
+            return reveal !== null && reveal.visible
+        })
+        const field = findChild(detailPage(), "connectionPassword")
+        compare(field.echoMode, TextInput.Password)
+        reveal.toggle()
+        reveal.toggled()
+        compare(field.echoMode, TextInput.Normal)
+        tryCompare(field, "text", "hunter22")
+        // The shown password is not sent back unless it was changed.
+        fakeNetwork.calls = []
+        findChild(detailPage(), "connectionSave").clicked()
+        const update = fakeNetwork.calls.find(each => each.startsWith("UpdateConnection:u-home:"))
+        verify(JSON.parse(update.substring("UpdateConnection:u-home:".length)).password === undefined)
+    }
+
+    function test_networkForget() {
+        openNetworkPage()
+        tryVerify(function () { return findChild(detailPage(), "connection-u-home") !== null })
+        findChild(detailPage(), "connection-u-home").clicked()
+        let forget = null
+        tryVerify(function () {
+            forget = findChild(detailPage(), "connectionForget")
+            return forget !== null && forget.visible
+        })
+        verify(forget.icon.source.toString().endsWith("delete.svg"))
+        forget.clicked()
+        const dialog = findChild(detailPage(), "forgetDialog")
+        tryCompare(dialog, "opened", true)
+        dialog.accept()
+        verify(fakeNetwork.calls.indexOf("ForgetConnection:u-home") >= 0)
+        tryVerify(function () { return !detailPage().editing })
+    }
+
+    function test_networkAddEnterprise() {
+        openNetworkPage()
+        tryVerify(function () { return findChild(detailPage(), "newNetwork-Corp") !== null })
+        findChild(detailPage(), "newNetwork-Corp").clicked()
+        let security = null
+        tryVerify(function () {
+            security = findChild(detailPage(), "connectionSecurity")
+            return security !== null && security.visible
+        })
+        compare(security.currentValue, "eap")
+        verify(findChild(detailPage(), "connectionEapMethod").visible)
+        const identity = findChild(detailPage(), "connectionIdentity")
+        identity.text = "me@corp"
+        identity.textEdited()
+        const password = findChild(detailPage(), "connectionPassword")
+        password.text = "secret"
+        password.textEdited()
+        shoot("wide-network-add.png")
+        findChild(detailPage(), "connectionSave").clicked()
+        const add = fakeNetwork.calls.find(each => each.startsWith("AddWifiConnection:"))
+        const sent = JSON.parse(add.substring("AddWifiConnection:".length))
+        compare(sent.ssid, "Corp")
+        compare(sent.security, "eap")
+        compare(sent.identity, "me@corp")
+        compare(sent.password, "secret")
+        // Once NetworkManager has it, the editor shows the saved connection.
+        fakeNetwork.daemonSignal("ConnectionUpdateFinished", ["u-new", ""])
+        compare(detailPage().editUuid, "u-new")
+    }
+
+    function test_networkStartArguments() {
+        appWin.startPage = "network"
+        appWin.startNewWifi = "Corp"
+        appWin.currentCategory = "network"
+        appWin.rebuildPages()
+        tryCompare(detailPage(), "objectName", "networkPage")
+        tryVerify(function () { return detailPage().newNetwork !== null })
+        compare(detailPage().newNetwork.ssid, "Corp")
+        compare(appWin.startNewWifi, "")
+        appWin.startPage = ""
+    }
+
+    function test_bluetoothPage() {
+        clickRow("bluetooth")
+        tryCompare(detailPage(), "objectName", "bluetoothPage")
+        let keyboard = null
+        tryVerify(function () {
+            keyboard = findChild(detailPage(), "device-AA")
+            return keyboard !== null
+        })
+        verify(fakeBluetooth.calls.indexOf("StartDiscovery") >= 0)
+        compare(findChild(detailPage(), "bluetoothAdapterName").text, "pane-tablet")
+        compare(findChild(keyboard, "deviceStatus").text, "Connected \u00B7 Battery 70%")
+        const more = findChild(keyboard, "deviceMore")
+        more.toggle()
+        more.toggled()
+        const details = findChild(detailPage(), "deviceDetails")
+        verify(details.visible)
+        const trusted = findChild(details, "deviceTrusted")
+        verify(trusted.checked)
+        trusted.toggle()
+        trusted.toggled()
+        verify(fakeBluetooth.calls.indexOf("SetTrusted:AA:false") >= 0)
+        const name = findChild(details, "deviceName")
+        compare(name.text, "Keyboard")
+        name.text = "My Keyboard"
+        findChild(details, "deviceRename").clicked()
+        verify(fakeBluetooth.calls.indexOf("SetDeviceName:AA:My Keyboard") >= 0)
+        const speaker = findChild(detailPage(), "device-BB")
+        const pair = findChild(speaker, "deviceConnect")
+        compare(pair.text, "Pair")
+        pair.clicked()
+        verify(fakeBluetooth.calls.indexOf("Pair:BB") >= 0)
+        shoot("wide-bluetooth.png")
+    }
+
+    function test_soundPage() {
+        clickRow("sound")
+        tryCompare(detailPage(), "objectName", "soundPage")
+        let headphones = null
+        tryVerify(function () {
+            headphones = findChild(detailPage(), "sound-sink2")
+            return headphones !== null
+        })
+        const choose = findChild(headphones, "soundDefault")
+        verify(!choose.checked)
+        choose.toggle()
+        choose.toggled()
+        verify(fakeAudio.calls.indexOf("SetDefaultDevice:sink2") >= 0)
+        const mic = findChild(detailPage(), "sound-source1")
+        verify(findChild(mic, "soundMute").checked)
+        compare(findChild(mic, "soundVolume").value, 0.25)
+        const volume = findChild(findChild(detailPage(), "sound-sink1"), "soundVolume")
+        volume.value = 0.75
+        volume.moved()
+        verify(fakeAudio.calls.indexOf("SetVolume:sink1:0.75") >= 0)
+        shoot("wide-sound.png")
+    }
+
+    function test_brightnessPage() {
+        clickRow("brightness")
+        tryCompare(detailPage(), "objectName", "brightnessPage")
+        let panel = null
+        tryVerify(function () {
+            panel = findChild(detailPage(), "brightness-eDP-1")
+            return panel !== null
+        })
+        const level = findChild(panel, "brightnessLevel")
+        compare(level.value, 0.4)
+        level.value = 0.8
+        level.moved()
+        verify(fakeBrightness.calls.indexOf("SetBrightness:eDP-1:0.8") >= 0)
     }
 }

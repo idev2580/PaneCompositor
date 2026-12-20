@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 project(PaneSettingsDaemon VERSION 0.1.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Network)
 # Quick control backends (docs/design/ControlPanel.md D8/D9/D11).
 find_package(KF6NetworkManagerQt REQUIRED)
 find_package(KF6BluezQt REQUIRED)
@@ -30,6 +30,9 @@ qt_add_executable(pane-settings-daemon
     src/OutputKind.cpp
     src/NetworkService.cpp
     src/NetworkOrder.cpp
+    src/NetworkConnections.cpp
+    src/ConnectionForm.cpp
+    src/WifiScanner.cpp
     src/WifiSecretAgent.cpp
     src/WifiStoredSecrets.cpp
     src/BluetoothService.cpp
@@ -59,6 +62,9 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/CompositorConfigKeys.hpp
     include/pane/daemon/NetworkService.hpp
     include/pane/daemon/NetworkOrder.hpp
+    include/pane/daemon/NetworkConnections.hpp
+    include/pane/daemon/ConnectionForm.hpp
+    include/pane/daemon/WifiScanner.hpp
     include/pane/daemon/WifiSecretAgent.hpp
     include/pane/daemon/WifiStoredSecrets.hpp
     include/pane/daemon/BluetoothService.hpp
@@ -88,7 +94,7 @@ target_compile_options(pane-settings-daemon PRIVATE
     -Wconversion
 )
 target_include_directories(pane-settings-daemon PRIVATE include)
-target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus
+target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus Qt6::Network
     KF6::NetworkManagerQt KF6::BluezQt Qt6Keychain::Qt6Keychain PkgConfig::LIBPULSE PkgConfig::LIBUDEV)
 
 install(TARGETS pane-settings-daemon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -199,4 +205,14 @@ if(BUILD_TESTING)
     target_link_libraries(pane-wifi-stored-secrets-test PRIVATE Qt6::Test Qt6::Core
         KF6::NetworkManagerQt)
     add_test(NAME pane-wifi-stored-secrets COMMAND pane-wifi-stored-secrets-test)
+
+    qt_add_executable(pane-connection-form-test
+        tests/ConnectionFormTest.cpp
+        src/ConnectionForm.cpp
+        include/pane/daemon/ConnectionForm.hpp
+    )
+    target_include_directories(pane-connection-form-test PRIVATE include)
+    target_link_libraries(pane-connection-form-test PRIVATE Qt6::Test Qt6::Core Qt6::DBus Qt6::Network
+        KF6::NetworkManagerQt)
+    add_test(NAME pane-connection-form COMMAND pane-connection-form-test)
 endif()

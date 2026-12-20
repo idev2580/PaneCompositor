@@ -15,7 +15,15 @@ ColumnLayout {
     Component.onDestruction: bluetooth.stopDiscovery()
     RowLayout {
         Layout.fillWidth: true
-        Button { text: qsTr("Back"); onClicked: bluetoothPage.backRequested() }
+        ToolButton {
+            objectName: "bluetoothBackButton"
+            icon.source: "qrc:/pane/icons/arrow_back.svg"
+            display: AbstractButton.IconOnly
+            text: qsTr("Back")
+            ToolTip.visible: hovered
+            ToolTip.text: text
+            onClicked: bluetoothPage.backRequested()
+        }
         Label { text: qsTr("Bluetooth"); font.bold: true; Layout.fillWidth: true }
         BusyIndicator { running: bluetoothPage.bluetooth.discovering; implicitWidth: 24; implicitHeight: 24 }
     }
@@ -33,7 +41,8 @@ ColumnLayout {
             id: deviceRow
             required property var modelData
             width: ListView.view.width
-            icon.name: modelData.icon
+            // The application's own icon: the session may have no icon theme.
+            icon.source: "qrc:/pane/icons/bluetooth.svg"
             // Second line: what is happening with the device, or why the
             // last attempt failed.
             readonly property string status: modelData.state === "pairing" ? qsTr("Pairing\u2026")
@@ -56,6 +65,7 @@ ColumnLayout {
             Menu {
                 id: forgetMenu
                 MenuItem {
+                    icon.source: "qrc:/pane/icons/delete.svg"
                     text: qsTr("Forget")
                     onTriggered: bluetoothPage.bluetooth.forget(deviceRow.modelData.address)
                 }
@@ -106,12 +116,18 @@ ColumnLayout {
             onAccepted: pairButton.clicked()
         }
         RowLayout {
-            Button { objectName: "pairingCancel"; text: qsTr("Cancel"); onClicked: bluetoothPage.bluetooth.replyPairing(false) }
+            Button {
+                objectName: "pairingCancel"
+                icon.source: "qrc:/pane/icons/cancel.svg"
+                text: qsTr("Cancel")
+                onClicked: bluetoothPage.bluetooth.replyPairing(false)
+            }
             Button {
                 id: pairButton
                 objectName: "pairButton"
                 visible: pairingBox.request.kind !== "display"
                 enabled: !pairingCode.wanted || pairingCode.acceptableInput
+                icon.source: "qrc:/pane/icons/check.svg"
                 text: pairingBox.request.kind === "service" ? qsTr("Allow") : qsTr("Pair")
                 onClicked: {
                     if (pairingCode.wanted) bluetoothPage.bluetooth.providePairingCode(pairingCode.text)

@@ -15,6 +15,8 @@ qt_add_executable(pane-settings
     src/InputSettingsClient.cpp
     src/ShellSettingsClient.cpp
     src/ShortcutSettingsClient.cpp
+    src/DaemonObject.cpp
+    include/pane/settings/DaemonObject.hpp
     include/pane/settings/DisplaySettingsClient.hpp
     include/pane/settings/InputSettingsClient.hpp
     include/pane/settings/ShellSettingsClient.hpp
@@ -28,7 +30,12 @@ qt_add_qml_module(pane-settings
               ui/MonitorCanvas.qml ui/MonitorForm.qml
               ui/InputsDetail.qml ui/ShellDetail.qml
               ui/ShortcutsDetail.qml
+              ui/NetworkDetail.qml ui/ConnectionEditor.qml ui/IpSettings.qml
+              ui/BluetoothDetail.qml ui/SoundDetail.qml ui/SoundDeviceList.qml
+              ui/BrightnessDetail.qml
 )
+include("${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/PaneIcons.cmake")
+pane_add_icons(pane-settings)
 
 target_compile_features(pane-settings PRIVATE cxx_std_20)
 set_target_properties(pane-settings PROPERTIES
@@ -70,9 +77,19 @@ if(BUILD_TESTING)
     target_link_libraries(pane-settings-shell-client-test PRIVATE Qt6::Test Qt6::DBus)
     add_test(NAME pane-settings-shell-client COMMAND pane-settings-shell-client-test)
 
+    qt_add_executable(pane-settings-daemon-object-test
+        tests/DaemonObjectTest.cpp
+        src/DaemonObject.cpp
+        include/pane/settings/DaemonObject.hpp
+    )
+    target_include_directories(pane-settings-daemon-object-test PRIVATE include)
+    target_link_libraries(pane-settings-daemon-object-test PRIVATE Qt6::Test Qt6::DBus)
+    add_test(NAME pane-settings-daemon-object COMMAND pane-settings-daemon-object-test)
+
     find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
     qt_add_executable(pane-settings-navigation-test tests/main.cpp)
     target_link_libraries(pane-settings-navigation-test PRIVATE Qt6::QuickTest)
+    pane_add_icons(pane-settings-navigation-test)
     target_compile_definitions(pane-settings-navigation-test PRIVATE
         QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     add_test(NAME pane-settings-navigation

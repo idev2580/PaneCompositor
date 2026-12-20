@@ -81,6 +81,8 @@ ColumnLayout {
     }
     RowLayout {
         Button {
+            objectName: "hiddenCancel"
+            icon.source: "qrc:/pane/icons/cancel.svg"
             text: qsTr("Cancel")
             onClicked: {
                 form.reset()
@@ -89,6 +91,7 @@ ColumnLayout {
         }
         Button {
             objectName: "hiddenConnect"
+            icon.source: "qrc:/pane/icons/link.svg"
             text: qsTr("Connect")
             enabled: form.network.enabled && ssidField.text.length > 0 && ssidField.byteLength <= 32
                 && (securityBox.currentValue === "none" || secretField.acceptableInput)

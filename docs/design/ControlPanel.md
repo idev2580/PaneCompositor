@@ -551,7 +551,7 @@
 - 이유: 사용자 말 "아니 애초에 컨트롤 패널 아래에 넓은 공간 있잖아. 설마 그 태평양같이 넓은 부분을 비워두고 ... 별개 트레이로 만들려 했어?" (2026-12-20). 위 "기본 아이디어" 참고.
 - 결정일: 2026-12-20
 
-### D50. 패널·상단 바 UI 정리 (요구사항 5, 6, 7, 8, 11, 22번)
+### D55. 패널·상단 바 UI 정리 (요구사항 5, 6, 7, 8, 11, 22번)
 
 - 결정:
   - 5번: 상단 바 Apps 버튼은 글자 대신 앱 격자 아이콘(`AppsIcon.qml`, 3x3 칸을 QML로 그림)을 쓴다. 세로 모드의 창 관리 버튼("ActiveApps (N)")은 글자 대신 Compositor 아이콘(`assets/compositor-icon.svg`, `shell/ui/icons/compositor-icon.svg`는 그 파일로의 심볼릭 링크)을 쓴다. 창 개수는 작업 표시줄 앱 버튼처럼 아이콘 오른쪽 아래에 작은 숫자로 남긴다(기존 "ActiveApps (N)"의 N).
@@ -564,9 +564,52 @@
 - 이유: 사용자 요구 5, 6, 7, 8, 11, 22번 원문(`prompts/dev-prompt-54.md`), "아이콘 안쓴 버튼은 앞으로 없는 버튼 취급할 것"(10번). 8번은 패널이 오른쪽 360px 표면이라 바깥 입력이 셸에 오지 않아 생긴 문제였다.
 - 결정일: 2026-12-20
 
+### D50. 버튼에는 아이콘을 쓴다 (Material Symbols를 저장소에 넣는다)
+
+- 결정: 셸과 설정 앱의 버튼은 아이콘을 쓴다. 아이콘은 Google Material Symbols(Apache License 2.0, `assets/icons/LICENSE`)의 Outlined 24px SVG를 `assets/icons/`에 복사해 두고 `assets/icons/PaneIcons.cmake`로 두 프로그램에 `qrc:/pane/icons/<이름>.svg`로 넣는다. 아이콘 테마가 없는 Pane 세션에서도 보이게 하기 위해서다. 어디서 가져올지는 사용자가 골랐다(2026-12-20, 결정 카드에서 "Material Symbols (Google)").
+  - 뒤로가기 `arrow_back`, 스캔 `refresh`(스캔 중에는 그 자리에 BusyIndicator), Clear All `cleaning_services`(빗자루), 알림 닫기 `close`, 페이지 열기 `chevron_right`.
+  - Wi-Fi 세기는 `signal_wifi_0_bar`, `network_wifi_1_bar`~`network_wifi_3_bar`, `signal_wifi_4_bar` 다섯 단계이고, 보안 네트워크는 그 위 오른쪽 아래에 `lock`을 겹쳐 그린다(Material Symbols에 4칸+자물쇠 아이콘이 없어서).
+  - 머리줄의 뒤로가기·새로고침·Clear All은 아이콘만, 동작 버튼(연결, 취소, 삭제 등)은 아이콘과 글자를 같이 쓴다. 아이콘만 있는 버튼은 툴팁에 이름을 보인다.
+- 이유: 사용자 말 "버튼 ... "Back", "Scan" 이지랄하지 말고 뒤로가기 아이콘에 새로고침 아이콘 쓰면 되잖아. 아이콘 안쓴 버튼은 앞으로 없는 버튼 취급할 것. Clear All은 빗자루 아이콘." (dev-prompt-54 10번)
+- 결정일: 2026-12-20
+
+### D51. Wi-Fi 목록은 페이지가 열려 있는 동안 10.2초마다 다시 스캔한다
+
+- 결정: Wi-Fi 페이지(패널, 설정 앱)가 열려 있으면 10.2초마다 `RequestScan`. 데몬(`WifiScanner`)은 장치의 마지막 스캔(`LastScan`, 다른 프로그램이 한 것도 포함)이나 마지막 요청에서 10초가 안 지났으면 10초가 될 때까지 미룬다. 스캔 중 표시는 데몬이 요청한 스캔의 `LastScan`이 바뀔 때까지(30초 넘으면 포기).
+- 이유: plasma-nm 애플릿과 같은 방식(애플릿이 열려 있는 동안 주기적으로 스캔, NetworkManager의 스캔 간격 제한에 맞춤). 스캔 중 표시가 없다는 10번 지적.
+- 결정일: 2026-12-20
+
+### D52. 패널 Wi-Fi 페이지의 동작
+
+- 결정 (`shell/ui/WifiPage.qml`, `WifiPasswordBox.qml`, `WifiNetworkDetails.qml`):
+  - 각 줄: 신호 세기 아이콘(보안 네트워크는 자물쇠를 겹침), 이름, 상태(연결됨/연결 중/실패 이유/저장됨), 연결 중이면 BusyIndicator.
+  - 비밀번호 상자는 그 네트워크 줄 바로 아래에 열린다(목록 아래 따로 있던 것을 옮김). 보기/숨기기 버튼이 있다. 목록에 없는 네트워크(숨김)를 NetworkManager가 물으면 목록 위에 연다.
+  - 연결된 네트워크를 누르면 바로 끊지 않고 상세(신호, 보안, 주파수, 속도, IPv4/IPv6)와 끊기·삭제(Forget)·편집 버튼을 연다. 저장된 다른 네트워크는 오른쪽 버튼으로 같은 상세를 연다.
+  - 머리줄에 Wi-Fi 스위치가 있다.
+  - 엔터프라이즈(802.1X) 네트워크는 설정 버튼으로 설정 앱의 새 연결 화면을 연다(`pane-settings --page network --new-wifi <ssid>`). 편집은 `--connection <uuid>`.
+- 이유: 10번 "없는 것도 니가 찾아서 분석할 것"에 따라 찾은 문제(prompts/prompt-20261220-050728-network-settings.md)를 고친 것.
+- 결정일: 2026-12-20
+
+### D53. 설정 앱에 Network·Bluetooth·Sound·Brightness 페이지를 둔다
+
+- 결정 (`settings-application/ui/`):
+  - Network: Wi-Fi 스위치, 저장된 모든 연결(Plasma가 만든 것 포함, 연결/해제/편집), 저장 안 된 주변 Wi-Fi(추가), 숨김 네트워크 추가. 편집 화면(`ConnectionEditor.qml`)은 현재 상태, 일반, Wi-Fi, 보안(802.1X 포함), 비밀번호 보관 위치, IPv4/IPv6, 삭제.
+  - Bluetooth: 전원, 어댑터 이름, 보이기, 장치별 연결/해제/페어링, 상세(주소, 종류, 이름 바꾸기, 신뢰, 차단, 삭제), 배터리. 페이지가 보이는 동안 장치를 찾는다. 페어링 질문은 패널이 받는다.
+  - Sound: 출력·입력 장치마다 기본 장치 선택, 볼륨, 음소거.
+  - Brightness: 모니터마다 밝기.
+  - Night Light, Do Not Disturb는 데몬 기능이 아직 없어 넣지 않았다(D6).
+- 이유: 1번 "당장 Quick Control에 있는 것들조차도 설정앱에 빠진게 굉장히 많음 ... 설정 앱에서 훨씬 더 상세한 설정 가능해야 함."
+- 결정일: 2026-12-20
+
+### D54. 연결 편집은 바뀐 값만 적용한다
+
+- 결정: 설정 앱은 양식 전체를 보내고, 데몬은 `GetConnectionSettings`가 준 값과 같은 키를 건너뛴다. 그래서 양식으로 정확히 보일 수 없는 값(UTF-8이 아닌 SSID, "추측" metered 값, 다른 사용자의 권한, 파일이 아닌 CA 인증서, `phase2-autheap`, 오래된 `dns`)이 저장할 때 바뀌지 않는다. 보안 종류를 바꾸면 예전 종류의 비밀번호는 다시 보내지 않는다. 비밀번호 보관 위치만 바꾸면 저장된 비밀번호를 읽어 새 위치로 옮긴다.
+- 이유: 재검토에서 찾은 문제(양식 전체를 다시 쓰면 위 값들이 망가지거나 NetworkManager가 거부함).
+- 결정일: 2026-12-20
+
 ## 미결 사항
 
-- 없음 (2026-12-20 기준. 알림 서버와 알림 목록은 docs/design/Notifications.md)
+- 9번 "여전히 KDE의 어떠한 네트워크 세팅도 가져오지 않음": 원인을 실제 기기에서 확인하지 못했다(2026-12-20). 설정 앱의 Network 페이지는 NetworkManager의 모든 저장된 연결을 보여 주지만, 패널이 Plasma가 저장한 비밀번호를 쓰지 못하는 원인은 미니PC·태블릿 진단 뒤에 적는다.
 
 ## 참고 문서
 

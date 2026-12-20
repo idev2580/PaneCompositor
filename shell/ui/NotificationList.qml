@@ -17,7 +17,12 @@ ColumnLayout {
         Label { text: qsTr("Notifications"); font.bold: true; Layout.fillWidth: true }
         Button {
             objectName: "clearNotifications"
+            // A broom, as the user asked for Clear All.
+            icon.source: "qrc:/pane/icons/cleaning_services.svg"
+            display: AbstractButton.IconOnly
             text: qsTr("Clear All")
+            ToolTip.visible: hovered
+            ToolTip.text: text
             flat: true
             // Disabled rather than hidden, so the header keeps its height.
             enabled: notificationList.notifications.count > 0
@@ -89,8 +94,9 @@ ColumnLayout {
                 ToolButton {
                     objectName: "dismissNotification"
                     Layout.alignment: Qt.AlignTop
-                    text: "\u2715"
-                    Accessible.name: qsTr("Close")
+                    icon.source: "qrc:/pane/icons/close.svg"
+                    display: AbstractButton.IconOnly
+                    text: qsTr("Close")
                     onClicked: notificationList.notifications.dismiss(entry.modelData.id)
                 }
             }
