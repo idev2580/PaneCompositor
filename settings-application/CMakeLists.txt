@@ -26,6 +26,11 @@ qt_add_executable(pane-settings
     include/pane/settings/InputSettingsClient.hpp
     include/pane/settings/ShellSettingsClient.hpp
     include/pane/settings/PowerSettingsClient.hpp
+    src/LockSettingsClient.cpp
+    include/pane/settings/DisplaySettingsClient.hpp
+    include/pane/settings/InputSettingsClient.hpp
+    include/pane/settings/ShellSettingsClient.hpp
+    include/pane/settings/LockSettingsClient.hpp
 )
 qt_add_qml_module(pane-settings
     URI PaneSettings
@@ -39,6 +44,9 @@ qt_add_qml_module(pane-settings
               ui/BluetoothDetail.qml ui/SoundDetail.qml ui/SoundDeviceList.qml
               ui/BrightnessDetail.qml
               ui/PowerDetail.qml
+              ui/LockDetail.qml
+    RESOURCES ui/icons/pin-set.svg ui/icons/pin-change.svg ui/icons/pin-remove.svg
+              ui/icons/dialog-ok.svg ui/icons/dialog-cancel.svg
 )
 include("${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/PaneIcons.cmake")
 pane_add_icons(pane-settings)

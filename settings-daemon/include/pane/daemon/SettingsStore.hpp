@@ -17,6 +17,7 @@ namespace pane::daemon {
 //   "monitors": {"<id>": {...}}, "outputs": {"<legacy name>": {...}},
 //   "inputs": {"tap_to_click": true},
 //   "shell": {"bar_position": "top", "bar_monitors": "primary"},
+//   "lock": {"lock_after_screen_off": true, "lock_delay": 0},
 //   "xwayland": {"scale_apps": false},
 //   "brightness": {"<monitor id>": 0.0-1.0},
 //   "shortcuts": {"<action id>": ["<key>", ...]},
@@ -77,6 +78,10 @@ public:
 	void updateXwaylandConfig(const QVariantMap& patch);
 	[[nodiscard]] QVariantMap powerConfig() const { return power_; }
 	void updatePowerConfig(const QVariantMap& patch);
+	// Lock screen policy (docs/design/LockScreen.md). The PIN is not
+	// here: it has its own file (pane-lockscreen's PinHash).
+	[[nodiscard]] QVariantMap lockConfig() const { return lock_; }
+	void updateLockConfig(const QVariantMap& patch);
 
 	// Stored brightness (0.0-1.0) for a monitor ID; nullopt when unset.
 	[[nodiscard]] std::optional<double> brightness(const QString& id) const;
@@ -96,6 +101,7 @@ private:
 	QVariantMap shell_;
 	QVariantMap xwayland_;
 	QVariantMap power_;
+	QVariantMap lock_;
 	QMap<QString, double> brightness_;
 	QMap<QString, QStringList> shortcuts_;
 };

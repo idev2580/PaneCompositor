@@ -70,6 +70,12 @@ public:
 	}
 	void cancelInteractive() noexcept;
 	// Rechecks the drag's snap target after reservations or outputs change.
+	// Shows the default arrow, dropping any client cursor surface (used
+	// when locking, so no app can draw over the lock screen).
+	void resetImage();
+	// Gives pointer focus to whatever is under the cursor now, without
+	// waiting for the next motion.
+	void refreshFocus();
 	void refreshMaximizePreview();
 	[[nodiscard]] View* grabbedView() const noexcept { return grabbedView_; }
 

@@ -51,6 +51,11 @@ class DisplayDbus;
 class InputDbus;
 class InputManager;
 class Keyboard;
+class LockscreenProcess;
+class ScreenOffLock;
+class SessionLock;
+class SleepLock;
+class TestInput;
 class LayerSurface;
 class Output;
 class Pointer;
@@ -216,7 +221,41 @@ public:
 		wlr_seat_client*& client, double& lx, double& ly) const noexcept;
 	void removeKeyboard(Keyboard& keyboard);
 	void removeSwitch(Switch& device);
+	// Sets up a keyboard, pointer or touch device (backend or test input).
+	void addInputDevice(wlr_input_device* device);
 	void removeLayerSurface(LayerSurface& surface);
+
+	// Session lock (docs/design/LockScreen.md). lockSession() blanks every
+	// output at once and starts pane-lockscreen; only pane-lockscreen can
+	// unlock. While locked, only lock surfaces get input and only the VT
+	// switch keys work.
+	void lockSession();
+	[[nodiscard]] bool sessionLocked() const noexcept;
+	// True once the lock covers every switched-on output.
+	[[nodiscard]] bool lockShown() const noexcept;
+	[[nodiscard]] wl_client* lockscreenClient() const noexcept;
+	void lockscreenExited();
+	// pane-lockscreen attached its lock object, lost it while still
+	// running, or showed a lock surface.
+	void lockscreenAttached();
+	void lockscreenDetached();
+	void lockscreenWorking();
+	// The lock screen unlocked the session.
+	void sessionUnlocked();
+	void emitLockedChanged();
+	void emitLockShown();
+	void restoreFocusAfterUnlock(wlr_surface* previous);
+	void lockAfterScreenOff(bool& enabled, std::uint32_t& delaySeconds) const;
+	void setLockAfterScreenOff(bool enabled, std::uint32_t delaySeconds);
+	// Call when every screen was switched off or back on (power button,
+	// automatic screen off). Locks after the configured delay.
+	void screenOffChanged(bool off);
+	// Outputs currently in the output layout.
+	[[nodiscard]] std::vector<wlr_output*> layoutOutputs() const;
+	void scheduleFrames();
+	void outputFramed(wlr_output* output);
+	// Cancels every touch contact (sends wl_touch.cancel to its client).
+	void cancelAllTouches();
 
 private:
 	Server() noexcept;
@@ -235,6 +274,8 @@ private:
 	static void handleNewLayerSurface(wl_listener* listener, void* data);
 	static void handleRequestSelection(wl_listener* listener, void* data);
 	static int handleTerminateSignal(int signalNumber, void* data);
+	static bool filterGlobal(const wl_client* client, const wl_global* global,
+		void* data);
 
 	wl_display* display_{};
 	wl_event_loop* eventLoop_{};
@@ -285,6 +326,11 @@ private:
 	std::unique_ptr<XwaylandManager> xwayland_;
 	// Wanted before Xwayland exists (settings daemon) or without it.
 	bool xwaylandScaleApps_{};
+	std::unique_ptr<SessionLock> sessionLock_;
+	std::unique_ptr<LockscreenProcess> lockscreenProcess_;
+	std::unique_ptr<ScreenOffLock> screenOffLock_;
+	std::unique_ptr<SleepLock> sleepLock_;
+	std::unique_ptr<TestInput> testInput_;
 	std::string primaryOutputName_;
 
 	std::list<std::unique_ptr<Output>> outputs_;

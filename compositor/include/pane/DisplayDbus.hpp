@@ -14,6 +14,7 @@ namespace pane {
 
 class Server;
 class ScreenshotDbus;
+class SessionDbus;
 class ShellDbus;
 class ShortcutDbus;
 class WindowsDbus;
@@ -43,6 +44,7 @@ public:
 	void emitXwaylandScaleAppsChanged();
 	void emitShortcutCaptured(const std::string& key);
 	void emitShortcutsChanged();
+	void emitLockedChanged(bool locked);
 
 private:
 	explicit DisplayDbus(Server& server) noexcept;
@@ -82,6 +84,7 @@ private:
 	wl_event_source* ioSource_{};
 	wl_event_source* timerSource_{};
 	std::unique_ptr<ShellDbus> shellDbus_;
+	std::unique_ptr<SessionDbus> sessionDbus_;
 	std::unique_ptr<WindowsDbus> windowsDbus_;
 	std::unique_ptr<ShortcutDbus> shortcutDbus_;
 	std::unique_ptr<ScreenshotDbus> screenshotDbus_;

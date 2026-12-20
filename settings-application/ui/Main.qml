@@ -26,6 +26,7 @@ Kirigami.ApplicationWindow {
     property string startConnection: ""
     property string startNewWifi: ""
     required property var powerClient
+    required property var lockClient
 
     width: 960
     height: 640
@@ -92,6 +93,8 @@ Kirigami.ApplicationWindow {
             return brightnessPage
         if (id === "power")
             return powerPage
+        if (id === "lock")
+            return lockPage
         return placeholderPage
     }
 
@@ -241,6 +244,17 @@ Kirigami.ApplicationWindow {
             onBackClicked: root.pageStack.goBack()
             objectName: "powerPage"
             powerClient: root.powerClient
+        }
+    }
+
+    Component {
+        id: lockPage
+
+        LockDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "lockPage"
+            lockClient: root.lockClient
         }
     }
 

@@ -121,6 +121,20 @@ QVariantMap powerToMap(const QJsonObject& object) {
 	return map;
 }
 
+QVariantMap lockToMap(const QJsonObject& object) {
+	QVariantMap map;
+	if (object.value(QStringLiteral("lock_after_screen_off")).isBool()) {
+		map.insert(QStringLiteral("lock_after_screen_off"),
+			object.value(QStringLiteral("lock_after_screen_off")).toBool());
+	}
+	if (object.value(QStringLiteral("lock_delay")).isDouble()) {
+		const int delay = object.value(QStringLiteral("lock_delay")).toInt();
+		map.insert(QStringLiteral("lock_delay"),
+			static_cast<uint>(qBound(0, delay, 3600)));
+	}
+	return map;
+}
+
 } // namespace
 
 QString SettingsStore::defaultFilePath() {
@@ -153,6 +167,7 @@ bool SettingsStore::load() {
 	shell_.clear();
 	xwayland_.clear();
 	power_.clear();
+	lock_.clear();
 	brightness_.clear();
 	shortcuts_.clear();
 	primary_ = root.value(QStringLiteral("primary")).toString();
@@ -173,6 +188,13 @@ bool SettingsStore::load() {
 	if (root.value(QStringLiteral("xwayland")).isObject()) {
 		xwayland_ =
 			xwaylandToMap(root.value(QStringLiteral("xwayland")).toObject());
+	}
+	}
+	return map;
+}
+
+	if (root.value(QStringLiteral("lock")).isObject()) {
+		lock_ = lockToMap(root.value(QStringLiteral("lock")).toObject());
 	}
 	const QJsonObject brightness =
 		root.value(QStringLiteral("brightness")).toObject();
@@ -235,6 +257,9 @@ bool SettingsStore::save() const {
 	}
 	if (!xwayland_.isEmpty()) {
 		root.insert(QStringLiteral("xwayland"), mapToJson(xwayland_));
+	}
+	if (!lock_.isEmpty()) {
+		root.insert(QStringLiteral("lock"), mapToJson(lock_));
 	}
 	if (!brightness_.isEmpty()) {
 		QJsonObject brightness;
@@ -337,6 +362,12 @@ void SettingsStore::updateXwaylandConfig(const QVariantMap& patch) {
 void SettingsStore::updatePowerConfig(const QVariantMap& patch) {
 	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
 		power_.insert(it.key(), it.value());
+	}
+}
+
+void SettingsStore::updateLockConfig(const QVariantMap& patch) {
+	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
+		lock_.insert(it.key(), it.value());
 	}
 }
 

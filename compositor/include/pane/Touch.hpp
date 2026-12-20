@@ -28,6 +28,7 @@ public:
 	}
 	// Cancels every contact of this device for its clients and forgets
 	// it, so later motion/up events of those contacts are dropped.
+	// Cancels every contact of this device (the session is locking).
 	void cancelAll();
 
 private:

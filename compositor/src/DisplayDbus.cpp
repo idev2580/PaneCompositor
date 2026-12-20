@@ -5,6 +5,7 @@
 #include "pane/Output.hpp"
 #include "pane/Server.hpp"
 #include "pane/ScreenshotDbus.hpp"
+#include "pane/SessionDbus.hpp"
 #include "pane/ShellDbus.hpp"
 #include "pane/ShortcutDbus.hpp"
 #include "pane/WindowsDbus.hpp"
@@ -212,6 +213,10 @@ bool DisplayDbus::initialize() {
 	if (!screenshotDbus_) {
 		return false;
 	}
+	sessionDbus_ = SessionDbus::attach(bus_, server_);
+	if (!sessionDbus_) {
+		return false;
+	}
 	busError = sd_bus_request_name(bus_, serviceName, 0);
 	if (busError < 0) {
 		wlr_log(WLR_ERROR, "Failed to own %s (%s), D-Bus disabled",
@@ -305,6 +310,12 @@ void DisplayDbus::emitShortcutCaptured(const std::string& key) {
 void DisplayDbus::emitShortcutsChanged() {
 	if (shortcutDbus_) {
 		shortcutDbus_->emitShortcutsChanged();
+	}
+}
+
+void DisplayDbus::emitLockedChanged(bool locked) {
+	if (sessionDbus_) {
+		sessionDbus_->emitLockedChanged(locked);
 	}
 }
 

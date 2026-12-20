@@ -313,6 +313,37 @@ TestCase {
         }
     }
 
+    // Fake org.pane.Settings.Lock client. Mirrors LockSettingsClient.
+    QtObject {
+        id: fakeLockClient
+
+        signal pinChangeFinished(string error)
+        property bool available: true
+        property bool lockAfterScreenOff: true
+        property int lockDelay: 0
+        property bool pinSet: false
+        property bool busy: false
+
+        function refresh() {
+        }
+        function setLockAfterScreenOff(enabled) {
+            lockAfterScreenOff = enabled
+            return true
+        }
+        function setLockDelay(seconds) {
+            lockDelay = seconds
+            return true
+        }
+        function setPin(password, pin) {
+            pinSet = true
+            pinChangeFinished("")
+        }
+        function removePin(password) {
+            pinSet = false
+            pinChangeFinished("")
+        }
+    }
+
     Main {
         id: appWin
 
@@ -325,6 +356,7 @@ TestCase {
         audioObject: fakeAudio
         brightnessObject: fakeBrightness
         powerClient: fakePowerClient
+        lockClient: fakeLockClient
         width: 960
         height: 640
         visible: true

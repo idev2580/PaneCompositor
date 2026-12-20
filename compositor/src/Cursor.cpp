@@ -17,6 +17,7 @@
 #include <cmath>
 
 #include <linux/input-event-codes.h>
+#include <ctime>
 
 namespace pane {
 namespace {
@@ -309,6 +310,10 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 
 bool Cursor::beginInteractive(View& view, CursorMode mode,
 		std::uint32_t edges, std::uint32_t serial) {
+	// No window can be moved or resized behind the lock screen.
+	if (server_.sessionLocked()) {
+		return false;
+	}
 	if (view.fullscreenScheduled()) return false;
 	if (view.maximizeScheduled() && mode != CursorMode::Move) {
 		return false;
@@ -407,6 +412,20 @@ void Cursor::cancelTouchGrab() {
 		return;
 	}
 	cancelInteractive();
+}
+
+void Cursor::resetImage() {
+	wlr_cursor_set_xcursor(cursor_, xcursorManager_, "default");
+}
+
+void Cursor::refreshFocus() {
+	if (mode_ != CursorMode::Passthrough) {
+		return;
+	}
+	timespec now{};
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	processMotion(static_cast<std::uint32_t>(now.tv_sec * 1000 +
+		now.tv_nsec / 1000000));
 }
 
 void Cursor::cancelInteractive() noexcept {

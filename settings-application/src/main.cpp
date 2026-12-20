@@ -2,6 +2,7 @@
 #include "pane/settings/DisplaySettingsClient.hpp"
 #include "pane/settings/InputSettingsClient.hpp"
 #include "pane/settings/PowerSettingsClient.hpp"
+#include "pane/settings/LockSettingsClient.hpp"
 #include "pane/settings/ShellSettingsClient.hpp"
 #include "pane/settings/ShortcutSettingsClient.hpp"
 
@@ -52,6 +53,7 @@ int main(int argc, char** argv) {
 		{QStringLiteral("DevicesChanged"), QStringLiteral("BrightnessChanged")}};
 
 	pane::settings::PowerSettingsClient powerClient;
+	pane::settings::LockSettingsClient lockClient;
 	QQmlApplicationEngine engine;
 	engine.setInitialProperties(
 		{{QStringLiteral("displayClient"), QVariant::fromValue(&displayClient)},
@@ -66,7 +68,8 @@ int main(int argc, char** argv) {
 			{QStringLiteral("startPage"), parser.value(pageOption)},
 			{QStringLiteral("startConnection"), parser.value(connectionOption)},
 			{QStringLiteral("startNewWifi"), parser.value(newWifiOption)},
-			{QStringLiteral("powerClient"), QVariant::fromValue(&powerClient)}});
+			{QStringLiteral("powerClient"), QVariant::fromValue(&powerClient)},
+			{QStringLiteral("lockClient"), QVariant::fromValue(&lockClient)}});
 	engine.loadFromModule(
 		QStringLiteral("PaneSettings"), QStringLiteral("Main"));
 	if (engine.rootObjects().isEmpty()) {

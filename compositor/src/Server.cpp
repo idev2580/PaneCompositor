@@ -7,6 +7,7 @@
 #include "pane/InputManager.hpp"
 #include "pane/Keyboard.hpp"
 #include "pane/LayerSurface.hpp"
+#include "pane/LockscreenProcess.hpp"
 #include "pane/Output.hpp"
 #include "pane/Pointer.hpp"
 #include "pane/Popup.hpp"
@@ -22,6 +23,12 @@
 #include "pane/SettingsDaemonProcess.hpp"
 #include "pane/ShellProcess.hpp"
 #include "pane/Switch.hpp"
+#include "pane/ScreenOffLock.hpp"
+#include "pane/SessionLock.hpp"
+#include "pane/SettingsDaemonProcess.hpp"
+#include "pane/ShellProcess.hpp"
+#include "pane/SleepLock.hpp"
+#include "pane/TestInput.hpp"
 #include "pane/View.hpp"
 #include "pane/Touch.hpp"
 #include "pane/TouchMapper.hpp"
@@ -138,6 +145,17 @@ bool Server::initialize() {
 	// X11 applications are optional: without Xwayland the compositor runs
 	// Wayland clients only.
 	xwayland_ = XwaylandManager::create(*this, xwaylandScaleApps_);
+	sessionLock_ = SessionLock::create(*this);
+	lockscreenProcess_ = LockscreenProcess::create(*this);
+	screenOffLock_ = ScreenOffLock::create(*this);
+	if (!sessionLock_ || !lockscreenProcess_ || !screenOffLock_) {
+		return false;
+	}
+	// Installed before any client connects, as libwayland requires.
+	wl_display_set_global_filter(display_, &Server::filterGlobal, this);
+	sleepLock_ = SleepLock::create(*this);
+	testInput_ = TestInput::create(*this);
+	updateSeatCapabilities();
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
 	shortcuts_ = std::make_unique<Shortcuts>(*this);
@@ -209,9 +227,17 @@ Server::~Server() {
 	polkitAgent_.reset();
 	settingsDaemon_.reset();
 	shellProcess_.reset();
+	if (lockscreenProcess_) {
+		lockscreenProcess_->stop();
+	}
+	sleepLock_.reset();
 	if (display_) {
 		wl_display_destroy_clients(display_);
 	}
+	testInput_.reset();
+	screenOffLock_.reset();
+	lockscreenProcess_.reset();
+	sessionLock_.reset();
 
 	sessionActiveListener_.disconnect();
 	newOutputListener_.disconnect();
@@ -461,6 +487,14 @@ void Server::updateSeatCapabilities() noexcept {
 	if (!touches_.empty()) {
 		capabilities |= WL_SEAT_CAPABILITY_TOUCH;
 	}
+	// PANE_TEST_INPUT: each wtype/wlrctl run adds and removes its own
+	// virtual device. If the capability came and went with it, clients would
+	// bind wl_keyboard/wl_pointer only after the first event was sent and
+	// lose it, so the test session keeps both capabilities all the time.
+	if (testInput_) {
+		capabilities |= WL_SEAT_CAPABILITY_POINTER |
+			WL_SEAT_CAPABILITY_KEYBOARD;
+	}
 	wlr_seat_set_capabilities(seat_, capabilities);
 }
 
@@ -476,7 +510,13 @@ void Server::focusSurface(wlr_surface* surface) {
 			return;
 		}
 	}
-	if (wlr_surface* exclusive = exclusiveKeyboardSurface();
+	if (sessionLocked()) {
+		// Any lock surface may take focus (one per monitor; the user types
+		// on the one they touched), nothing else may.
+		if (!sessionLock_->ownsSurface(root)) {
+			return;
+		}
+	} else if (wlr_surface* exclusive = exclusiveKeyboardSurface();
 		exclusive && root != exclusive) {
 		return;
 	}
@@ -534,6 +574,9 @@ View* Server::viewForSurface(wlr_surface* surface) const noexcept {
 }
 
 wlr_surface* Server::exclusiveKeyboardSurface() const noexcept {
+	if (sessionLocked()) {
+		return sessionLock_->focusSurface();
+	}
 	for (const auto& item : layerSurfaces_) {
 		const wlr_layer_surface_v1* layer = item->surface();
 		if (!layer || !item->mapped()) {
@@ -550,6 +593,10 @@ wlr_surface* Server::exclusiveKeyboardSurface() const noexcept {
 }
 
 void Server::focusNext(View* current) {
+	if (sessionLocked()) {
+		focusSurface(sessionLock_->focusSurface());
+		return;
+	}
 	bool afterCurrent = current == nullptr;
 	for (const auto& view : views_) {
 		if (afterCurrent && view.get() != current && view->mapped()) {
@@ -757,6 +804,9 @@ void Server::emitOutputChanged(const std::string& name) {
 
 void Server::removeOutput(Output& output) {
 	eraseOwned(outputs_, output);
+	if (sessionLock_) {
+		sessionLock_->outputsChanged();
+	}
 	touchMapper_->refresh();
 	emitOutputsChanged();
 }
@@ -861,6 +911,9 @@ void Server::handleOutputLayoutChange(wl_listener* listener, void*) {
 	auto& server = SignalListener::owner<Server>(listener);
 	for (const auto& surface : server.layerSurfaces_) surface->configure();
 	server.refreshViewLayouts();
+	if (server.sessionLock_) {
+		server.sessionLock_->outputsChanged();
+	}
 }
 
 void Server::handleSessionActive(wl_listener* listener, void* data) {
@@ -893,7 +946,11 @@ void Server::handleNewOutput(wl_listener* listener, void* data) {
 
 void Server::handleNewInput(wl_listener* listener, void* data) {
 	auto& server = SignalListener::owner<Server>(listener);
-	auto* device = static_cast<wlr_input_device*>(data);
+	server.addInputDevice(static_cast<wlr_input_device*>(data));
+}
+
+void Server::addInputDevice(wlr_input_device* device) {
+	Server& server = *this;
 	if (device->type == WLR_INPUT_DEVICE_KEYBOARD) {
 		auto keyboard = Keyboard::create(server, device);
 		if (keyboard) {
@@ -960,6 +1017,143 @@ void Server::handleRequestSelection(wl_listener* listener, void* data) {
 	auto& server = SignalListener::owner<Server>(listener);
 	auto* event = static_cast<wlr_seat_request_set_selection_event*>(data);
 	wlr_seat_set_selection(server.seat_, event->source, event->serial);
+}
+
+bool Server::filterGlobal(const wl_client* client, const wl_global* global,
+	void* data) {
+	const auto& server = *static_cast<const Server*>(data);
+	return !server.sessionLock_ ||
+		server.sessionLock_->allowsGlobal(client, global);
+}
+
+void Server::lockSession() {
+	sessionLock_->lock();
+	if (!lockscreenProcess_->start()) {
+		// The black covers stay; LockscreenProcess retries while locked.
+		wlr_log(WLR_ERROR, "pane-lockscreen did not start; retrying");
+		lockscreenExited();
+	}
+}
+
+bool Server::sessionLocked() const noexcept {
+	return sessionLock_ && sessionLock_->locked();
+}
+
+bool Server::lockShown() const noexcept {
+	return sessionLock_ && sessionLock_->lockShown();
+}
+
+wl_client* Server::lockscreenClient() const noexcept {
+	return lockscreenProcess_ ? lockscreenProcess_->client() : nullptr;
+}
+
+void Server::lockscreenExited() {
+	if (sessionLock_) {
+		sessionLock_->clientGone();
+	}
+	if (sessionLocked() && lockscreenProcess_) {
+		lockscreenProcess_->restartLater();
+	}
+}
+
+void Server::lockscreenAttached() {
+	if (lockscreenProcess_) {
+		lockscreenProcess_->attached();
+	}
+}
+
+void Server::lockscreenDetached() {
+	if (lockscreenProcess_) {
+		lockscreenProcess_->detached();
+	}
+}
+
+void Server::lockscreenWorking() {
+	if (lockscreenProcess_) {
+		lockscreenProcess_->working();
+	}
+}
+
+void Server::sessionUnlocked() {
+	if (lockscreenProcess_) {
+		lockscreenProcess_->retire();
+	}
+}
+
+void Server::emitLockedChanged() {
+	if (displayDbus_) {
+		displayDbus_->emitLockedChanged(sessionLocked());
+	}
+}
+
+void Server::emitLockShown() {
+	if (sleepLock_) {
+		sleepLock_->lockShown();
+	}
+}
+
+void Server::restoreFocusAfterUnlock(wlr_surface* previous) {
+	if (wlr_surface* exclusive = exclusiveKeyboardSurface()) {
+		focusSurface(exclusive);
+		return;
+	}
+	if (View* view = viewForSurface(previous); view && view->mapped()) {
+		view->focus(view->toplevel()->base->surface);
+		return;
+	}
+	if (previous) {
+		focusSurface(previous);
+		return;
+	}
+	focusNext(nullptr);
+}
+
+void Server::lockAfterScreenOff(bool& enabled,
+	std::uint32_t& delaySeconds) const {
+	enabled = screenOffLock_->enabled();
+	delaySeconds = screenOffLock_->delaySeconds();
+}
+
+void Server::setLockAfterScreenOff(bool enabled, std::uint32_t delaySeconds) {
+	screenOffLock_->configure(enabled, delaySeconds);
+}
+
+void Server::screenOffChanged(bool off) {
+	if (screenOffLock_) {
+		screenOffLock_->screenOffChanged(off);
+	}
+}
+
+std::vector<wlr_output*> Server::layoutOutputs() const {
+	std::vector<wlr_output*> result;
+	for (const auto& output : outputs_) {
+		wlr_output* wlrOutput = output->wlrOutput();
+		if (wlrOutput && wlr_output_layout_get(outputLayout_, wlrOutput)) {
+			result.push_back(wlrOutput);
+		}
+	}
+	return result;
+}
+
+void Server::scheduleFrames() {
+	for (const auto& output : outputs_) {
+		if (wlr_output* wlrOutput = output->wlrOutput();
+			wlrOutput && wlrOutput->enabled) {
+			wlr_output_schedule_frame(wlrOutput);
+		}
+	}
+}
+
+void Server::outputFramed(wlr_output* output) {
+	if (sessionLock_) {
+		sessionLock_->outputFramed(output);
+	}
+}
+
+void Server::cancelAllTouches() {
+	for (const auto& touch : touches_) {
+		touch->cancelAll();
+	}
 }
 
 int Server::handleTerminateSignal(int signalNumber, void* data) {
