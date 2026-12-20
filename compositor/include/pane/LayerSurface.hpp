@@ -1,7 +1,6 @@
 #pragma once
 
 #include "pane/SignalListener.hpp"
-#include "pane/Wlroots.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -28,8 +27,10 @@ public:
 		return layerSurface_;
 	}
 	[[nodiscard]] bool owns(wlr_surface* surface) const noexcept;
+	// True between the map and unmap events. Kept here so that it is
+	// already false while the unmap handler moves keyboard focus away.
 	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
-	void configure(const wlr_box& fullArea, wlr_box& usableArea);
+	void configure();
 
 private:
 	LayerSurface(Server& server, wlr_layer_surface_v1* layerSurface) noexcept;
@@ -39,6 +40,7 @@ private:
 	static void handleMap(wl_listener* listener, void* data);
 	static void handleUnmap(wl_listener* listener, void* data);
 	static void handleDestroy(wl_listener* listener, void* data);
+	static void handleOutputDestroy(wl_listener* listener, void* data);
 
 	struct ConfigureSnapshot {
 		std::uint32_t desiredWidth{};
@@ -50,17 +52,13 @@ private:
 		int areaY{};
 		int areaWidth{};
 		int areaHeight{};
-		int usableX{};
-		int usableY{};
-		int usableWidth{};
-		int usableHeight{};
 		bool operator==(const ConfigureSnapshot&) const = default;
 	};
 
 	Server& server_;
 	wlr_layer_surface_v1* layerSurface_{};
 	wlr_scene_layer_surface_v1* sceneLayerSurface_{};
-	bool mapped_{};
+	bool mapped_{false};
 	// Inputs of the last configure already traced. Empty until the first
 	// configure, so the trace fires once at startup and then only on change.
 	std::optional<ConfigureSnapshot> lastTraced_{};
@@ -68,6 +66,9 @@ private:
 	SignalListener mapListener_;
 	SignalListener unmapListener_;
 	SignalListener destroyListener_;
+	// The layer surface keeps a raw wlr_output pointer; it must be closed
+	// before that output goes away (e.g. on a VT switch).
+	SignalListener outputDestroyListener_;
 };
 
 } // namespace pane

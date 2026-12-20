@@ -1,0 +1,31 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <string_view>
+
+namespace pane {
+
+// Main colour of the colour scheme (requirement 23): purple by default,
+// blue as the alternative. The settings daemon pushes the stored choice
+// through org.pane.Compositor.Shell SetMainColor.
+enum class MainColor { Purple, Blue };
+
+// Dark (default) or light scheme, pushed through SetColorScheme.
+enum class ColorScheme { Dark, Light };
+
+// "purple" or "blue"; anything else is not a main colour.
+[[nodiscard]] std::optional<MainColor> mainColorFromName(std::string_view name) noexcept;
+
+// "dark" or "light"; anything else is not a colour scheme.
+[[nodiscard]] std::optional<ColorScheme> colorSchemeFromName(std::string_view name) noexcept;
+
+// Colours of the maximize preview in the main colour. wlroots scene
+// colours are premultiplied by alpha: every channel is at most alpha.
+struct PreviewColors {
+	std::array<float, 4> fill;
+	std::array<float, 4> border;
+};
+[[nodiscard]] PreviewColors previewColors(MainColor color, ColorScheme scheme) noexcept;
+
+} // namespace pane

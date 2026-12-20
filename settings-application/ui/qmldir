@@ -1,0 +1,4 @@
+# Directory imports (tests use import "../ui") need this to see the
+# Theme singleton (a link to shell/ui/Theme.qml, the one colour source);
+# the built module declares it in CMakeLists.txt.
+singleton Theme 1.0 Theme.qml

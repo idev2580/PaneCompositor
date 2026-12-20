@@ -22,7 +22,6 @@ void Pointer::handleDestroy(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& pointer = SignalListener::owner<Pointer>(listener);
 	Server& server = pointer.server_;
-	pointer.device_ = nullptr;
 	server.removePointer(pointer);
 }
 

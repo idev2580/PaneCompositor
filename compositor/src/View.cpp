@@ -1,181 +1,103 @@
 #include "pane/View.hpp"
-
-#include "pane/Cursor.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
 
 namespace pane {
 
-View::View(Server& server, wlr_xdg_toplevel* toplevel) noexcept
-	: server_{server}, toplevel_{toplevel},
-	  mapListener_{this, &View::handleMap},
-	  unmapListener_{this, &View::handleUnmap},
-	  commitListener_{this, &View::handleCommit},
-	  destroyListener_{this, &View::handleDestroy},
-	  requestMoveListener_{this, &View::handleRequestMove},
-	  requestResizeListener_{this, &View::handleRequestResize},
-	  requestMaximizeListener_{this, &View::handleRequestMaximize},
-	  requestFullscreenListener_{this, &View::handleRequestFullscreen},
-	  requestMinimizeListener_{this, &View::handleRequestMinimize} {}
-
-std::unique_ptr<View> View::create(Server& server,
-		wlr_xdg_toplevel* toplevel) {
-	auto view = std::unique_ptr<View>{new View{server, toplevel}};
-	return view->initialize() ? std::move(view) : nullptr;
+double View::snapLeftFraction(SnapSide side) const noexcept {
+	if (side == SnapSide::Left) return snapFraction_;
+	if (snapPartner_ && snapPartner_->snap_ == SnapSide::Left) {
+		return snapPartner_->snapFraction_;
+	}
+	return 1.0 - snapFraction_;
 }
 
-bool View::initialize() {
-	sceneTree_ = wlr_scene_xdg_surface_create(server_.viewTree(),
-		toplevel_->base);
-	if (!sceneTree_) {
-		return false;
+View* View::findSnapPartner(wlr_output* output, SnapSide side) const {
+	// The topmost window snapped to the other half of the same output.
+	const SnapSide other = oppositeSide(side);
+	for (View* view : snapServer().stackedViews()) {
+		if (view == this || !view->mapped() || view->minimized()) continue;
+		if (view->configuredSnap_ == other && view->layoutOutput() == output) {
+			return view;
+		}
 	}
-	sceneTree_->node.data = this;
-	wlr_scene_node_set_enabled(&sceneTree_->node, false);
-
-	mapListener_.connect(toplevel_->base->surface->events.map);
-	unmapListener_.connect(toplevel_->base->surface->events.unmap);
-	commitListener_.connect(toplevel_->base->surface->events.commit);
-	destroyListener_.connect(toplevel_->events.destroy);
-	requestMoveListener_.connect(toplevel_->events.request_move);
-	requestResizeListener_.connect(toplevel_->events.request_resize);
-	requestMaximizeListener_.connect(toplevel_->events.request_maximize);
-	requestFullscreenListener_.connect(toplevel_->events.request_fullscreen);
-	requestMinimizeListener_.connect(toplevel_->events.request_minimize);
-	return true;
+	return nullptr;
 }
 
-View::~View() {
-	mapListener_.disconnect();
-	unmapListener_.disconnect();
-	commitListener_.disconnect();
-	destroyListener_.disconnect();
-	requestMoveListener_.disconnect();
-	requestResizeListener_.disconnect();
-	requestMaximizeListener_.disconnect();
-	requestFullscreenListener_.disconnect();
-	requestMinimizeListener_.disconnect();
-	if (sceneTree_) {
-		wlr_scene_node_destroy(&sceneTree_->node);
-		sceneTree_ = nullptr;
+wlr_box View::snapArea(wlr_output* output, SnapSide side) const {
+	wlr_box area = snapServer().placementArea(output);
+	double leftFraction = 0.5;
+	if (const View* partner = findSnapPartner(output, side)) {
+		const View* left = side == SnapSide::Left ? this : partner;
+		const View* right = side == SnapSide::Right ? this : partner;
+		const double partnerLeft = side == SnapSide::Left ?
+			1.0 - partner->snapFraction_ : partner->snapFraction_;
+		leftFraction = splitFractionAt(area.x, area.width,
+			area.x + area.width * partnerLeft, left->minimumWidth(),
+			right->minimumWidth());
 	}
+	const SnapSpan span = snapSpan(area.x, area.width, side, leftFraction);
+	area.x = span.x;
+	area.width = span.width;
+	return area;
 }
 
-void View::focus(wlr_surface* surface) {
-	if (!mapped_) {
-		return;
+void View::snap(wlr_output* output, SnapSide side) {
+	if (!mapped() || fullscreenScheduled()) return;
+	View* partner = findSnapPartner(output, side);
+	unpairSnap();
+	prepareSnap();
+	snap_ = side;
+	snapFraction_ = 0.5;
+	if (partner) {
+		// The partner keeps its width and this view takes the rest, unless
+		// the rest is narrower than this view's minimum.
+		partner->unpairSnap();
+		partner->snapPartner_ = this;
+		snapPartner_ = partner;
+		const wlr_box area = snapServer().placementArea(output);
+		const View* left = side == SnapSide::Left ? this : partner;
+		const View* right = side == SnapSide::Right ? this : partner;
+		// The partner holds the other side: its own share gives the split.
+		const double partnerLeft = side == SnapSide::Left ?
+			1.0 - partner->snapFraction_ : partner->snapFraction_;
+		const double leftFraction = splitFractionAt(area.x, area.width,
+			area.x + area.width * partnerLeft, left->minimumWidth(),
+			right->minimumWidth());
+		const double ownFraction =
+			side == SnapSide::Left ? leftFraction : 1.0 - leftFraction;
+		snapFraction_ = ownFraction;
+		partner->snapFraction_ = 1.0 - ownFraction;
 	}
-	wlr_surface* previous = server_.seat()->keyboard_state.focused_surface;
-	if (previous == surface) {
-		wlr_scene_node_raise_to_top(&sceneTree_->node);
-		return;
-	}
-	if (View* previousView = server_.viewForSurface(previous)) {
-		wlr_xdg_toplevel_set_activated(previousView->toplevel(), false);
-	}
-	wlr_scene_node_raise_to_top(&sceneTree_->node);
-	wlr_xdg_toplevel_set_activated(toplevel_, true);
-
-	if (wlr_keyboard* keyboard = wlr_seat_get_keyboard(server_.seat())) {
-		wlr_seat_keyboard_notify_enter(server_.seat(), surface,
-			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
-	} else {
-		wlr_keyboard_modifiers modifiers{};
-		wlr_seat_keyboard_notify_enter(server_.seat(), surface, nullptr, 0,
-			&modifiers);
-	}
+	applySnap(true, output);
+	if (partner) partner->applySnap(false, output);
 }
 
-void View::close() {
-	if (toplevel_) {
-		wlr_xdg_toplevel_send_close(toplevel_);
-	}
+void View::resizeSnap(double edgeX) {
+	if (!mapped() || !configuredSnap_) return;
+	wlr_output* output = layoutOutput();
+	if (!output) return;
+	const wlr_box area = snapServer().placementArea(output);
+	const SnapSide side = *configuredSnap_;
+	View* partner = snapPartner_ && snapPartner_->configuredSnap_ ==
+		oppositeSide(side) && snapPartner_->layoutOutput() == output ?
+		snapPartner_ : nullptr;
+	View* left = side == SnapSide::Left ? this : partner;
+	View* right = side == SnapSide::Right ? this : partner;
+	const double leftFraction = splitFractionAt(area.x, area.width, edgeX,
+		left ? left->minimumWidth() : 0, right ? right->minimumWidth() : 0);
+	if (left) left->snapFraction_ = leftFraction;
+	if (right) right->snapFraction_ = 1.0 - leftFraction;
+	keepGrab_ = true;
+	applySnap(false, output);
+	keepGrab_ = false;
+	if (partner) partner->applySnap(false, output);
 }
 
-void View::handleMap(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
-	view.mapped_ = true;
-	wlr_scene_node_set_enabled(&view.sceneTree_->node, true);
-	view.server_.placeView(view);
-	view.focus(view.toplevel_->base->surface);
-}
-
-void View::handleUnmap(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
-	view.mapped_ = false;
-	wlr_scene_node_set_enabled(&view.sceneTree_->node, false);
-	if (view.server_.cursor().grabbedView() == &view) {
-		view.server_.cursor().cancelInteractive();
-	}
-	if (view.server_.seat()->keyboard_state.focused_surface ==
-			view.toplevel_->base->surface) {
-		view.server_.focusNext(&view);
-	}
-}
-
-void View::handleCommit(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
-	if (!view.toplevel_->base->initial_commit) {
-		return;
-	}
-	wlr_xdg_toplevel_set_wm_capabilities(view.toplevel_,
-		WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE |
-		WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN);
-	wlr_xdg_toplevel_set_size(view.toplevel_, 0, 0);
-}
-
-void View::handleDestroy(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
-	Server& server = view.server_;
-	if (server.cursor().grabbedView() == &view) {
-		server.cursor().cancelInteractive();
-	}
-	// wlr_scene_xdg_surface owns and destroys its tree with the XDG surface.
-	view.sceneTree_ = nullptr;
-	view.toplevel_ = nullptr;
-	server.removeView(view);
-}
-
-void View::handleRequestMove(wl_listener* listener, void* data) {
-	auto& view = SignalListener::owner<View>(listener);
-	auto* event = static_cast<wlr_xdg_toplevel_move_event*>(data);
-	if (event->seat == view.server_.seat()->pointer_state.focused_client) {
-		view.server_.cursor().beginInteractive(view, CursorMode::Move, 0);
-	}
-}
-
-void View::handleRequestResize(wl_listener* listener, void* data) {
-	auto& view = SignalListener::owner<View>(listener);
-	auto* event = static_cast<wlr_xdg_toplevel_resize_event*>(data);
-	if (event->seat == view.server_.seat()->pointer_state.focused_client) {
-		view.server_.cursor().beginInteractive(view, CursorMode::Resize,
-			event->edges);
-	}
-}
-
-void View::handleRequestMaximize(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
-	wlr_xdg_toplevel_set_maximized(view.toplevel_,
-		view.toplevel_->requested.maximized);
-}
-
-void View::handleRequestFullscreen(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
-	wlr_xdg_toplevel_set_fullscreen(view.toplevel_,
-		view.toplevel_->requested.fullscreen);
-}
-
-void View::handleRequestMinimize(wl_listener* listener, void* data) {
-	static_cast<void>(data);
-	auto& view = SignalListener::owner<View>(listener);
-	// Minimize isn't advertised yet; acknowledge policy with an unchanged state.
-	wlr_xdg_toplevel_set_suspended(view.toplevel_, false);
+void View::unpairSnap() noexcept {
+	if (!snapPartner_) return;
+	if (snapPartner_->snapPartner_ == this) snapPartner_->snapPartner_ = nullptr;
+	snapPartner_ = nullptr;
 }
 
 } // namespace pane

@@ -1,0 +1,43 @@
+#pragma once
+
+#include <QObject>
+#include <QVariantMap>
+
+class QDBusInterface;
+
+namespace pane::daemon {
+
+// Blocking client for org.pane.Compositor.Inputs on the session bus.
+// All calls run on the caller's thread; the compositor answers from its
+// own main loop, so calls return quickly under normal conditions.
+class InputClient : public QObject {
+	Q_OBJECT
+
+public:
+	explicit InputClient(QObject* parent = nullptr);
+
+	void subscribe();
+
+	bool tapToClick(bool* ok = nullptr);
+	bool setTapToClick(bool enabled);
+	QString virtualKeyboard(bool* ok = nullptr);
+	bool setVirtualKeyboard(const QString& desktopPath);
+	QString oskMode(bool* ok = nullptr);
+	bool setOskMode(const QString& mode);
+	bool hasPhysicalKeyboard(bool* ok = nullptr);
+	QVariantMap keyRemaps(bool* ok = nullptr);
+	bool setKeyRemaps(const QVariantMap& remaps);
+
+signals:
+	void tapToClickChanged();
+	void virtualKeyboardChanged();
+	void oskModeChanged();
+	void hasPhysicalKeyboardChanged(bool present);
+	void keyRemapsChanged();
+	void mediaKeyPressed(const QString& action);
+
+private:
+	QDBusInterface* iface_{nullptr};
+};
+
+} // namespace pane::daemon

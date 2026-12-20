@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(PaneCompositor VERSION 0.1.0 LANGUAGES CXX)
+project(PaneCompositor VERSION 0.1.0 LANGUAGES C CXX)
 
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
@@ -8,6 +8,41 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.20)
 pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
+pkg_check_modules(SYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
+pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
+pkg_check_modules(LIBUDEV REQUIRED IMPORTED_TARGET libudev)
+pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
+# XWayland support: wlroots' Xwayland header includes the xcb headers, and the
+# compositor draws X11 title bars with cairo and pango.
+pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb xcb-ewmh xcb-icccm)
+pkg_check_modules(PANGOCAIRO REQUIRED IMPORTED_TARGET cairo pangocairo)
+# XwaylandSceneSurface builds pixman regions itself.
+pkg_check_modules(PIXMAN REQUIRED IMPORTED_TARGET pixman-1)
+pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
+pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
+pkg_check_modules(WAYLAND_SCANNER REQUIRED wayland-scanner)
+pkg_get_variable(WAYLAND_SCANNER_BIN wayland-scanner wayland_scanner)
+
+# Xwayland gets its own xdg-output global (XwaylandOutputs), so the
+# compositor needs the protocol's server header and interface code.
+set(PROTOCOL_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/protocols")
+file(MAKE_DIRECTORY "${PROTOCOL_OUTPUT_DIR}")
+set(XDG_OUTPUT_XML
+    "${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml")
+add_custom_command(
+    OUTPUT "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.h"
+    COMMAND "${WAYLAND_SCANNER_BIN}" server-header "${XDG_OUTPUT_XML}"
+        "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.h"
+    DEPENDS "${XDG_OUTPUT_XML}"
+    VERBATIM
+)
+add_custom_command(
+    OUTPUT "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.c"
+    COMMAND "${WAYLAND_SCANNER_BIN}" private-code "${XDG_OUTPUT_XML}"
+        "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.c"
+    DEPENDS "${XDG_OUTPUT_XML}"
+    VERBATIM
+)
 
 # wlroots 0.20 exposes a handful of C99 `array[static N]` declarations in two
 # public headers. They have pointer ABI in C but aren't valid C++ syntax. Create
@@ -21,6 +56,11 @@ foreach(include_dir IN LISTS WLROOTS_INCLUDE_DIRS)
 endforeach()
 if(NOT WLROOTS_HEADER_ROOT)
     message(FATAL_ERROR "Could not locate wlroots public headers")
+endif()
+
+if(NOT EXISTS "${WLROOTS_HEADER_ROOT}/wlr/xwayland/xwayland.h")
+    message(FATAL_ERROR "wlroots was built without Xwayland support "
+        "(wlr/xwayland/xwayland.h is missing)")
 endif()
 
 set(WLROOTS_CXX_COMPAT_DIR "${CMAKE_CURRENT_BINARY_DIR}/wlroots-cxx-compat")
@@ -43,7 +83,9 @@ enum zwlr_layer_surface_v1_keyboard_interactivity {\n
 foreach(header IN ITEMS
         wlr/render/color.h
         wlr/types/wlr_scene.h
-        wlr/types/wlr_layer_shell_v1.h)
+        wlr/types/wlr_layer_shell_v1.h
+        wlr/types/wlr_input_method_v2.h
+        wlr/xwayland/xwayland.h)
     get_filename_component(header_dir "${header}" DIRECTORY)
     file(MAKE_DIRECTORY "${WLROOTS_CXX_COMPAT_DIR}/${header_dir}")
     file(READ "${WLROOTS_HEADER_ROOT}/${header}" header_contents)
@@ -51,29 +93,98 @@ foreach(header IN ITEMS
         header_contents "${header_contents}")
     string(REPLACE "char *namespace;" "char *namespace_;"
         header_contents "${header_contents}")
+    # wlr_xwayland_surface's WM_CLASS field is named after a C++ keyword.
+    string(REPLACE "char *class;" "char *class_;"
+        header_contents "${header_contents}")
+    # wlr_input_method_v2_state names its delete-surrounding-text field `delete`.
+    string(REPLACE "delete;" "delete_;"
+        header_contents "${header_contents}")
     file(WRITE "${WLROOTS_CXX_COMPAT_DIR}/${header}" "${header_contents}")
 endforeach()
 
 add_executable(pane-compositor
     src/main.cpp
     src/Server.cpp
+    src/SessionLock.cpp
+    src/SessionDbus.cpp
+    src/LockscreenProcess.cpp
+    src/ScreenOffLock.cpp
+    src/SleepLock.cpp
+    src/TestInput.cpp
     src/Output.cpp
     src/View.cpp
+    src/XdgView.cpp
+    src/Popup.cpp
+    src/ForeignToplevel.cpp
     src/Cursor.cpp
+    src/SnapGesture.cpp
+    src/SnapLayout.cpp
+    src/MaximizePreview.cpp
+    src/MainColor.cpp
+    src/WindowRestoreAnimation.cpp
+    src/Touch.cpp
+    src/TouchId.cpp
+    src/TouchMapping.cpp
+    src/TouchMapper.cpp
+    src/PointerGestures.cpp
     src/Pointer.cpp
+    src/CursorShapeFallbacks.cpp
+    src/InputManager.cpp
+    src/InputDbus.cpp
+    src/DesktopExec.cpp
+    src/InputMethodProcess.cpp
+    src/InputMethodPopup.cpp
+    src/InputMethodRelay.cpp
+    src/OskPolicy.cpp
+    src/OskProcess.cpp
+    src/TouchPressRing.cpp
+    src/TouchPointTracker.cpp
+    src/KeymapBuilder.cpp
     src/Keyboard.cpp
     src/LayerSurface.cpp
+    src/DisplayModes.cpp
+    src/DisplayConfigWire.cpp
+    src/ChildProcess.cpp
     src/ShellProcess.cpp
-    src/Placement.cpp
+    src/SettingsDaemonProcess.cpp
+    src/PolkitAgentProcess.cpp
+    src/DisplayDbus.cpp
+    src/WindowsDbus.cpp
+    src/BusWait.cpp
+    src/ShellDbus.cpp
+    src/CairoBuffer.cpp
+    src/SceneSurfaceOrigin.cpp
+    src/XwaylandManager.cpp
+    src/XwaylandOutputs.cpp
+    src/XwaylandSceneSurface.cpp
+    src/XwaylandTitleBar.cpp
+    src/XwaylandUnmanaged.cpp
+    src/XwaylandView.cpp
+    "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.h"
+    "${PROTOCOL_OUTPUT_DIR}/xdg-output-unstable-v1-protocol.c"
+    src/ShortcutKey.cpp
+    src/ShortcutTable.cpp
+    src/ShortcutActions.cpp
+    src/Shortcuts.cpp
+    src/ShortcutDbus.cpp
+    src/ScreenshotDbus.cpp
+    src/ScreenshotPath.cpp
+    src/GrimCapture.cpp
+    src/ScreencopyAccess.cpp
+    src/PowerAction.cpp
+    src/LogindInhibitor.cpp
+    src/PowerManager.cpp
+    src/PowerDbus.cpp
+    src/Switch.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
 set_target_properties(pane-compositor PROPERTIES
     CXX_EXTENSIONS OFF
     CXX_STANDARD_REQUIRED ON
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
 )
-target_compile_definitions(pane-compositor PRIVATE WLR_USE_UNSTABLE)
+target_compile_definitions(pane-compositor PRIVATE WLR_USE_UNSTABLE
+    PANE_INSTALL_BINDIR="${CMAKE_INSTALL_FULL_BINDIR}")
 target_compile_options(pane-compositor PRIVATE
     -Wall
     -Wextra
@@ -84,38 +195,152 @@ target_compile_options(pane-compositor PRIVATE
 target_include_directories(pane-compositor SYSTEM BEFORE PRIVATE
     "${WLROOTS_CXX_COMPAT_DIR}"
 )
-target_include_directories(pane-compositor PRIVATE include)
+target_include_directories(pane-compositor PRIVATE include
+    "${PROTOCOL_OUTPUT_DIR}")
 target_link_libraries(pane-compositor PRIVATE
     PkgConfig::WLROOTS
+    PkgConfig::XCB
+    PkgConfig::PANGOCAIRO
+    PkgConfig::PIXMAN
     PkgConfig::WAYLAND_SERVER
     PkgConfig::XKBCOMMON
+    PkgConfig::SYSTEMD
+    PkgConfig::LIBINPUT
+    PkgConfig::LIBUDEV
+    PkgConfig::GLIB
 )
 
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-include(CTest)
 if(BUILD_TESTING)
-    add_executable(test-placement
-        tests/test_placement.cpp
-        src/Placement.cpp
-    )
-    target_compile_features(test-placement PRIVATE cxx_std_20)
-    set_target_properties(test-placement PROPERTIES
-        CXX_EXTENSIONS OFF
-        CXX_STANDARD_REQUIRED ON
-    )
-    target_compile_definitions(test-placement PRIVATE WLR_USE_UNSTABLE)
-    target_compile_options(test-placement PRIVATE
-        -Wall
-        -Wextra
-        -Wpedantic
-        -Wshadow
-        -Wconversion
-    )
-    target_include_directories(test-placement SYSTEM BEFORE PRIVATE
+    add_executable(pane-snap-gesture-test
+        tests/SnapGestureTest.cpp src/SnapGesture.cpp)
+    target_compile_features(pane-snap-gesture-test PRIVATE cxx_std_20)
+    target_include_directories(pane-snap-gesture-test PRIVATE include)
+    add_test(NAME pane-snap-gesture COMMAND pane-snap-gesture-test)
+
+    add_executable(pane-snap-layout-test
+        tests/SnapLayoutTest.cpp src/SnapLayout.cpp)
+    target_compile_features(pane-snap-layout-test PRIVATE cxx_std_20)
+    target_include_directories(pane-snap-layout-test PRIVATE include)
+    add_test(NAME pane-snap-layout COMMAND pane-snap-layout-test)
+
+    add_executable(pane-display-modes-test
+        tests/DisplayModesTest.cpp src/DisplayModes.cpp)
+    target_compile_features(pane-display-modes-test PRIVATE cxx_std_20)
+    target_compile_definitions(pane-display-modes-test PRIVATE WLR_USE_UNSTABLE)
+    target_include_directories(pane-display-modes-test PRIVATE include)
+    target_include_directories(pane-display-modes-test SYSTEM BEFORE PRIVATE
         "${WLROOTS_CXX_COMPAT_DIR}"
     )
-    target_include_directories(test-placement PRIVATE include)
-    target_link_libraries(test-placement PRIVATE PkgConfig::WLROOTS)
-    add_test(NAME placement COMMAND test-placement)
+    target_link_libraries(pane-display-modes-test PRIVATE PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER)
+    add_test(NAME pane-display-modes COMMAND pane-display-modes-test)
+
+    add_executable(pane-display-config-wire-test
+        tests/DisplayConfigWireTest.cpp src/DisplayConfigWire.cpp)
+    target_compile_features(pane-display-config-wire-test PRIVATE cxx_std_20)
+    target_include_directories(pane-display-config-wire-test PRIVATE include)
+    target_link_libraries(pane-display-config-wire-test PRIVATE
+        PkgConfig::SYSTEMD)
+    add_test(NAME pane-display-config-wire
+        COMMAND pane-display-config-wire-test)
+
+    add_executable(pane-touch-mapping-test
+        tests/TouchMappingTest.cpp src/TouchMapping.cpp)
+    target_compile_features(pane-touch-mapping-test PRIVATE cxx_std_20)
+    target_include_directories(pane-touch-mapping-test PRIVATE include)
+    add_test(NAME pane-touch-mapping COMMAND pane-touch-mapping-test)
+
+    add_executable(pane-touch-id-test
+        tests/TouchIdTest.cpp src/TouchId.cpp)
+    target_compile_features(pane-touch-id-test PRIVATE cxx_std_20)
+    target_compile_definitions(pane-touch-id-test PRIVATE WLR_USE_UNSTABLE)
+    target_include_directories(pane-touch-id-test PRIVATE include)
+    target_include_directories(pane-touch-id-test SYSTEM BEFORE PRIVATE
+        "${WLROOTS_CXX_COMPAT_DIR}"
+    )
+    target_link_libraries(pane-touch-id-test PRIVATE PkgConfig::WLROOTS
+        PkgConfig::LIBINPUT PkgConfig::LIBUDEV)
+    add_test(NAME pane-touch-id COMMAND pane-touch-id-test)
+
+    add_executable(pane-touch-cursor-semantics-test
+        tests/TouchCursorSemanticsTest.cpp)
+    target_compile_features(pane-touch-cursor-semantics-test PRIVATE cxx_std_20)
+    target_compile_definitions(pane-touch-cursor-semantics-test PRIVATE WLR_USE_UNSTABLE)
+    target_include_directories(pane-touch-cursor-semantics-test PRIVATE include)
+    target_include_directories(pane-touch-cursor-semantics-test SYSTEM BEFORE PRIVATE
+        "${WLROOTS_CXX_COMPAT_DIR}"
+    )
+    target_link_libraries(pane-touch-cursor-semantics-test PRIVATE PkgConfig::WLROOTS
+        PkgConfig::WAYLAND_SERVER)
+    add_test(NAME pane-touch-cursor-semantics COMMAND pane-touch-cursor-semantics-test)
+
+    add_executable(pane-touch-press-ring-test
+        tests/TouchPressRingTest.cpp src/TouchPressRing.cpp)
+    target_compile_features(pane-touch-press-ring-test PRIVATE cxx_std_20)
+    target_include_directories(pane-touch-press-ring-test PRIVATE include)
+    add_test(NAME pane-touch-press-ring COMMAND pane-touch-press-ring-test)
+
+    add_executable(pane-main-color-test
+        tests/MainColorTest.cpp src/MainColor.cpp)
+    target_compile_features(pane-main-color-test PRIVATE cxx_std_20)
+    target_include_directories(pane-main-color-test PRIVATE include)
+    add_test(NAME pane-main-color COMMAND pane-main-color-test)
+
+    add_executable(pane-bus-wait-test
+        tests/BusWaitTest.cpp src/BusWait.cpp)
+    target_compile_features(pane-bus-wait-test PRIVATE cxx_std_20)
+    target_include_directories(pane-bus-wait-test PRIVATE include)
+    target_link_libraries(pane-bus-wait-test PRIVATE PkgConfig::SYSTEMD)
+    add_test(NAME pane-bus-wait COMMAND pane-bus-wait-test)
+
+    add_executable(pane-touch-point-tracker-test
+        tests/TouchPointTrackerTest.cpp src/TouchPointTracker.cpp)
+    target_compile_features(pane-touch-point-tracker-test PRIVATE cxx_std_20)
+    target_include_directories(pane-touch-point-tracker-test PRIVATE include)
+    add_test(NAME pane-touch-point-tracker COMMAND pane-touch-point-tracker-test)
+
+    add_executable(pane-cursor-shape-fallbacks-test
+        tests/CursorShapeFallbacksTest.cpp src/CursorShapeFallbacks.cpp)
+    target_compile_features(pane-cursor-shape-fallbacks-test PRIVATE cxx_std_20)
+    target_include_directories(pane-cursor-shape-fallbacks-test PRIVATE include)
+    add_test(NAME pane-cursor-shape-fallbacks COMMAND pane-cursor-shape-fallbacks-test)
+
+    add_executable(pane-shortcut-table-test
+        tests/ShortcutTableTest.cpp src/ShortcutKey.cpp src/ShortcutTable.cpp)
+    target_compile_features(pane-shortcut-table-test PRIVATE cxx_std_20)
+    target_include_directories(pane-shortcut-table-test PRIVATE include)
+    target_link_libraries(pane-shortcut-table-test PRIVATE PkgConfig::XKBCOMMON)
+    add_test(NAME pane-shortcut-table COMMAND pane-shortcut-table-test)
+    add_executable(pane-screenshot-path-test
+        tests/ScreenshotPathTest.cpp src/ScreenshotPath.cpp)
+    target_compile_features(pane-screenshot-path-test PRIVATE cxx_std_20)
+    target_include_directories(pane-screenshot-path-test PRIVATE include)
+    add_test(NAME pane-screenshot-path COMMAND pane-screenshot-path-test)
+    add_executable(pane-power-action-test
+        tests/PowerActionTest.cpp src/PowerAction.cpp)
+    target_compile_features(pane-power-action-test PRIVATE cxx_std_20)
+    target_include_directories(pane-power-action-test PRIVATE include)
+    add_test(NAME pane-power-action COMMAND pane-power-action-test)
+
+    add_executable(pane-desktop-exec-test
+        tests/DesktopExecTest.cpp src/DesktopExec.cpp)
+    target_compile_features(pane-desktop-exec-test PRIVATE cxx_std_20)
+    target_include_directories(pane-desktop-exec-test PRIVATE include)
+    target_link_libraries(pane-desktop-exec-test PRIVATE PkgConfig::GLIB)
+    add_test(NAME pane-desktop-exec COMMAND pane-desktop-exec-test)
+
+    add_executable(pane-osk-policy-test
+        tests/OskPolicyTest.cpp src/OskPolicy.cpp)
+    target_compile_features(pane-osk-policy-test PRIVATE cxx_std_20)
+    target_include_directories(pane-osk-policy-test PRIVATE include)
+    add_test(NAME pane-osk-policy COMMAND pane-osk-policy-test)
+
+    add_executable(pane-keymap-builder-test
+        tests/KeymapBuilderTest.cpp src/KeymapBuilder.cpp)
+    target_compile_features(pane-keymap-builder-test PRIVATE cxx_std_20)
+    target_include_directories(pane-keymap-builder-test PRIVATE include)
+    target_link_libraries(pane-keymap-builder-test PRIVATE PkgConfig::XKBCOMMON)
+    add_test(NAME pane-keymap-builder COMMAND pane-keymap-builder-test)
 endif()

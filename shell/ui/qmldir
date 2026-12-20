@@ -1,0 +1,3 @@
+# Directory imports (tests use import "../ui") need this to see the
+# Theme singleton; the built PaneShell module declares it in CMakeLists.txt.
+singleton Theme 1.0 Theme.qml

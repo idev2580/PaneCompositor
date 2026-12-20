@@ -1,0 +1,5 @@
+#%PAM-1.0
+# PAM configuration for pane-lockscreen (PaneCompositor lock screen).
+# It only checks the user's password; account and session are untouched.
+auth     include  common-auth
+account  include  common-account

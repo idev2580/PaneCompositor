@@ -1,90 +1,113 @@
 cmake_minimum_required(VERSION 3.24)
-
 project(PaneShell VERSION 0.1.0 LANGUAGES C CXX)
-
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
-find_program(BLUEPRINT_COMPILER blueprint-compiler REQUIRED)
-find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
-
-pkg_check_modules(GTKMM REQUIRED IMPORTED_TARGET gtkmm-4.0)
-pkg_check_modules(GTK4_LAYER_SHELL REQUIRED IMPORTED_TARGET gtk4-layer-shell-0)
-
-set(BLUEPRINT_NAMES
-    top-bar
-    clock-widget
-    launcher-panel
-    control-panel
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 WaylandClient DBus)
+find_package(LayerShellQt 6 REQUIRED)
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0 gio-unix-2.0)
+qt_standard_project_setup(REQUIRES 6.8)
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+set(FOREIGN_PROTOCOL "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml")
+add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
+    COMMAND ${WAYLAND_SCANNER} client-header ${FOREIGN_PROTOCOL} "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
+    DEPENDS ${FOREIGN_PROTOCOL} VERBATIM)
+add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
+    COMMAND ${WAYLAND_SCANNER} private-code ${FOREIGN_PROTOCOL} "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
+    DEPENDS ${FOREIGN_PROTOCOL} VERBATIM)
+qt_add_executable(pane-shell
+    src/main.cpp src/ShellApplication.cpp src/ApplicationModel.cpp src/ApplicationSection.cpp src/LayerSurface.cpp
+    src/WindowModel.cpp src/WindowConnection.cpp src/SessionController.cpp
+    src/ShellSettings.cpp src/BarScreens.cpp src/DesktopScreens.cpp src/CompositorWindows.cpp
+    src/CompositorEvents.cpp
+    src/SettingsClient.cpp src/KeyedListModel.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
+    src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp src/BatteryControl.cpp
+    src/NotificationServer.cpp src/OskControl.cpp src/SettingsLauncher.cpp
+    include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
+    "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
+    include/pane/shell/ApplicationModel.hpp
+    include/pane/shell/ShellSettings.hpp include/pane/shell/BarScreens.hpp
+    include/pane/shell/DesktopScreens.hpp
+    include/pane/shell/CompositorWindows.hpp include/pane/shell/CompositorEvents.hpp
+    include/pane/shell/SettingsClient.hpp include/pane/shell/KeyedListModel.hpp
+    include/pane/shell/NetworkControl.hpp
+    include/pane/shell/BluetoothControl.hpp include/pane/shell/RotationControl.hpp
+    include/pane/shell/BrightnessControl.hpp include/pane/shell/AudioControl.hpp
+    include/pane/shell/BatteryControl.hpp include/pane/shell/NotificationServer.hpp
+    include/pane/shell/OskControl.hpp include/pane/shell/SettingsLauncher.hpp
 )
-set(GENERATED_UI_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/ui")
-file(MAKE_DIRECTORY "${GENERATED_UI_DIR}")
-
-set(GENERATED_UI_FILES)
-foreach(name IN LISTS BLUEPRINT_NAMES)
-    set(input "${CMAKE_CURRENT_SOURCE_DIR}/ui/${name}.blp")
-    set(output "${GENERATED_UI_DIR}/${name}.ui")
-    add_custom_command(
-        OUTPUT "${output}"
-        COMMAND "${BLUEPRINT_COMPILER}" compile --output "${output}" "${input}"
-        DEPENDS "${input}"
-        COMMENT "Compiling ${name}.blp"
-        VERBATIM
-    )
-    list(APPEND GENERATED_UI_FILES "${output}")
-endforeach()
-
-set(RESOURCE_C "${CMAKE_CURRENT_BINARY_DIR}/generated/pane-shell-resources.c")
-add_custom_command(
-    OUTPUT "${RESOURCE_C}"
-    COMMAND "${GLIB_COMPILE_RESOURCES}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/resources/pane-shell.gresource.xml"
-        --target=${RESOURCE_C}
-        --generate-source
-        --sourcedir=${GENERATED_UI_DIR}
-        --sourcedir=${CMAKE_CURRENT_SOURCE_DIR}/resources
-    DEPENDS
-        ${GENERATED_UI_FILES}
-        "${CMAKE_CURRENT_SOURCE_DIR}/resources/pane-shell.gresource.xml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/resources/style.css"
-    COMMENT "Generating Pane Shell resources"
-    VERBATIM
+# One colour scheme object shared by every shell QML file (ui/Theme.qml).
+set_source_files_properties(ui/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+qt_add_qml_module(pane-shell
+    URI PaneShell
+    NO_IMPORT_SCAN
+    QML_FILES ui/Main.qml ui/DesktopBackground.qml ui/TopBar.qml ui/ClockWidget.qml
+              ui/LauncherPanel.qml ui/ControlPanel.qml ui/ConnectivityTile.qml ui/PanelWindow.qml
+              ui/Taskbar.qml ui/WindowList.qml ui/WindowListEntry.qml ui/LauncherHeader.qml
+              ui/AppTile.qml ui/FavoritesView.qml ui/AllAppsView.qml
+              ui/CategoryChips.qml ui/LauncherClock.qml ui/PowerMenu.qml ui/AppListEntry.qml
+              ui/FavoriteTile.qml ui/LauncherReveal.qml ui/DismissArea.qml ui/LauncherExitZone.qml ui/LauncherTabs.qml
+              ui/DeviceSlider.qml ui/WifiPage.qml ui/BluetoothPage.qml ui/OskPage.qml ui/WifiStatusIcon.qml
+              ui/MuteIcon.qml ui/BluetoothStatusIcon.qml ui/BatteryIcon.qml
+              ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml
+              ui/Theme.qml
+              ui/WifiPasswordBox.qml ui/WifiNetworkDetails.qml
+              ui/NotificationList.qml ui/AppsIcon.qml ui/GearIcon.qml
+    RESOURCES ui/icons/compositor-icon.svg
 )
-set_source_files_properties("${RESOURCE_C}" PROPERTIES GENERATED TRUE)
-
-add_executable(pane-shell
-    src/main.cpp
-    src/ShellApplication.cpp
-    src/TopBar.cpp
-    src/ClockWidget.cpp
-    src/LauncherPanel.cpp
-    src/ControlPanel.cpp
-    "${RESOURCE_C}"
-)
-
+include("${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/PaneIcons.cmake")
+pane_add_icons(pane-shell)
+target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS PANE_SHELL_VERSION="${PROJECT_VERSION}")
 target_compile_features(pane-shell PRIVATE cxx_std_20)
-set_target_properties(pane-shell PROPERTIES
-    CXX_EXTENSIONS OFF
-    CXX_STANDARD_REQUIRED ON
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
-)
-target_include_directories(pane-shell PRIVATE include)
-target_compile_options(pane-shell PRIVATE
-    $<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic;-Wshadow;-Wconversion>
-)
-# gtk4-layer-shell must precede GTK/Wayland libraries in the final link line.
-target_link_libraries(pane-shell PRIVATE
-    PkgConfig::GTK4_LAYER_SHELL
-    PkgConfig::GTKMM
-)
-
-add_custom_target(pane-shell-ui-lint
-    COMMAND "${BLUEPRINT_COMPILER}" lint
-        "${CMAKE_CURRENT_SOURCE_DIR}/ui/top-bar.blp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/ui/clock-widget.blp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/ui/launcher-panel.blp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/ui/control-panel.blp"
-    COMMENT "Linting Pane Shell Blueprint files"
-    VERBATIM
-)
-
+set_target_properties(pane-shell PROPERTIES CXX_EXTENSIONS OFF)
+target_compile_options(pane-shell PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+target_include_directories(pane-shell PRIVATE include "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(pane-shell PRIVATE Qt6::Quick Qt6::QuickControls2
+    LayerShellQt::Interface PkgConfig::GIO Qt6::WaylandClient Qt6::DBus PkgConfig::WAYLAND_CLIENT)
 install(TARGETS pane-shell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+if(PROJECT_IS_TOP_LEVEL)
+    include(CTest)
+endif()
+if(BUILD_TESTING)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest Test)
+    qt_add_executable(pane-shell-ui-test tests/main.cpp)
+    target_link_libraries(pane-shell-ui-test PRIVATE Qt6::QuickTest)
+    pane_add_icons(pane-shell-ui-test)
+    target_compile_definitions(pane-shell-ui-test PRIVATE
+        QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    qt_add_executable(pane-shell-model-test tests/ApplicationModelTest.cpp
+        src/ApplicationModel.cpp src/ApplicationSection.cpp include/pane/shell/ApplicationModel.hpp)
+    target_include_directories(pane-shell-model-test PRIVATE include)
+    target_compile_definitions(pane-shell-model-test PRIVATE QT_NO_KEYWORDS)
+    target_link_libraries(pane-shell-model-test PRIVATE Qt6::Test PkgConfig::GIO)
+    add_test(NAME pane-shell-model COMMAND pane-shell-model-test)
+    qt_add_executable(pane-shell-keyed-list-test tests/KeyedListModelTest.cpp
+        src/KeyedListModel.cpp include/pane/shell/KeyedListModel.hpp)
+    target_include_directories(pane-shell-keyed-list-test PRIVATE include)
+    target_compile_definitions(pane-shell-keyed-list-test PRIVATE QT_NO_KEYWORDS)
+    target_compile_options(pane-shell-keyed-list-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    target_link_libraries(pane-shell-keyed-list-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-shell-keyed-list COMMAND pane-shell-keyed-list-test)
+    qt_add_executable(pane-shell-notification-server-test tests/NotificationServerTest.cpp
+        src/NotificationServer.cpp include/pane/shell/NotificationServer.hpp
+        src/KeyedListModel.cpp include/pane/shell/KeyedListModel.hpp)
+    target_include_directories(pane-shell-notification-server-test PRIVATE include)
+    target_compile_definitions(pane-shell-notification-server-test PRIVATE QT_NO_KEYWORDS
+        PANE_SHELL_VERSION="${PROJECT_VERSION}")
+    target_compile_options(pane-shell-notification-server-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    target_link_libraries(pane-shell-notification-server-test PRIVATE Qt6::Test Qt6::DBus)
+    add_test(NAME pane-shell-notification-server COMMAND pane-shell-notification-server-test)
+    add_test(NAME pane-shell-ui COMMAND pane-shell-ui-test -platform offscreen)
+    set_tests_properties(pane-shell-ui PROPERTIES ENVIRONMENT "QT_QUICK_BACKEND=software")
+    qt_add_executable(pane-shell-bar-screens-test tests/BarScreensTest.cpp
+        src/BarScreens.cpp src/DesktopScreens.cpp src/ShellSettings.cpp src/CompositorWindows.cpp src/LayerSurface.cpp
+        include/pane/shell/BarScreens.hpp include/pane/shell/DesktopScreens.hpp include/pane/shell/ShellSettings.hpp
+        include/pane/shell/CompositorWindows.hpp include/pane/shell/LayerSurface.hpp)
+    target_include_directories(pane-shell-bar-screens-test PRIVATE include)
+    target_compile_definitions(pane-shell-bar-screens-test PRIVATE QT_NO_KEYWORDS)
+    target_compile_options(pane-shell-bar-screens-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    target_link_libraries(pane-shell-bar-screens-test PRIVATE Qt6::Test Qt6::Gui Qt6::DBus LayerShellQt::Interface)
+    add_test(NAME pane-shell-bar-screens COMMAND pane-shell-bar-screens-test -platform offscreen)
+endif()
