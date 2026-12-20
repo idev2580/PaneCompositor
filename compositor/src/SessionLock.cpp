@@ -13,6 +13,9 @@ namespace pane {
 struct SessionLock::OutputCover {
 	wlr_output* output{};
 	wlr_scene_rect* rect{};
+	// A frame with the lock was committed; the next frame event means the
+	// page flip of that commit is done and the lock is really on screen.
+	bool committed{false};
 	bool framed{false};
 };
 
@@ -34,7 +37,12 @@ struct SessionLock::LockSurface {
 		if (tree) {
 			wlr_scene_node_set_position(&tree->node, box.x, box.y);
 		}
-		if (box.width > 0 && box.height > 0) {
+		// Configure only on a real size change: every configure makes the
+		// client ack and redraw.
+		if (box.width > 0 && box.height > 0 &&
+				(box.width != width || box.height != height)) {
+			width = box.width;
+			height = box.height;
 			wlr_session_lock_surface_v1_configure(lockSurface,
 				static_cast<std::uint32_t>(box.width),
 				static_cast<std::uint32_t>(box.height));
@@ -49,6 +57,8 @@ struct SessionLock::LockSurface {
 					self.lock.server_.seat()->keyboard_state.focused_surface)) {
 			self.lock.focusLockSurface();
 		}
+		// Pointer enter now, so a click works without moving first.
+		self.lock.server_.cursor().refreshFocus();
 	}
 
 	static void handleDestroy(wl_listener* listener, void* data) {
@@ -63,6 +73,8 @@ struct SessionLock::LockSurface {
 	// the lock surface role removes what was drawn even if the client
 	// keeps its wl_surface.
 	wlr_scene_tree* tree{};
+	int width{0};
+	int height{0};
 	SignalListener mapListener;
 	SignalListener destroyListener;
 };
@@ -119,6 +131,8 @@ void SessionLock::lock() {
 	server_.cursor().cancelInteractive();
 	server_.cancelAllTouches();
 	wlr_seat_pointer_notify_clear_focus(server_.seat());
+	// A client cursor surface is drawn outside the scene; drop it.
+	server_.cursor().resetImage();
 	saveFocus(server_.seat()->keyboard_state.focused_surface);
 	wlr_seat_keyboard_notify_clear_focus(server_.seat());
 	setOtherLayersEnabled(false);
@@ -174,8 +188,15 @@ void SessionLock::outputFramed(wlr_output* output) {
 		return;
 	}
 	for (const auto& cover : covers_) {
-		if (cover->output == output) {
+		if (cover->output != output) {
+			continue;
+		}
+		if (cover->committed) {
 			cover->framed = true;
+		} else {
+			cover->committed = true;
+			// Make sure a next frame event comes to confirm the flip.
+			wlr_output_schedule_frame(output);
 		}
 	}
 	checkAllFramed();
@@ -302,6 +323,7 @@ void SessionLock::finishUnlock() {
 	wlr_surface* previous = savedFocus_;
 	saveFocus(nullptr);
 	server_.restoreFocusAfterUnlock(previous);
+	server_.sessionUnlocked();
 	server_.scheduleFrames();
 	server_.emitLockedChanged();
 }
@@ -311,6 +333,9 @@ void SessionLock::dropLockObject() {
 	unlockListener_.disconnect();
 	lockDestroyListener_.disconnect();
 	lockObject_ = nullptr;
+	// "locked" belongs to one lock object: a restarted pane-lockscreen
+	// must get it again, or it can never unlock.
+	lockedSent_ = false;
 }
 
 void SessionLock::removeSurface(LockSurface& surface) {
@@ -343,6 +368,7 @@ void SessionLock::handleNewLock(wl_listener* listener, void* data) {
 	self.newSurfaceListener_.connect(lockObject->events.new_surface);
 	self.unlockListener_.connect(lockObject->events.unlock);
 	self.lockDestroyListener_.connect(lockObject->events.destroy);
+	self.server_.lockscreenAttached();
 	// pane-lockscreen started on its own (not by lock()) still locks.
 	self.lock();
 	if (self.lockShown_ && !self.lockedSent_) {

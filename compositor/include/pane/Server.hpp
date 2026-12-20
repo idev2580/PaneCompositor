@@ -182,6 +182,10 @@ public:
 	[[nodiscard]] bool lockShown() const noexcept;
 	[[nodiscard]] wl_client* lockscreenClient() const noexcept;
 	void lockscreenExited();
+	// pane-lockscreen attached its lock object (it works).
+	void lockscreenAttached();
+	// The lock screen unlocked the session.
+	void sessionUnlocked();
 	void emitLockedChanged();
 	void emitLockShown();
 	void restoreFocusAfterUnlock(wlr_surface* previous);

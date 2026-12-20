@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <ctime>
 
 namespace pane {
 
@@ -28,26 +29,49 @@ ScreenOffLock::~ScreenOffLock() {
 	}
 }
 
+namespace {
+
+std::uint64_t nowMillis() noexcept {
+	timespec now{};
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return static_cast<std::uint64_t>(now.tv_sec) * 1000U +
+		static_cast<std::uint64_t>(now.tv_nsec) / 1000000U;
+}
+
+} // namespace
+
 void ScreenOffLock::configure(bool enabled, std::uint32_t delaySeconds) {
 	enabled_ = enabled;
 	delaySeconds_ = delaySeconds;
-	// A new setting applies from the next time the screen turns off.
-	wl_event_source_timer_update(timer_, 0);
+	// While the screen is already off, the new delay still counts from
+	// the moment it went off.
+	arm();
 }
 
 void ScreenOffLock::screenOffChanged(bool off) {
+	if (off && !screenOff_) {
+		offSinceMillis_ = nowMillis();
+	}
 	screenOff_ = off;
+	arm();
+}
+
+void ScreenOffLock::arm() {
 	wl_event_source_timer_update(timer_, 0);
-	if (!off || !enabled_ || server_.sessionLocked()) {
+	if (!screenOff_ || !enabled_ || server_.sessionLocked()) {
 		return;
 	}
-	if (delaySeconds_ == 0) {
+	const std::uint64_t delay = std::uint64_t{delaySeconds_} * 1000U;
+	const std::uint64_t elapsed = nowMillis() - offSinceMillis_;
+	if (elapsed >= delay) {
 		server_.lockSession();
 		return;
 	}
 	const std::uint64_t millis =
-		std::min<std::uint64_t>(std::uint64_t{delaySeconds_} * 1000U, INT_MAX);
-	wl_event_source_timer_update(timer_, static_cast<int>(millis));
+		std::min<std::uint64_t>(delay - elapsed, INT_MAX);
+	// wl_event_source_timer_update(0) disarms, so wait at least 1 ms.
+	wl_event_source_timer_update(timer_,
+		std::max(1, static_cast<int>(millis)));
 }
 
 int ScreenOffLock::handleTimer(void* data) {

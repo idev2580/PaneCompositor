@@ -36,7 +36,6 @@ private:
 
 	SessionLockIntegration& integration_;
 	LockController& controller_;
-	bool initialized_{false};
 	std::map<QScreen*, std::unique_ptr<QQuickView>> windows_;
 };
 

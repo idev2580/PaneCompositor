@@ -3,6 +3,7 @@
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <csignal>
 #include <cstdlib>
@@ -24,12 +25,20 @@ namespace pane {
 namespace {
 
 constexpr const char* programName = "pane-lockscreen";
+// Honoured only in a PANE_TEST_INPUT=1 test session: in a real session the
+// program that receives the typed password must not come from the
+// environment.
 constexpr const char* overrideVariable = "PANE_LOCKSCREEN_EXECUTABLE";
 // The fd number pane-lockscreen finds its Wayland connection on.
 constexpr int childSocketFd = 3;
 // Wait before starting a program that died while locked again, so a
-// program that crashes at once does not spin.
-constexpr int restartDelayMs = 1000;
+// program that crashes at once does not spin; doubled up to the maximum.
+constexpr int firstRestartDelayMs = 1000;
+constexpr int maxRestartDelayMs = 30000;
+// After unlocking, the program has this long to exit by itself.
+constexpr int retireGraceMs = 3000;
+// A started program that has not attached a lock object by then is hung.
+constexpr int watchdogMs = 10000;
 
 // The compositor environment with WAYLAND_SOCKET set. libwayland's
 // wl_display_connect uses WAYLAND_SOCKET before any socket name and
@@ -63,23 +72,33 @@ std::unique_ptr<LockscreenProcess> LockscreenProcess::create(Server& server) {
 bool LockscreenProcess::initialize() {
 	restartSource_ = wl_event_loop_add_timer(server_.eventLoop(),
 		&LockscreenProcess::handleRestart, this);
-	return restartSource_ != nullptr;
+	retireSource_ = wl_event_loop_add_timer(server_.eventLoop(),
+		&LockscreenProcess::handleRetireTimeout, this);
+	watchdogSource_ = wl_event_loop_add_timer(server_.eventLoop(),
+		&LockscreenProcess::handleWatchdog, this);
+	return restartSource_ && retireSource_ && watchdogSource_;
 }
 
 LockscreenProcess::~LockscreenProcess() {
 	stop();
-	if (restartSource_) {
-		wl_event_source_remove(restartSource_);
-		restartSource_ = nullptr;
+	for (wl_event_source** source :
+			{&restartSource_, &retireSource_, &watchdogSource_}) {
+		if (*source) {
+			wl_event_source_remove(*source);
+			*source = nullptr;
+		}
 	}
 	wl_list_remove(&clientDestroy_.link);
 	wl_list_init(&clientDestroy_.link);
 }
 
 std::string LockscreenProcess::executable() const {
-	if (const char* overridePath = std::getenv(overrideVariable)) {
-		if (*overridePath != '\0') {
-			return overridePath;
+	const char* testFlag = std::getenv("PANE_TEST_INPUT");
+	if (testFlag && std::strcmp(testFlag, "1") == 0) {
+		if (const char* overridePath = std::getenv(overrideVariable)) {
+			if (*overridePath == '/') {
+				return overridePath;
+			}
 		}
 	}
 	char selfPath[4096]{};
@@ -93,13 +112,22 @@ std::string LockscreenProcess::executable() const {
 			return sibling.string();
 		}
 	}
-	return programName;
+	// Never a PATH lookup: a program planted in ~/.local/bin would get
+	// the lock protocol and the typed password.
+	return std::string{PANE_INSTALL_BINDIR} + "/" + programName;
 }
 
 bool LockscreenProcess::start() {
 	if (processId_ > 0) {
-		return true;
+		if (!retiring_) {
+			return true;
+		}
+		wlr_log(WLR_INFO, "Replacing the %s of the previous lock",
+			programName);
+		reap(true);
 	}
+	retiring_ = false;
+	wl_event_source_timer_update(retireSource_, 0);
 	int sockets[2]{-1, -1};
 	if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sockets) < 0) {
 		wlr_log(WLR_ERROR, "socketpair for %s failed: %s", programName,
@@ -162,7 +190,7 @@ bool LockscreenProcess::start() {
 				childSocketFd);
 		}
 		if (result == 0) {
-			result = posix_spawnp(&processId, program.c_str(), &fileActions,
+			result = posix_spawn(&processId, program.c_str(), &fileActions,
 				&attributes, arguments, environmentPointers.data());
 		}
 		posix_spawn_file_actions_destroy(&fileActions);
@@ -194,11 +222,15 @@ bool LockscreenProcess::start() {
 	}
 	wlr_log(WLR_INFO, "Started %s (pid %ld)", programName,
 		static_cast<long>(processId_));
+	wl_event_source_timer_update(watchdogSource_, watchdogMs);
 	return true;
 }
 
 void LockscreenProcess::stop() noexcept {
 	wl_event_source_timer_update(restartSource_, 0);
+	wl_event_source_timer_update(retireSource_, 0);
+	wl_event_source_timer_update(watchdogSource_, 0);
+	retiring_ = false;
 	if (processId_ > 0) {
 		reap(true);
 	}
@@ -251,20 +283,69 @@ int LockscreenProcess::handleProcessExit(int fd, std::uint32_t mask,
 	static_cast<void>(fd);
 	static_cast<void>(mask);
 	auto& self = *static_cast<LockscreenProcess*>(data);
+	const bool wasRetiring = self.retiring_;
+	self.retiring_ = false;
+	wl_event_source_timer_update(self.retireSource_, 0);
+	wl_event_source_timer_update(self.watchdogSource_, 0);
 	self.reap(false);
+	if (wasRetiring) {
+		return 0;
+	}
 	// Restarts the program through restartLater() if still locked.
 	self.server_.lockscreenExited();
 	return 0;
 }
 
 void LockscreenProcess::restartLater() {
-	wl_event_source_timer_update(restartSource_, restartDelayMs);
+	restartDelayMs_ = restartDelayMs_ == 0 ? firstRestartDelayMs
+		: std::min(restartDelayMs_ * 2, maxRestartDelayMs);
+	wlr_log(WLR_INFO, "Starting %s again in %d ms", programName,
+		restartDelayMs_);
+	wl_event_source_timer_update(restartSource_, restartDelayMs_);
+}
+
+void LockscreenProcess::retire() {
+	wl_event_source_timer_update(restartSource_, 0);
+	wl_event_source_timer_update(watchdogSource_, 0);
+	restartDelayMs_ = 0;
+	if (processId_ > 0) {
+		retiring_ = true;
+		wl_event_source_timer_update(retireSource_, retireGraceMs);
+	}
+}
+
+void LockscreenProcess::attached() {
+	wl_event_source_timer_update(watchdogSource_, 0);
+	restartDelayMs_ = 0;
 }
 
 int LockscreenProcess::handleRestart(void* data) {
 	auto& self = *static_cast<LockscreenProcess*>(data);
 	if (self.server_.sessionLocked() && !self.start()) {
-		wl_event_source_timer_update(self.restartSource_, restartDelayMs);
+		self.restartLater();
+	}
+	return 0;
+}
+
+int LockscreenProcess::handleRetireTimeout(void* data) {
+	auto& self = *static_cast<LockscreenProcess*>(data);
+	if (self.retiring_ && self.processId_ > 0) {
+		wlr_log(WLR_ERROR, "%s did not exit after unlocking; killing it",
+			programName);
+		self.reap(true);
+	}
+	self.retiring_ = false;
+	return 0;
+}
+
+int LockscreenProcess::handleWatchdog(void* data) {
+	auto& self = *static_cast<LockscreenProcess*>(data);
+	if (self.processId_ > 0 && !self.retiring_ &&
+			self.server_.sessionLocked()) {
+		wlr_log(WLR_ERROR, "%s did not put up a lock screen in time; "
+			"restarting it", programName);
+		self.reap(true);
+		self.server_.lockscreenExited();
 	}
 	return 0;
 }

@@ -5,8 +5,11 @@
 
 #include <QDir>
 #include <QFileInfo>
-#include <QPointer>
 #include <QThread>
+
+#include <atomic>
+#include <memory>
+#include <vector>
 
 #include <pwd.h>
 #include <unistd.h>
@@ -26,15 +29,31 @@ LockController::LockController(QObject* parent)
 	  mode_{pinAvailable_ ? QStringLiteral("pin") : QStringLiteral("password")} {}
 
 QString LockController::userName() const {
-	if (const passwd* user = ::getpwuid(::getuid()); user && user->pw_name) {
+	// getpwuid_r: the password check reads the passwd database on its own
+	// thread at the same time.
+	passwd entry{};
+	passwd* user = nullptr;
+	std::vector<char> buffer(16384);
+	if (::getpwuid_r(::getuid(), &entry, buffer.data(), buffer.size(),
+			&user) == 0 && user && user->pw_name) {
 		return QString::fromLocal8Bit(user->pw_name);
 	}
 	return qEnvironmentVariable("USER");
 }
 
 QUrl LockController::userIcon() const {
-	const QString path = QDir::home().filePath(QStringLiteral(".face"));
-	return QFileInfo::exists(path) ? QUrl::fromLocalFile(path) : QUrl{};
+	// Where KDE and AccountsService keep the account picture.
+	const QStringList candidates{
+		QDir::home().filePath(QStringLiteral(".face.icon")),
+		QDir::home().filePath(QStringLiteral(".face")),
+		QStringLiteral("/var/lib/AccountsService/icons/") + userName(),
+	};
+	for (const QString& path : candidates) {
+		if (QFileInfo{path}.isReadable() && QFileInfo{path}.isFile()) {
+			return QUrl::fromLocalFile(path);
+		}
+	}
+	return {};
 }
 
 void LockController::setMode(const QString& mode) {
@@ -63,23 +82,19 @@ void LockController::submit(const QString& secret) {
 	busy_ = true;
 	Q_EMIT busyChanged();
 	setError({});
-	QByteArray bytes = secret.toUtf8();
-	QPointer<LockController> self{this};
-	QThread* worker = QThread::create([self, pinMode, bytes]() mutable {
-		const bool accepted = pinMode ? verifyPin(bytes, readPinHash())
-									  : checkPassword(bytes);
-		wipe(bytes);
-		if (!self) {
-			return;
-		}
-		QMetaObject::invokeMethod(self.data(), [self, accepted]() {
-			if (self) {
-				self->finishCheck(accepted);
-			}
-		}, Qt::QueuedConnection);
-	});
+	// The worker owns the only copy of the bytes and wipes it.
+	auto result = std::make_shared<std::atomic_bool>(false);
+	QThread* worker = QThread::create(
+		[result, pinMode, bytes = secret.toUtf8()]() mutable {
+			const bool accepted = pinMode ? verifyPin(bytes, readPinHash())
+										  : checkPassword(bytes);
+			wipe(bytes);
+			result->store(accepted);
+		});
+	// Queued to this thread; dropped if the controller is gone by then.
+	connect(worker, &QThread::finished, this,
+		[this, result] { finishCheck(result->load()); });
 	connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-	wipe(bytes);
 	worker->start();
 }
 

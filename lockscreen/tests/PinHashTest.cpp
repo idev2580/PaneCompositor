@@ -37,6 +37,22 @@ private Q_SLOTS:
 		QVERIFY(pane::lockscreen::removePinHash());
 		QVERIFY(!pane::lockscreen::pinIsSet());
 	}
+	void refusesUnsafeFiles() {
+		QTemporaryDir home;
+		QVERIFY(home.isValid());
+		qputenv("XDG_CONFIG_HOME", home.path().toLocal8Bit());
+		const QByteArray hash = pane::lockscreen::hashPin("1357");
+		QVERIFY(pane::lockscreen::writePinHash(hash));
+		QFile file{pane::lockscreen::pinFilePath()};
+		// Readable by others: ignored.
+		QVERIFY(file.setPermissions(QFileDevice::ReadOwner |
+			QFileDevice::WriteOwner | QFileDevice::ReadOther));
+		QVERIFY(!pane::lockscreen::pinIsSet());
+		// A weak hash method (MD5 crypt): ignored.
+		QVERIFY(pane::lockscreen::writePinHash(
+			"$1$saltsalt$0dGbPvxBUmPKtTa8M7Fnh."));
+		QVERIFY(!pane::lockscreen::pinIsSet());
+	}
 };
 
 QTEST_GUILESS_MAIN(PinHashTest)

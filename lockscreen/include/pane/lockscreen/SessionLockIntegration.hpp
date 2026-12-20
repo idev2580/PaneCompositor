@@ -48,6 +48,7 @@ public:
 
 	[[nodiscard]] bool isLocked() const noexcept { return locked_; }
 	[[nodiscard]] bool isFinished() const noexcept { return finished_; }
+	[[nodiscard]] bool isUnlocked() const noexcept { return unlocked_; }
 	// Unlocks (unlock_and_destroy). Only valid after locked().
 	void unlock();
 

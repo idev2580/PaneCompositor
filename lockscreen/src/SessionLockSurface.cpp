@@ -28,7 +28,11 @@ SessionLockSurface::~SessionLockSurface() {
 
 void SessionLockSurface::ext_session_lock_surface_v1_configure(
 	uint32_t serial, uint32_t width, uint32_t height) {
-	ack_configure(serial);
+	// ack_configure is sent in applyConfigure, right before the window
+	// takes the new size: a frame committed at the old size after the ack
+	// would be a dimensions_mismatch protocol error (output rotation).
+	pendingSerial_ = serial;
+	hasPendingSerial_ = true;
 	pendingSize_ = QSize{static_cast<int>(width), static_cast<int>(height)};
 	if (!configured_) {
 		configured_ = true;
@@ -41,6 +45,10 @@ void SessionLockSurface::ext_session_lock_surface_v1_configure(
 }
 
 void SessionLockSurface::applyConfigure() {
+	if (hasPendingSerial_) {
+		ack_configure(pendingSerial_);
+		hasPendingSerial_ = false;
+	}
 	window()->resizeFromApplyConfigure(pendingSize_);
 }
 

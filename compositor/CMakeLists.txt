@@ -104,7 +104,8 @@ set_target_properties(pane-compositor PROPERTIES
     CXX_EXTENSIONS OFF
     CXX_STANDARD_REQUIRED ON
 )
-target_compile_definitions(pane-compositor PRIVATE WLR_USE_UNSTABLE)
+target_compile_definitions(pane-compositor PRIVATE WLR_USE_UNSTABLE
+    PANE_INSTALL_BINDIR="${CMAKE_INSTALL_FULL_BINDIR}")
 target_compile_options(pane-compositor PRIVATE
     -Wall
     -Wextra

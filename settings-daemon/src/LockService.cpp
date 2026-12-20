@@ -6,8 +6,9 @@
 #include "pane/lockscreen/PinHash.hpp"
 
 #include <QDBusConnection>
-#include <QPointer>
 #include <QThread>
+
+#include <memory>
 
 namespace pane::daemon {
 namespace {
@@ -72,7 +73,7 @@ bool LockService::GetPinSet() {
 QString LockService::SetPin(const QString& password, const QString& pin,
 	const QDBusMessage& message) {
 	if (!lockscreen::isValidPin(pin)) {
-		return tr("The PIN must be at least 4 digits.");
+		return tr("The PIN must be digits only, 4 or more.");
 	}
 	if (password.isEmpty()) {
 		return tr("Enter your password.");
@@ -82,43 +83,29 @@ QString LockService::SetPin(const QString& password, const QString& pin,
 	}
 	pinChangeRunning_ = true;
 	message.setDelayedReply(true);
-	QByteArray passwordBytes = password.toUtf8();
-	QByteArray pinBytes = pin.toUtf8();
-	QPointer<LockService> self{this};
-	QThread* worker = QThread::create(
-		[self, message, passwordBytes, pinBytes]() mutable {
+	auto result = std::make_shared<PinChangeResult>();
+	// The worker owns the only copies of the secrets and wipes them.
+	QThread* worker = QThread::create([result,
+			passwordBytes = password.toUtf8(), pinBytes = pin.toUtf8()]()
+			mutable {
+		if (!lockscreen::checkPassword(passwordBytes)) {
+			result->error = LockService::tr("Incorrect password");
+		} else {
+			const QByteArray hash = lockscreen::hashPin(pinBytes);
 			QString error;
-			bool changed = false;
-			if (!lockscreen::checkPassword(passwordBytes)) {
-				error = LockService::tr("Incorrect password.");
+			if (hash.isEmpty()) {
+				result->error = LockService::tr("Could not hash the PIN.");
+			} else if (!lockscreen::writePinHash(hash, &error)) {
+				result->error =
+					LockService::tr("Could not save the PIN: %1").arg(error);
 			} else {
-				const QByteArray hash = lockscreen::hashPin(pinBytes);
-				if (hash.isEmpty()) {
-					error = LockService::tr("Could not hash the PIN.");
-				} else if (!lockscreen::writePinHash(hash, &error)) {
-					error = LockService::tr("Could not save the PIN: %1")
-								.arg(error);
-				} else {
-					changed = true;
-				}
+				result->changed = true;
 			}
-			wipe(passwordBytes);
-			wipe(pinBytes);
-			if (!self) {
-				return;
-			}
-			QMetaObject::invokeMethod(self.data(),
-				[self, message, error, changed]() {
-					if (self) {
-						self->finishPinChange(message, error, changed);
-					}
-				},
-				Qt::QueuedConnection);
-		});
-	connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-	wipe(passwordBytes);
-	wipe(pinBytes);
-	worker->start();
+		}
+		wipe(passwordBytes);
+		wipe(pinBytes);
+	});
+	finishWhenDone(worker, message, result);
 	return {};
 }
 
@@ -132,34 +119,33 @@ QString LockService::RemovePin(const QString& password,
 	}
 	pinChangeRunning_ = true;
 	message.setDelayedReply(true);
-	QByteArray passwordBytes = password.toUtf8();
-	QPointer<LockService> self{this};
-	QThread* worker = QThread::create([self, message, passwordBytes]() mutable {
-		QString error;
-		bool changed = false;
-		if (!lockscreen::checkPassword(passwordBytes)) {
-			error = LockService::tr("Incorrect password.");
-		} else if (!lockscreen::removePinHash(&error)) {
-			error = LockService::tr("Could not remove the PIN: %1").arg(error);
-		} else {
-			changed = true;
-		}
-		wipe(passwordBytes);
-		if (!self) {
-			return;
-		}
-		QMetaObject::invokeMethod(self.data(),
-			[self, message, error, changed]() {
-				if (self) {
-					self->finishPinChange(message, error, changed);
-				}
-			},
-			Qt::QueuedConnection);
+	auto result = std::make_shared<PinChangeResult>();
+	QThread* worker = QThread::create(
+		[result, passwordBytes = password.toUtf8()]() mutable {
+			QString error;
+			if (!lockscreen::checkPassword(passwordBytes)) {
+				result->error = LockService::tr("Incorrect password");
+			} else if (!lockscreen::removePinHash(&error)) {
+				result->error =
+					LockService::tr("Could not remove the PIN: %1").arg(error);
+			} else {
+				result->changed = true;
+			}
+			wipe(passwordBytes);
+		});
+	finishWhenDone(worker, message, result);
+	return {};
+}
+
+void LockService::finishWhenDone(QThread* worker, const QDBusMessage& message,
+	const std::shared_ptr<PinChangeResult>& result) {
+	// Queued to this thread after the worker returned; the connection is
+	// dropped if the service is gone by then.
+	connect(worker, &QThread::finished, this, [this, message, result] {
+		finishPinChange(message, result->error, result->changed);
 	});
 	connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-	wipe(passwordBytes);
 	worker->start();
-	return {};
 }
 
 void LockService::finishPinChange(const QDBusMessage& message,

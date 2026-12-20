@@ -11,6 +11,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace pane::lockscreen {
 namespace {
@@ -86,7 +88,25 @@ QByteArray readPinHash() {
 	if (!file.open(QIODevice::ReadOnly) || file.size() > maximumHashSize) {
 		return {};
 	}
-	return file.readAll().trimmed();
+	// Only a file of our own that nobody else can read or write: another
+	// account must not be able to plant a hash of a PIN it knows.
+	struct stat status{};
+	if (::fstat(file.handle(), &status) != 0 || status.st_uid != ::getuid() ||
+			(status.st_mode & 077) != 0 || !S_ISREG(status.st_mode)) {
+		qWarning("Ignoring %s: it must be a 0600 file of this user",
+			qPrintable(file.fileName()));
+		return {};
+	}
+	const QByteArray hash = file.readAll().trimmed();
+	// Only strong crypt(5) methods; DES, MD5 and the like are refused.
+	for (const char* prefix : {"$y$", "$gy$", "$7$", "$2b$", "$6$", "$5$"}) {
+		if (hash.startsWith(prefix)) {
+			return hash;
+		}
+	}
+	qWarning("Ignoring %s: unsupported hash method",
+		qPrintable(file.fileName()));
+	return {};
 }
 
 bool pinIsSet() {

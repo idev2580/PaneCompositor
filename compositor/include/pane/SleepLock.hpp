@@ -36,6 +36,7 @@ private:
 	bool initialize();
 	void takeInhibitor();
 	void releaseInhibitor() noexcept;
+	void stopWatching() noexcept;
 	void dispatch();
 
 	static int handlePrepareForSleep(sd_bus_message* message, void* userdata,

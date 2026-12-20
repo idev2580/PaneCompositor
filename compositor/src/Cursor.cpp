@@ -8,6 +8,7 @@
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
+#include <ctime>
 
 namespace pane {
 namespace {
@@ -249,6 +250,20 @@ void Cursor::cancelTouchGrab() {
 		return;
 	}
 	cancelInteractive();
+}
+
+void Cursor::resetImage() {
+	wlr_cursor_set_xcursor(cursor_, xcursorManager_, "default");
+}
+
+void Cursor::refreshFocus() {
+	if (mode_ != CursorMode::Passthrough) {
+		return;
+	}
+	timespec now{};
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	processMotion(static_cast<std::uint32_t>(now.tv_sec * 1000 +
+		now.tv_nsec / 1000000));
 }
 
 void Cursor::cancelInteractive() noexcept {

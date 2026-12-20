@@ -11,6 +11,12 @@ SessionLockIntegration::SessionLockIntegration()
 	: QWaylandShellIntegrationTemplate<SessionLockIntegration>(1) {}
 
 SessionLockIntegration::~SessionLockIntegration() {
+	if (lock_ && lock_->isLocked() && !lock_->isUnlocked()) {
+		// The lock must stay (a dying lock screen keeps the session
+		// locked), so its proxy is not destroyed. Leak the whole object
+		// too: the proxy's listener still points at it.
+		static_cast<void>(lock_.release());
+	}
 	lock_.reset();
 	if (isInitialized()) {
 		destroy();
@@ -28,7 +34,8 @@ SessionLock* SessionLockIntegration::lock() {
 QtWaylandClient::QWaylandShellSurface*
 SessionLockIntegration::createShellSurface(
 	QtWaylandClient::QWaylandWindow* window) {
-	if (!lock_ || lock_->isFinished()) {
+	if (!lock_ || !lock_->isInitialized() || lock_->isFinished() ||
+			lock_->isUnlocked()) {
 		qWarning("No session lock: cannot give a lock surface to a window");
 		return nullptr;
 	}

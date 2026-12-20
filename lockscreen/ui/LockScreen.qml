@@ -33,8 +33,17 @@ Rectangle {
         }
     }
 
+    // Space above the mode switch. On short screens (landscape 720 px)
+    // the whole column is scaled down so it never runs under the switch.
+    readonly property real available: height - (modeSwitch.visible
+        ? modeSwitch.height + modeSwitch.anchors.bottomMargin + 12 : 12)
+
     ColumnLayout {
-        anchors.centerIn: parent
+        id: column
+        anchors.horizontalCenter: parent.horizontalCenter
+        transformOrigin: Item.Top
+        scale: Math.min(1, Math.max(0.5, (root.available - 12) / implicitHeight))
+        y: Math.max(6, (root.available - implicitHeight * scale) / 2)
         spacing: 0
 
         Label {
@@ -87,14 +96,14 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 20
             width: 300
-            height: 44
+            height: 52
             radius: 8
             color: "#24465f"
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 8
                 anchors.rightMargin: 4
-                spacing: 4
+                spacing: 2
                 TextField {
                     id: field
                     objectName: "lockField"
@@ -125,8 +134,8 @@ Rectangle {
                     objectName: "lockShowPassword"
                     visible: !root.pinMode
                     checkable: true
-                    Layout.preferredWidth: 36
-                    Layout.preferredHeight: 36
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
                     fill: "transparent"
                     fillDown: "#2d5878"
                     iconSource: checked ? Qt.resolvedUrl("icons/view-hidden.svg")
@@ -135,8 +144,8 @@ Rectangle {
                 }
                 IconKey {
                     objectName: "lockSubmit"
-                    Layout.preferredWidth: 36
-                    Layout.preferredHeight: 36
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
                     enabled: !root.controller.busy && field.text.length > 0
                     fill: "#b0e1ff"
                     fillDown: "#d8ebfa"
@@ -172,6 +181,7 @@ Rectangle {
     }
 
     IconKey {
+        id: modeSwitch
         objectName: "lockModeSwitch"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -179,10 +189,11 @@ Rectangle {
         visible: root.controller.pinAvailable
         enabled: !root.controller.busy
         cornerRadius: height / 2
-        leftPadding: 14
-        rightPadding: 14
-        topPadding: 8
-        bottomPadding: 8
+        // At least 44 px high: a finger target.
+        leftPadding: 16
+        rightPadding: 16
+        topPadding: 13
+        bottomPadding: 13
         iconSize: 18
         iconSource: root.pinMode ? Qt.resolvedUrl("icons/key.svg") : Qt.resolvedUrl("icons/dialpad.svg")
         text: root.pinMode ? qsTr("Use password") : qsTr("Use PIN")

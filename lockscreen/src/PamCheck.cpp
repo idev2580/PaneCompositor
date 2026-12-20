@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <pwd.h>
+#include <vector>
 #include <unistd.h>
 
 namespace pane::lockscreen {
@@ -74,8 +75,12 @@ QByteArray pamServiceName() {
 }
 
 bool checkPassword(const QByteArray& password) {
-	const passwd* user = ::getpwuid(::getuid());
-	if (!user || !user->pw_name) {
+	// getpwuid_r: the GUI thread may read the passwd database meanwhile.
+	passwd entry{};
+	passwd* user = nullptr;
+	std::vector<char> buffer(16384);
+	if (::getpwuid_r(::getuid(), &entry, buffer.data(), buffer.size(),
+			&user) != 0 || !user || !user->pw_name) {
 		return false;
 	}
 	const QByteArray service = pamServiceName();
@@ -87,6 +92,11 @@ bool checkPassword(const QByteArray& password) {
 		return false;
 	}
 	result = pam_authenticate(handle, 0);
+	if (result == PAM_SUCCESS) {
+		// Like other lock screens: renew credentials such as Kerberos
+		// tickets. A failure here does not keep the user locked out.
+		static_cast<void>(pam_setcred(handle, PAM_REFRESH_CRED));
+	}
 	pam_end(handle, result);
 	return result == PAM_SUCCESS;
 }

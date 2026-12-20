@@ -6,6 +6,8 @@
 #include <QGuiApplication>
 #include <QQuickView>
 #include <QScreen>
+#include <QtWaylandClient/private/qwaylandintegration_p.h>
+#include <QtWaylandClient/private/qwaylandscreen_p.h>
 #include <QtWaylandClient/private/qwaylandwindow_p.h>
 
 namespace pane::lockscreen {
@@ -17,28 +19,44 @@ LockWindows::LockWindows(SessionLockIntegration& integration,
 LockWindows::~LockWindows() = default;
 
 bool LockWindows::start() {
-	const QList<QScreen*> screens = QGuiApplication::screens();
-	if (screens.isEmpty()) {
-		qCritical("No screen to show the lock on");
+	// Bind ext_session_lock_manager_v1 and lock before any window exists,
+	// so the lock also holds with no screen at all (outputs switched off);
+	// windows come with screenAdded. The compositor hides the global from
+	// every client but the pane-lockscreen it started.
+	auto* waylandIntegration = QtWaylandClient::QWaylandIntegration::instance();
+	if (!waylandIntegration || !waylandIntegration->display() ||
+			!integration_.initialize(waylandIntegration->display())) {
+		qCritical("The compositor offers no ext-session-lock-v1");
 		return false;
 	}
-	for (QScreen* screen : screens) {
-		addScreen(screen);
-	}
-	if (!initialized_ || !integration_.currentLock()) {
+	SessionLock* lock = integration_.lock();
+	if (!lock) {
 		return false;
 	}
-	connect(integration_.currentLock(), &SessionLock::finished, this,
-		&LockWindows::lockFinished);
+	connect(lock, &SessionLock::finished, this, &LockWindows::lockFinished);
 	connect(qGuiApp, &QGuiApplication::screenAdded, this,
 		&LockWindows::addScreen);
 	connect(qGuiApp, &QGuiApplication::screenRemoved, this,
 		&LockWindows::removeScreen);
+	const QList<QScreen*> screens = QGuiApplication::screens();
+	if (screens.isEmpty()) {
+		qWarning("No screen yet; waiting for one");
+	}
+	for (QScreen* screen : screens) {
+		addScreen(screen);
+	}
 	return true;
 }
 
 void LockWindows::addScreen(QScreen* screen) {
 	if (windows_.contains(screen)) {
+		return;
+	}
+	// Qt's placeholder screen (no wl_output at all) cannot get a lock
+	// surface; the real screens come with screenAdded.
+	auto* waylandScreen =
+		dynamic_cast<QtWaylandClient::QWaylandScreen*>(screen->handle());
+	if (!waylandScreen || !waylandScreen->output()) {
 		return;
 	}
 	auto view = std::make_unique<QQuickView>();
@@ -60,16 +78,6 @@ void LockWindows::addScreen(QScreen* screen) {
 	if (!waylandWindow) {
 		qCritical("The lock window is not a Wayland window");
 		return;
-	}
-	if (!initialized_) {
-		// Binds ext_session_lock_manager_v1; the compositor hides it from
-		// every client but the pane-lockscreen it started.
-		if (!integration_.initialize(waylandWindow->display())) {
-			qCritical("The compositor offers no ext-session-lock-v1");
-			return;
-		}
-		initialized_ = true;
-		integration_.lock();
 	}
 	waylandWindow->setShellIntegration(&integration_);
 	view->show();

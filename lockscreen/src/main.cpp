@@ -33,30 +33,30 @@ int main(int argc, char** argv) {
 			qWarning("The compositor ended the lock");
 			QCoreApplication::exit(EXIT_FAILURE);
 		});
+	// Unlocks and exits. The round trip makes sure the compositor read
+	// unlock_and_destroy before the connection closes (the protocol asks
+	// for a wl_display.sync; a hang-up is handled before buffered requests).
+	const auto unlockAndExit = [](pane::lockscreen::SessionLock* lock) {
+		lock->unlock();
+		QtWaylandClient::QWaylandIntegration::instance()->display()
+			->forceRoundTrip();
+		QCoreApplication::exit(EXIT_SUCCESS);
+	};
 	QObject::connect(&controller,
 		&pane::lockscreen::LockController::unlockRequested, &application,
-		[&integration] {
+		[&integration, unlockAndExit] {
 			pane::lockscreen::SessionLock* lock = integration.currentLock();
-			if (!lock || !lock->isLocked()) {
-				// "locked" has not arrived yet; unlock once it does.
-				if (lock) {
-					QObject::connect(lock,
-						&pane::lockscreen::SessionLock::locked, lock,
-						[lock] {
-							lock->unlock();
-							QtWaylandClient::QWaylandIntegration::instance()
-								->display()->flushRequests();
-							QCoreApplication::exit(EXIT_SUCCESS);
-						});
-				}
+			if (!lock) {
 				return;
 			}
-			lock->unlock();
-			// Make sure the compositor got unlock_and_destroy before exit
-			// (the protocol asks for a wl_display.sync).
-			QtWaylandClient::QWaylandIntegration::instance()->display()
-				->forceRoundTrip();
-			QCoreApplication::exit(EXIT_SUCCESS);
+			if (!lock->isLocked()) {
+				// "locked" has not arrived yet; unlock once it does.
+				QObject::connect(lock, &pane::lockscreen::SessionLock::locked,
+					lock, [lock, unlockAndExit] { unlockAndExit(lock); },
+					Qt::SingleShotConnection);
+				return;
+			}
+			unlockAndExit(lock);
 		});
 	return application.exec();
 }

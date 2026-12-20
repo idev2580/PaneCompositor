@@ -59,8 +59,8 @@ bool SleepLock::initialize() {
 	return true;
 }
 
-SleepLock::~SleepLock() {
-	releaseInhibitor();
+void SleepLock::stopWatching() noexcept {
+	// wl_event_source_remove is safe from inside the source's own callback.
 	if (ioSource_) {
 		wl_event_source_remove(ioSource_);
 		ioSource_ = nullptr;
@@ -69,6 +69,11 @@ SleepLock::~SleepLock() {
 		wl_event_source_remove(timerSource_);
 		timerSource_ = nullptr;
 	}
+}
+
+SleepLock::~SleepLock() {
+	releaseInhibitor();
+	stopWatching();
 	if (inhibitSlot_) {
 		sd_bus_slot_unref(inhibitSlot_);
 		inhibitSlot_ = nullptr;
@@ -159,11 +164,18 @@ int SleepLock::handlePrepareForSleep(sd_bus_message* message, void* userdata,
 }
 
 void SleepLock::dispatch() {
+	if (!ioSource_) {
+		return;
+	}
 	for (;;) {
 		const int result = sd_bus_process(bus_, nullptr);
 		if (result < 0) {
-			wlr_log(WLR_ERROR, "System bus processing failed: %d", result);
-			break;
+			// The connection is gone (e.g. the system bus restarted). Stop
+			// watching it, or a hung-up fd would wake the loop forever.
+			wlr_log(WLR_ERROR, "System bus connection lost (%s); no longer "
+				"locking before sleep", std::strerror(-result));
+			stopWatching();
+			return;
 		}
 		if (result == 0) {
 			break;

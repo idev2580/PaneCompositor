@@ -135,6 +135,7 @@ bool Server::initialize() {
 	wl_display_set_global_filter(display_, &Server::filterGlobal, this);
 	sleepLock_ = SleepLock::create(*this);
 	testInput_ = TestInput::create(*this);
+	updateSeatCapabilities();
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
 	// The inputs name is owned before the display one: the settings
@@ -421,6 +422,14 @@ void Server::updateSeatCapabilities() noexcept {
 	if (!touches_.empty()) {
 		capabilities |= WL_SEAT_CAPABILITY_TOUCH;
 	}
+	// PANE_TEST_INPUT: each wtype/wlrctl run adds and removes its own
+	// virtual device. If the capability came and went with it, clients would
+	// bind wl_keyboard/wl_pointer only after the first event was sent and
+	// lose it, so the test session keeps both capabilities all the time.
+	if (testInput_) {
+		capabilities |= WL_SEAT_CAPABILITY_POINTER |
+			WL_SEAT_CAPABILITY_KEYBOARD;
+	}
 	wlr_seat_set_capabilities(seat_, capabilities);
 }
 
@@ -436,10 +445,13 @@ void Server::focusSurface(wlr_surface* surface) {
 			return;
 		}
 	}
-	if (sessionLocked() && !sessionLock_->ownsSurface(root)) {
-		return;
-	}
-	if (wlr_surface* exclusive = exclusiveKeyboardSurface();
+	if (sessionLocked()) {
+		// Any lock surface may take focus (one per monitor; the user types
+		// on the one they touched), nothing else may.
+		if (!sessionLock_->ownsSurface(root)) {
+			return;
+		}
+	} else if (wlr_surface* exclusive = exclusiveKeyboardSurface();
 		exclusive && root != exclusive) {
 		return;
 	}
@@ -860,6 +872,18 @@ void Server::lockscreenExited() {
 	}
 	if (sessionLocked() && lockscreenProcess_) {
 		lockscreenProcess_->restartLater();
+	}
+}
+
+void Server::lockscreenAttached() {
+	if (lockscreenProcess_) {
+		lockscreenProcess_->attached();
+	}
+}
+
+void Server::sessionUnlocked() {
+	if (lockscreenProcess_) {
+		lockscreenProcess_->retire();
 	}
 }
 

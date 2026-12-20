@@ -34,6 +34,8 @@ private:
 	void sendExpose();
 
 	QSize pendingSize_;
+	uint32_t pendingSerial_{0};
+	bool hasPendingSerial_{false};
 	bool configured_{false};
 };
 

@@ -2,6 +2,11 @@
 
 #include <QDBusMessage>
 #include <QObject>
+#include <QString>
+
+#include <memory>
+
+class QThread;
 
 namespace pane::daemon {
 
@@ -46,6 +51,12 @@ signals:
 	void PinSetChanged();
 
 private:
+	struct PinChangeResult {
+		QString error;
+		bool changed{false};
+	};
+	void finishWhenDone(QThread* worker, const QDBusMessage& message,
+		const std::shared_ptr<PinChangeResult>& result);
 	void finishPinChange(const QDBusMessage& message, const QString& error,
 		bool changed);
 

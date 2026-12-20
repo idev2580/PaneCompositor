@@ -34,6 +34,8 @@ public:
 private:
 	explicit ScreenOffLock(Server& server) noexcept;
 	bool initialize();
+	// Starts, restarts or stops the timer for the current state.
+	void arm();
 	static int handleTimer(void* data);
 
 	Server& server_;
@@ -41,6 +43,7 @@ private:
 	bool enabled_{true};
 	std::uint32_t delaySeconds_{0};
 	bool screenOff_{false};
+	std::uint64_t offSinceMillis_{0};
 };
 
 } // namespace pane

@@ -32,7 +32,9 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.label: qsTr("PIN:")
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: root.lockClient.pinSet
+            // Nothing is known while the daemon is not there.
+            text: !root.lockClient.available ? qsTr("Unknown")
+                : root.lockClient.pinSet
                 ? qsTr("Set. The lock screen asks for the PIN first; the password still works.")
                 : qsTr("Not set. The lock screen asks for the account password.")
         }
@@ -44,7 +46,6 @@ Kirigami.ScrollablePage {
                 enabled: root.lockClient.available && !root.lockClient.busy
                 text: qsTr("Set PIN")
                 icon.source: Qt.resolvedUrl("icons/pin-set.svg")
-                icon.color: "transparent"
                 onClicked: pinDialog.openFor("set")
             }
             Button {
@@ -53,7 +54,6 @@ Kirigami.ScrollablePage {
                 enabled: root.lockClient.available && !root.lockClient.busy
                 text: qsTr("Change PIN")
                 icon.source: Qt.resolvedUrl("icons/pin-change.svg")
-                icon.color: "transparent"
                 onClicked: pinDialog.openFor("change")
             }
             Button {
@@ -76,7 +76,12 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.label: qsTr("Lock when the screen turns off:")
             enabled: root.lockClient.available
             checked: root.lockClient.lockAfterScreenOff
-            onToggled: root.lockClient.setLockAfterScreenOff(checked)
+            onToggled: {
+                root.lockClient.setLockAfterScreenOff(checked)
+                // Show what is stored, also when the call failed (toggling
+                // broke the binding).
+                checked = Qt.binding(() => root.lockClient.lockAfterScreenOff)
+            }
         }
         SpinBox {
             id: delaySpin
@@ -87,13 +92,23 @@ Kirigami.ScrollablePage {
             to: 3600
             editable: true
             value: root.lockClient.lockDelay
-            onValueModified: root.lockClient.setLockDelay(value)
+            // Arrow steps apply at once; typed numbers when editing ends,
+            // not at every keystroke.
+            onValueModified: if (!contentItem.activeFocus) apply()
+            Connections {
+                target: delaySpin.contentItem
+                function onEditingFinished() { delaySpin.apply() }
+            }
+            function apply() {
+                if (value !== root.lockClient.lockDelay) root.lockClient.setLockDelay(value)
+                value = Qt.binding(() => root.lockClient.lockDelay)
+            }
         }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font.italic: true
-            text: qsTr("0 locks as soon as the screen turns off. If the screen comes back on before then, it does not lock. The screen also locks before the computer sleeps, and with Meta+L.")
+            text: qsTr("0 locks as soon as the screen turns off. If the screen comes back on before then, it does not lock. The screen also locks before the computer sleeps, and with the lock shortcut (Win+L by default).")
         }
         Label {
             Layout.fillWidth: true
@@ -211,7 +226,6 @@ Kirigami.ScrollablePage {
                 text: qsTr("Cancel")
                 enabled: !root.lockClient.busy
                 icon.source: Qt.resolvedUrl("icons/dialog-cancel.svg")
-                icon.color: "transparent"
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
             Button {
