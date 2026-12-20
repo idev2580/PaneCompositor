@@ -17,6 +17,8 @@ QtObject {
     // NotificationServer: count for the top bar; list, dismiss and
     // dismissAll for the control panel's notification list.
     required property var notifications
+    // SettingsLauncher: started by the control panel's gear button.
+    required property var settingsApp
     readonly property int barHeight: 44
     readonly property bool barOnTop: shellSettings.barPosition !== "bottom"
     onBarOnTopChanged: {
@@ -70,6 +72,7 @@ QtObject {
         brightness: shell.brightness
         audio: shell.audio
         notifications: shell.notifications
+        settingsApp: shell.settingsApp
     }
     // A Wi-Fi password or Bluetooth pairing question waits for an answer
     // with a timeout, so the panel opens on its page by itself (D46). A

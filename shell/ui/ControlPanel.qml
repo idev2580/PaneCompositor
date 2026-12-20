@@ -19,6 +19,12 @@ PanelWindow {
     required property var audio
     // NotificationServer: the panel doubles as the notification center (D49).
     required property var notifications
+    // SettingsLauncher: the gear button starts the settings application (D50).
+    required property var settingsApp
+    // The surface covers the screen except the bar; the panel is drawn on
+    // the right and the transparent rest closes it when pressed (D50).
+    width: Screen.width
+    color: "transparent"
     onVisibleChanged: if (!visible) pages.pop(null)
     // Shows the panel on the Wi-Fi ("wifi") or Bluetooth ("bluetooth")
     // page, e.g. when a password or pairing question arrives (D46).
@@ -34,14 +40,30 @@ PanelWindow {
         pages.pop(null)
         pages.push(name === "wifi" ? wifiPage : bluetoothPage)
     }
-    StackView {
-        id: pages
-        objectName: "controlPages"
+    DismissArea {
+        objectName: "controlPanelOutside"
         anchors.fill: parent
-        anchors.margins: 18
-        initialItem: mainPage
-        // Back to the main page: a question kept waiting may be shown.
-        onCurrentItemChanged: panel.pageChanged()
+        onDismissed: panel.dismiss()
+    }
+    Rectangle {
+        objectName: "controlSheet"
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        width: 360
+        color: "#f0181a20"
+        // Presses on the panel's own empty space stay in the panel instead
+        // of reaching the area that closes it.
+        MouseArea { anchors.fill: parent }
+        StackView {
+            id: pages
+            objectName: "controlPages"
+            anchors.fill: parent
+            anchors.margins: 18
+            initialItem: mainPage
+            // Back to the main page: a question kept waiting may be shown.
+            onCurrentItemChanged: panel.pageChanged()
+        }
     }
     signal pageChanged()
     Component {
@@ -51,6 +73,23 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Label { text: qsTr("Quick Controls"); font.bold: true; Layout.fillWidth: true }
+                // Replaces the former "Open Settings" button (D50).
+                ToolButton {
+                    objectName: "settingsButton"
+                    Accessible.name: qsTr("Settings")
+                    onClicked: {
+                        panel.settingsApp.open()
+                        panel.dismiss()
+                    }
+                    contentItem: Item {
+                        implicitWidth: 20
+                        implicitHeight: 20
+                        GearIcon {
+                            anchors.fill: parent
+                            color: panel.palette.buttonText
+                        }
+                    }
+                }
             }
             GridLayout {
                 columns: 2
@@ -189,7 +228,14 @@ PanelWindow {
                 onSelectRequested: function(id) { panel.brightness.select(id) }
                 onLevelRequested: function(value) { panel.brightness.setBrightness(value) }
             }
-            Button { text: qsTr("Open Settings"); enabled: false; Layout.fillWidth: true }
+            // Explicit line between the quick controls and the
+            // notifications (requirement 7, D50).
+            Rectangle {
+                objectName: "notificationSeparator"
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: "#66f5f6f7"
+            }
             // The rest of the panel: received notifications (D49).
             NotificationList {
                 objectName: "notificationList"

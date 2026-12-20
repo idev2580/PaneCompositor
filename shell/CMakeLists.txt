@@ -22,7 +22,7 @@ qt_add_executable(pane-shell
     src/CompositorEvents.cpp
     src/SettingsClient.cpp src/KeyedListModel.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
     src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp src/BatteryControl.cpp
-    src/NotificationServer.cpp
+    src/NotificationServer.cpp src/SettingsLauncher.cpp
     include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
@@ -34,6 +34,7 @@ qt_add_executable(pane-shell
     include/pane/shell/BluetoothControl.hpp include/pane/shell/RotationControl.hpp
     include/pane/shell/BrightnessControl.hpp include/pane/shell/AudioControl.hpp
     include/pane/shell/BatteryControl.hpp include/pane/shell/NotificationServer.hpp
+    include/pane/shell/SettingsLauncher.hpp
 )
 qt_add_qml_module(pane-shell
     URI PaneShell
@@ -47,7 +48,8 @@ qt_add_qml_module(pane-shell
               ui/DeviceSlider.qml ui/WifiPage.qml ui/BluetoothPage.qml ui/WifiStatusIcon.qml
               ui/MuteIcon.qml ui/BluetoothStatusIcon.qml ui/BatteryIcon.qml
               ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml
-              ui/NotificationList.qml
+              ui/NotificationList.qml ui/AppsIcon.qml ui/GearIcon.qml
+    RESOURCES ui/icons/compositor-icon.svg
 )
 target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS PANE_SHELL_VERSION="${PROJECT_VERSION}")
 target_compile_features(pane-shell PRIVATE cxx_std_20)
