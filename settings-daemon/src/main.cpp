@@ -6,6 +6,7 @@
 #include <QDBusMetaType>
 #include <QDebug>
 #include <QFileInfo>
+#include <QMap>
 #include <QProcess>
 #include <QStringList>
 #include <QThread>
@@ -80,6 +81,8 @@ int main(int argc, char** argv) {
 		qputenv("QTKEYCHAIN_BACKEND", "kwallet6");
 	}
 	qDBusRegisterMetaType<QList<QVariantMap>>();
+	// org.pane.Compositor.Shortcuts.SetOverrides takes a{sas}.
+	qDBusRegisterMetaType<QMap<QString, QStringList>>();
 	QCoreApplication app{argc, argv};
 	QCoreApplication::setApplicationName(QStringLiteral("pane-settings-daemon"));
 	QCoreApplication::setOrganizationName(QStringLiteral("pane"));

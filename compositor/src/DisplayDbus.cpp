@@ -5,6 +5,7 @@
 #include "pane/Output.hpp"
 #include "pane/Server.hpp"
 #include "pane/ShellDbus.hpp"
+#include "pane/ShortcutDbus.hpp"
 #include "pane/WindowsDbus.hpp"
 #include "pane/Wlroots.hpp"
 
@@ -201,6 +202,10 @@ bool DisplayDbus::initialize() {
 	if (!windowsDbus_) {
 		return false;
 	}
+	shortcutDbus_ = ShortcutDbus::attach(bus_, server_);
+	if (!shortcutDbus_) {
+		return false;
+	}
 	busError = sd_bus_request_name(bus_, serviceName, 0);
 	if (busError < 0) {
 		wlr_log(WLR_ERROR, "Failed to own %s (%s), D-Bus disabled",
@@ -224,6 +229,8 @@ bool DisplayDbus::initialize() {
 }
 
 DisplayDbus::~DisplayDbus() {
+	// Drops the capture peer tracker while the bus is still open.
+	shortcutDbus_.reset();
 	if (ioSource_) {
 		wl_event_source_remove(ioSource_);
 		ioSource_ = nullptr;
@@ -278,6 +285,18 @@ void DisplayDbus::emitXwaylandScaleAppsChanged() {
 void DisplayDbus::emitToggleLauncher() {
 	if (shellDbus_) {
 		shellDbus_->emitToggleLauncher();
+	}
+}
+
+void DisplayDbus::emitShortcutCaptured(const std::string& key) {
+	if (shortcutDbus_) {
+		shortcutDbus_->emitCaptured(key);
+	}
+}
+
+void DisplayDbus::emitShortcutsChanged() {
+	if (shortcutDbus_) {
+		shortcutDbus_->emitShortcutsChanged();
 	}
 }
 

@@ -158,12 +158,82 @@ TestCase {
         }
     }
 
+    // Fake shortcut client. Mirrors the C++ ShortcutSettingsClient API.
+    QtObject {
+        id: fakeShortcutClient
+
+        property bool available: true
+        property bool capturing: false
+        property var shortcuts: [
+            { "id": "launcher.toggle", "label": "Open or close the launcher",
+              "default_keys": ["Super"], "keys": ["Super"] },
+            { "id": "window.focus_next", "label": "Focus the next window",
+              "default_keys": ["Alt+F1"], "keys": ["Alt+F1"] },
+            { "id": "session.quit", "label": "Quit the compositor",
+              "default_keys": ["Alt+Escape"], "keys": ["Alt+Escape"] }
+        ]
+
+        signal captured(string key)
+
+        function refresh() {
+        }
+        function setShortcuts(changes) {
+            const next = shortcuts.map(function (action) {
+                const copy = Object.assign({}, action)
+                if (changes[action.id] !== undefined)
+                    copy.keys = changes[action.id]
+                return copy
+            })
+            shortcuts = next
+            return true
+        }
+        // Like the compositor: a default key another action holds stays there.
+        function resetShortcut(id) {
+            const others = []
+            shortcuts.forEach(function (action) {
+                if (action.id !== id)
+                    action.keys.forEach(function (key) { others.push(key) })
+            })
+            shortcuts = shortcuts.map(function (action) {
+                const copy = Object.assign({}, action)
+                if (action.id === id)
+                    copy.keys = action.default_keys.filter(function (key) {
+                        return others.indexOf(key) < 0
+                    })
+                return copy
+            })
+            return true
+        }
+        function restoreDefaults() {
+            capturing = false
+            shortcuts = shortcuts.map(function (action) {
+                const copy = Object.assign({}, action)
+                copy.keys = action.default_keys
+                return copy
+            })
+        }
+        function startCapture() {
+            capturing = true
+            return true
+        }
+        function cancelCapture() {
+            capturing = false
+            captured("")
+        }
+        // Test helper: the compositor reported a key.
+        function press(key) {
+            capturing = false
+            captured(key)
+        }
+    }
+
     Main {
         id: appWin
 
         displayClient: fakeClient
         inputClient: fakeInputClient
         shellClient: fakeShellClient
+        shortcutClient: fakeShortcutClient
         width: 960
         height: 640
         visible: true
@@ -251,6 +321,7 @@ TestCase {
     }
 
     function cleanup() {
+        fakeShortcutClient.restoreDefaults()
         appWin.width = 960
         appWin.height = 640
         fakeClient.available = true
@@ -364,6 +435,87 @@ TestCase {
         monitors.activated(monitors.currentIndex)
         tryCompare(fakeShellClient, "barMonitors", "all")
         shoot("wide-shell.png")
+    }
+
+    function shortcutKeys(id) {
+        for (const action of fakeShortcutClient.shortcuts) {
+            if (action.id === id)
+                return action.keys
+        }
+        return null
+    }
+
+    function shortcutButton(name) {
+        let button = null
+        tryVerify(function () {
+            button = findChild(detailPage(), name)
+            return button !== null && button.visible
+        })
+        return button
+    }
+
+    function test_shortcutsWide() {
+        fakeShortcutClient.restoreDefaults()
+        clickRow("shortcuts")
+        let add = shortcutButton("addKey-session.quit")
+        verify(add.icon.name !== "", "Add button has an icon")
+        shoot("wide-shortcuts.png")
+
+        // Add a free key.
+        mouseClick(add, add.width / 2, add.height / 2)
+        verify(fakeShortcutClient.capturing)
+        const cancel = shortcutButton("cancelCapture-session.quit")
+        compare(cancel.icon.name, "dialog-cancel")
+        shoot("wide-shortcuts-capturing.png")
+        fakeShortcutClient.press("Alt+F4")
+        tryVerify(function () {
+            return shortcutKeys("session.quit").indexOf("Alt+F4") >= 0
+        })
+        compare(shortcutKeys("session.quit").length, 2)
+
+        // Reserved keys are refused with a message.
+        add = shortcutButton("addKey-session.quit")
+        mouseClick(add, add.width / 2, add.height / 2)
+        fakeShortcutClient.press("Ctrl+Alt+F2")
+        const message = findChild(detailPage(), "shortcutMessage")
+        tryVerify(function () { return message.visible })
+        compare(shortcutKeys("session.quit").length, 2)
+
+        // A key owned by another action asks before moving.
+        add = shortcutButton("addKey-session.quit")
+        mouseClick(add, add.width / 2, add.height / 2)
+        fakeShortcutClient.press("Alt+F1")
+        const dialog = findChild(detailPage(), "confirmDialog")
+        tryVerify(function () { return dialog.opened })
+        dialog.customFooterActions[0].trigger()
+        tryVerify(function () { return !dialog.visible })
+        tryVerify(function () {
+            return shortcutKeys("window.focus_next").length === 0
+        })
+        verify(shortcutKeys("session.quit").indexOf("Alt+F1") >= 0)
+        shoot("wide-shortcuts-moved.png")
+
+        // Resetting focus_next asks to take Alt+F1 back from quit.
+        const resetNext = shortcutButton("resetKeys-window.focus_next")
+        verify(resetNext.enabled)
+        mouseClick(resetNext, resetNext.width / 2, resetNext.height / 2)
+        tryVerify(function () { return dialog.opened })
+        dialog.customFooterActions[0].trigger()
+        tryVerify(function () { return !dialog.visible })
+        tryVerify(function () {
+            return shortcutKeys("window.focus_next").indexOf("Alt+F1") >= 0
+        })
+        verify(shortcutKeys("session.quit").indexOf("Alt+F1") < 0)
+
+        // Reset brings quit's default back.
+        const reset = shortcutButton("resetKeys-session.quit")
+        verify(reset.enabled)
+        mouseClick(reset, reset.width / 2, reset.height / 2)
+        tryVerify(function () {
+            return shortcutKeys("session.quit").length === 1
+        })
+        compare(shortcutKeys("session.quit")[0], "Alt+Escape")
+        shoot("wide-shortcuts-after.png")
     }
 
     function test_narrowShellDetail() {

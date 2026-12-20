@@ -15,6 +15,8 @@
 #include "pane/ShellProcess.hpp"
 #include "pane/XdgView.hpp"
 #include "pane/XwaylandManager.hpp"
+#include "pane/Shortcuts.hpp"
+#include "pane/View.hpp"
 #include "pane/Touch.hpp"
 #include "pane/TouchMapper.hpp"
 #include "pane/Wlroots.hpp"
@@ -127,6 +129,7 @@ bool Server::initialize() {
 	xwayland_ = XwaylandManager::create(*this, xwaylandScaleApps_);
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
+	shortcuts_ = std::make_unique<Shortcuts>(*this);
 	// The inputs name is owned before the display one: the settings
 	// daemon waits on the display service, which then implies inputs.
 	inputDbus_ = InputDbus::create(*this);
@@ -648,6 +651,18 @@ void Server::setTapToClick(bool enabled) {
 void Server::emitTapToClickChanged() {
 	if (inputDbus_) {
 		inputDbus_->emitTapToClickChanged();
+	}
+}
+
+void Server::emitShortcutCaptured(const std::string& key) {
+	if (displayDbus_) {
+		displayDbus_->emitShortcutCaptured(key);
+	}
+}
+
+void Server::emitShortcutsChanged() {
+	if (displayDbus_) {
+		displayDbus_->emitShortcutsChanged();
 	}
 }
 

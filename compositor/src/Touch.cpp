@@ -3,6 +3,7 @@
 #include "pane/Cursor.hpp"
 #include "pane/SceneSurfaceOrigin.hpp"
 #include "pane/Server.hpp"
+#include "pane/Shortcuts.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
 #include "pane/XwaylandManager.hpp"
@@ -85,6 +86,8 @@ void Touch::cancelPoints() {
 void Touch::handleDown(wl_listener* listener, void* data) {
 	auto& touch = SignalListener::owner<Touch>(listener);
 	auto& event = *static_cast<wlr_touch_down_event*>(data);
+	// A touch while Win is held must not open the launcher on release.
+	touch.server_.shortcuts().cancelModifierOnly();
 	if (!touch.isOwnEvent(event.touch) ||
 		touch.points_.contains(event.touch_id) ||
 		touch.titleBarPoints_.contains(event.touch_id)) {

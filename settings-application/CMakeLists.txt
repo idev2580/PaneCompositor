@@ -14,9 +14,11 @@ qt_add_executable(pane-settings
     src/DisplaySettingsClient.cpp
     src/InputSettingsClient.cpp
     src/ShellSettingsClient.cpp
+    src/ShortcutSettingsClient.cpp
     include/pane/settings/DisplaySettingsClient.hpp
     include/pane/settings/InputSettingsClient.hpp
     include/pane/settings/ShellSettingsClient.hpp
+    include/pane/settings/ShortcutSettingsClient.hpp
 )
 qt_add_qml_module(pane-settings
     URI PaneSettings
@@ -25,6 +27,7 @@ qt_add_qml_module(pane-settings
               ui/DetailTitle.qml ui/DisplayDetail.qml ui/NoDaemonPage.qml
               ui/MonitorCanvas.qml ui/MonitorForm.qml
               ui/InputsDetail.qml ui/ShellDetail.qml
+              ui/ShortcutsDetail.qml
 )
 
 target_compile_features(pane-settings PRIVATE cxx_std_20)

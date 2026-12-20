@@ -14,6 +14,8 @@
 #include "pane/daemon/SensorMonitor.hpp"
 #include "pane/daemon/SettingsStore.hpp"
 #include "pane/daemon/ShellService.hpp"
+#include "pane/daemon/ShortcutClient.hpp"
+#include "pane/daemon/ShortcutService.hpp"
 #include "pane/daemon/TouchRestore.hpp"
 
 #include <QDBusConnection>
@@ -34,6 +36,7 @@ constexpr const char* bluetoothPath = "/org/pane/Settings/Bluetooth";
 constexpr const char* brightnessPath = "/org/pane/Settings/Brightness";
 constexpr const char* audioPath = "/org/pane/Settings/Audio";
 constexpr const char* batteryPath = "/org/pane/Settings/Battery";
+constexpr const char* shortcutsPath = "/org/pane/Settings/Shortcuts";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
@@ -68,6 +71,8 @@ Daemon::Daemon(QObject* parent) : QObject{parent} {
 	brightnessService_ = new BrightnessService{client_, store_, this};
 	audioService_ = new AudioService{this};
 	batteryService_ = new BatteryService{this};
+	shortcutClient_ = new ShortcutClient{this};
+	shortcutService_ = new ShortcutService{shortcutClient_, store_, this};
 	qInfo() << "Startup: quick control services constructed";
 }
 
@@ -104,6 +109,7 @@ bool Daemon::start() {
 		{brightnessPath, brightnessService_},
 		{audioPath, audioService_},
 		{batteryPath, batteryService_},
+		{shortcutsPath, shortcutService_},
 	};
 	for (const auto& [path, object] : controls) {
 		if (!bus.registerObject(QString::fromLatin1(path), object,
@@ -127,6 +133,7 @@ bool Daemon::start() {
 	qInfo() << "Startup: subscribing compositor signals";
 	client_->subscribe();
 	inputClient_->subscribe();
+	shortcutClient_->subscribe();
 	qInfo() << "Startup: subscribed compositor signals";
 	connect(client_, &CompositorClient::outputsChanged, service_,
 		&DisplayService::OutputsChanged);
@@ -154,6 +161,7 @@ bool Daemon::start() {
 		applyStoredConfigs();
 		applyStoredInputs();
 		applyStoredXwayland();
+		shortcutService_->applyStored();
 	}
 	// Unlike the compositor, the quick control backends are optional:
 	// each one reports itself unavailable instead of failing startup.

@@ -136,6 +136,7 @@ bool SettingsStore::load() {
 	shell_.clear();
 	xwayland_.clear();
 	brightness_.clear();
+	shortcuts_.clear();
 	primary_ = root.value(QStringLiteral("primary")).toString();
 	// Version-1 files only have "outputs"; version-2 files may carry both
 	// ("outputs" holds leftovers not yet migrated). Both land in the
@@ -158,6 +159,20 @@ bool SettingsStore::load() {
 		if (it.value().isDouble()) {
 			brightness_.insert(it.key(), qBound(0.0, it.value().toDouble(), 1.0));
 		}
+	}
+	const QJsonObject shortcuts =
+		root.value(QStringLiteral("shortcuts")).toObject();
+	for (auto it = shortcuts.constBegin(); it != shortcuts.constEnd(); ++it) {
+		if (!it.value().isArray()) {
+			continue;
+		}
+		QStringList keys;
+		for (const QJsonValue& key : it.value().toArray()) {
+			if (key.isString()) {
+				keys.append(key.toString());
+			}
+		}
+		shortcuts_.insert(it.key(), keys);
 	}
 	return true;
 }
@@ -204,6 +219,14 @@ bool SettingsStore::save() const {
 			brightness.insert(it.key(), it.value());
 		}
 		root.insert(QStringLiteral("brightness"), brightness);
+	}
+	if (!shortcuts_.isEmpty()) {
+		QJsonObject shortcuts;
+		for (auto it = shortcuts_.constBegin(); it != shortcuts_.constEnd();
+			++it) {
+			shortcuts.insert(it.key(), QJsonArray::fromStringList(it.value()));
+		}
+		root.insert(QStringLiteral("shortcuts"), shortcuts);
 	}
 	file.write(QJsonDocument{root}.toJson(QJsonDocument::Indented));
 	return file.commit();
@@ -297,6 +320,11 @@ std::optional<double> SettingsStore::brightness(const QString& id) const {
 
 void SettingsStore::setBrightness(const QString& id, double value) {
 	brightness_.insert(id, qBound(0.0, value, 1.0));
+}
+
+void SettingsStore::setShortcutOverrides(
+	const QMap<QString, QStringList>& overrides) {
+	shortcuts_ = overrides;
 }
 
 } // namespace pane::daemon

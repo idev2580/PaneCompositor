@@ -1,12 +1,18 @@
 #include "pane/Keyboard.hpp"
 
 #include "pane/Server.hpp"
-#include "pane/View.hpp"
+#include "pane/ShortcutKey.hpp"
+#include "pane/Shortcuts.hpp"
 #include "pane/Wlroots.hpp"
 
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace pane {
+
+static_assert(ShortcutModifier::shift == WLR_MODIFIER_SHIFT);
+static_assert(ShortcutModifier::ctrl == WLR_MODIFIER_CTRL);
+static_assert(ShortcutModifier::alt == WLR_MODIFIER_ALT);
+static_assert(ShortcutModifier::super == WLR_MODIFIER_LOGO);
 
 Keyboard::Keyboard(Server& server, wlr_input_device* device) noexcept
 	: server_{server}, device_{device},
@@ -47,32 +53,78 @@ bool Keyboard::initialize() {
 	return true;
 }
 
-bool Keyboard::handleShortcut(std::uint32_t keysym) {
-	if (keysym == XKB_KEY_Super_L || keysym == XKB_KEY_Super_R) {
-		server_.toggleLauncher();
-		return true;
-	}
+bool Keyboard::handleVtSwitch(std::uint32_t keysym) {
 	// The default xkeyboard-config keymap (srvr_ctrl(fkey2vt)) turns
 	// Ctrl+Alt+F<N> into the XF86Switch_VT_<N> keysym.
 	if (keysym >= XKB_KEY_XF86Switch_VT_1 &&
 			keysym <= XKB_KEY_XF86Switch_VT_12) {
 		return server_.changeVt(keysym - XKB_KEY_XF86Switch_VT_1 + 1);
 	}
-	const std::uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard_);
-	if ((modifiers & WLR_MODIFIER_ALT) == 0U) {
-		return false;
+	return false;
+}
+
+std::uint32_t Keyboard::baseKeysym(std::uint32_t keycode) const {
+	xkb_state* state = keyboard_->xkb_state;
+	const xkb_keycode_t xkbKeycode = keycode + 8;
+	const xkb_layout_index_t layout =
+		xkb_state_key_get_layout(state, xkbKeycode);
+	if (layout == XKB_LAYOUT_INVALID) {
+		return XKB_KEY_NoSymbol;
 	}
-	if (keysym == XKB_KEY_Escape) {
-		server_.terminate();
-		return true;
+	const xkb_keysym_t* symbols = nullptr;
+	const int count = xkb_keymap_key_get_syms_by_level(
+		keyboard_->keymap, xkbKeycode, layout, 0, &symbols);
+	if (count < 1 || !symbols) {
+		return XKB_KEY_NoSymbol;
 	}
-	if (keysym == XKB_KEY_F1) {
-		View* current = server_.viewForSurface(
-			server_.seat()->keyboard_state.focused_surface);
-		server_.focusNext(current);
-		return true;
+	return xkb_keysym_to_lower(symbols[0]);
+}
+
+bool Keyboard::otherKeyHeld(std::uint32_t keycode) const {
+	// wlroots adds the key to keycodes before emitting its key event.
+	for (std::size_t index = 0; index < keyboard_->num_keycodes; ++index) {
+		const std::uint32_t held = keyboard_->keycodes[index];
+		if (held != keycode &&
+				ShortcutKey::modifierForKeysym(baseKeysym(held)) == 0U) {
+			return true;
+		}
 	}
 	return false;
+}
+
+bool Keyboard::handlePress(std::uint32_t keycode) {
+	Shortcuts& shortcuts = server_.shortcuts();
+	const xkb_keysym_t* symbols = nullptr;
+	const int count = xkb_state_key_get_syms(keyboard_->xkb_state,
+		keycode + 8, &symbols);
+	for (int index = 0; index < count; ++index) {
+		if (handleVtSwitch(symbols[index])) {
+			shortcuts.cancelModifierOnly();
+			return true;
+		}
+	}
+	const std::uint32_t keysym = baseKeysym(keycode);
+	// wlroots updates the modifier state after emitting the key event, so
+	// this is the state before the key went down.
+	const std::uint32_t held =
+		wlr_keyboard_get_modifiers(keyboard_) & shortcutModifierMask;
+	const std::uint32_t modifier = ShortcutKey::modifierForKeysym(keysym);
+	if (modifier != 0U) {
+		shortcuts.handleModifierPress(
+			modifier, held == 0U && !otherKeyHeld(keycode));
+		return false;
+	}
+	shortcuts.cancelModifierOnly();
+	if (keysym == XKB_KEY_NoSymbol) {
+		return false;
+	}
+	return shortcuts.handleKeyPress(ShortcutKey{held, keysym});
+}
+
+void Keyboard::handleRelease(std::uint32_t keycode) {
+	if (ShortcutKey::modifierForKeysym(baseKeysym(keycode)) != 0U) {
+		server_.shortcuts().handleModifierRelease();
+	}
 }
 
 void Keyboard::handleModifiers(wl_listener* listener, void* data) {
@@ -87,29 +139,26 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 	auto& keyboard = SignalListener::owner<Keyboard>(listener);
 	auto* event = static_cast<wlr_keyboard_key_event*>(data);
 	bool handled = false;
-	if (event->keycode <= KEY_MAX &&
-			event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
-			keyboard.suppressedKeys_[event->keycode]) {
-		keyboard.suppressedKeys_[event->keycode] = false;
-		handled = true;
-	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
-		const xkb_keysym_t* symbols = nullptr;
-		const int count = xkb_state_key_get_syms(keyboard.keyboard_->xkb_state,
-			event->keycode + 8, &symbols);
-		for (int index = 0; index < count; ++index) {
-			if (keyboard.handleShortcut(symbols[index])) {
-				handled = true;
-				break;
-			}
-		}
+	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+		handled = keyboard.handlePress(event->keycode);
 		if (handled && event->keycode <= KEY_MAX) {
 			keyboard.suppressedKeys_[event->keycode] = true;
 		}
+	} else if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
+			event->keycode <= KEY_MAX &&
+			keyboard.suppressedKeys_[event->keycode]) {
+		keyboard.suppressedKeys_[event->keycode] = false;
+		handled = true;
 	}
 	if (!handled) {
 		wlr_seat_set_keyboard(keyboard.server_.seat(), keyboard.keyboard_);
 		wlr_seat_keyboard_notify_key(keyboard.server_.seat(),
 			event->time_msec, event->keycode, event->state);
+	}
+	// A modifier-only shortcut runs after the release reached the client
+	// that saw the press, in case the action moves keyboard focus.
+	if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED) {
+		keyboard.handleRelease(event->keycode);
 	}
 }
 

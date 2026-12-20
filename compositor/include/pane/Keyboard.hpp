@@ -26,7 +26,16 @@ public:
 private:
 	Keyboard(Server& server, wlr_input_device* device) noexcept;
 	bool initialize();
-	bool handleShortcut(std::uint32_t keysym);
+	// Ctrl+Alt+F<N>: fixed, never customizable (docs/design/Shortcuts.md D2).
+	bool handleVtSwitch(std::uint32_t keysym);
+	// The keysym of the key at shift level 0 in its active layout, so a
+	// shortcut matches the same key whatever modifiers are held.
+	[[nodiscard]] std::uint32_t baseKeysym(std::uint32_t keycode) const;
+	// Whether a key other than `keycode` that is not a modifier is down.
+	[[nodiscard]] bool otherKeyHeld(std::uint32_t keycode) const;
+	// Returns true when the press was used by a shortcut.
+	bool handlePress(std::uint32_t keycode);
+	void handleRelease(std::uint32_t keycode);
 
 	static void handleModifiers(wl_listener* listener, void* data);
 	static void handleKey(wl_listener* listener, void* data);

@@ -14,6 +14,7 @@ namespace pane {
 
 class Server;
 class ShellDbus;
+class ShortcutDbus;
 class WindowsDbus;
 
 // Session-bus adapter exposing org.pane.Compositor.Display. The sd-bus file
@@ -39,6 +40,8 @@ public:
 	void emitTouchDevicesChanged();
 	void emitToggleLauncher();
 	void emitXwaylandScaleAppsChanged();
+	void emitShortcutCaptured(const std::string& key);
+	void emitShortcutsChanged();
 
 private:
 	explicit DisplayDbus(Server& server) noexcept;
@@ -79,6 +82,7 @@ private:
 	wl_event_source* timerSource_{};
 	std::unique_ptr<ShellDbus> shellDbus_;
 	std::unique_ptr<WindowsDbus> windowsDbus_;
+	std::unique_ptr<ShortcutDbus> shortcutDbus_;
 };
 
 } // namespace pane
