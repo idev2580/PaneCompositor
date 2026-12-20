@@ -26,8 +26,10 @@ Button {
     palette.buttonText: listMode ? Theme.text : Theme.textOnAccent
     background: Rectangle {
         // Grid tiles are drawn in the main colour, list rows as raised areas.
+        // A grid tile with keyboard focus stays in the main colour: on the
+        // darker hover and press shades the focus ring would not show.
         color: tile.listMode ? (tile.down ? Theme.surfacePressed : tile.hovered ? Theme.surfaceHover : Theme.surface)
-            : (tile.down ? Theme.accentPressed : tile.hovered ? Theme.accentHover : Theme.accent)
+            : (tile.visualFocus ? Theme.accent : tile.down ? Theme.accentPressed : tile.hovered ? Theme.accentHover : Theme.accent)
         border.color: tile.visualFocus ? Theme.focusRing : Theme.tileBorder
         border.width: tile.visualFocus ? 2 : 1
         radius: 2

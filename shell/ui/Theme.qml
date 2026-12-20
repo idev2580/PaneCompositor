@@ -28,7 +28,7 @@ QtObject {
         },
         "light-purple": {
             background: "#f6f2ff", surface: "#e8e0ff", surfaceHover: "#dbd0fd", surfacePressed: "#ccbdf8",
-            border: "#24291f5a", text: "#1c1433", textSecondary: "#5b4e82", textDisabled: "#7a6f9e",
+            border: "#24291f5a", text: "#1c1433", textSecondary: "#554a7a", textDisabled: "#7a6f9e",
             accent: "#7c3aed", accentHover: "#6d28d9", accentPressed: "#5b21b6", textOnAccent: "#ffffff",
             accentText: "#6d28d9", tileBorder: "#30291f5a", error: "#c8193c"
         },
@@ -67,9 +67,10 @@ QtObject {
     // running dots.
     readonly property color accentText: current.accentText
     readonly property color tileBorder: current.tileBorder
-    // Keyboard focus outline. It must show on the background, on surfaces
-    // and on the main colour (app tiles, checked chips and buttons), so it
-    // is the text colour rather than a shade of the main colour.
+    // Keyboard focus outline of tiles, chips and checked toggles. It must
+    // show on the background, on surfaces and on the main colour (at least
+    // 3:1), so it is the text colour; focused tiles keep the main colour
+    // rather than its darker hover and press shades.
     readonly property color focusRing: current.text
     // Shadow under popups and the dimming behind the authentication dialog.
     readonly property color shadow: "#000000"

@@ -15,21 +15,22 @@ std::optional<ColorScheme> colorSchemeFromName(std::string_view name) noexcept {
 }
 
 PreviewColors previewColors(MainColor color, ColorScheme scheme) noexcept {
-	// The edge is the shell's accentText of the scheme at 90 %: the light
-	// shade (#c4b5fd / #93c5fd) for the dark scheme, the deep shade
-	// (#6d28d9 / #1d4ed8) for the light one, so it shows over the windows
-	// of that scheme. The inside is a faint 18 % tint: #4c339f / #2c54bf
-	// in the dark scheme, the main colour (#7c3aed / #2563eb) in the light.
+	// The edge is the main colour's middle shade, opaque: #8b5cf6 / #3b82f6.
+	// The preview lies over application windows, which may be light or dark
+	// whatever the shell's scheme is, and this shade is at least 3:1 against
+	// both white and near-black windows. The inside is a faint 18 % tint:
+	// #4c339f / #2c54bf in the dark scheme, the main colour (#7c3aed /
+	// #2563eb) in the light one.
 	const bool light = scheme == ColorScheme::Light;
 	switch (color) {
 	case MainColor::Blue:
-		if (light) return {{0.026F, 0.070F, 0.166F, 0.18F}, {0.102F, 0.275F, 0.762F, 0.9F}};
-		return {{0.031F, 0.059F, 0.135F, 0.18F}, {0.519F, 0.696F, 0.893F, 0.9F}};
+		return {light ? std::array{0.026F, 0.070F, 0.166F, 0.18F} : std::array{0.031F, 0.059F, 0.135F, 0.18F},
+			{0.231F, 0.510F, 0.965F, 1.0F}};
 	case MainColor::Purple:
 		break;
 	}
-	if (light) return {{0.087F, 0.041F, 0.167F, 0.18F}, {0.385F, 0.141F, 0.766F, 0.9F}};
-	return {{0.054F, 0.036F, 0.112F, 0.18F}, {0.692F, 0.639F, 0.893F, 0.9F}};
+	return {light ? std::array{0.088F, 0.041F, 0.167F, 0.18F} : std::array{0.054F, 0.036F, 0.112F, 0.18F},
+		{0.545F, 0.361F, 0.965F, 1.0F}};
 }
 
 } // namespace pane

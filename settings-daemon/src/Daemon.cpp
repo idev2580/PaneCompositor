@@ -18,6 +18,7 @@
 #include "pane/daemon/TouchRestore.hpp"
 
 #include <QDBusConnection>
+#include <QDBusServiceWatcher>
 #include <QDebug>
 #include <QList>
 #include <QMap>
@@ -148,6 +149,13 @@ bool Daemon::start() {
 		&Daemon::applyStoredColors);
 	connect(shellService_, &ShellService::MainColorChanged, this,
 		&Daemon::applyStoredColors);
+	// A compositor that comes up again under this daemon starts with its
+	// default colours; send the stored ones once it owns its name.
+	auto* compositorWatcher = new QDBusServiceWatcher{
+		QStringLiteral("org.pane.Compositor"), QDBusConnection::sessionBus(),
+		QDBusServiceWatcher::WatchForRegistration, this};
+	connect(compositorWatcher, &QDBusServiceWatcher::serviceRegistered, this,
+		&Daemon::applyStoredColors);
 	connect(sensor_, &SensorMonitor::orientationChanged, this,
 		&Daemon::applyOrientation);
 	qInfo() << "Startup: waiting for compositor";
@@ -276,9 +284,8 @@ void Daemon::applyStoredInputs() {
 }
 
 void Daemon::applyStoredColors() {
-	// Only at startup (compositor found) and on a change: like the display
-	// configs, a compositor that restarts under a running daemon keeps its
-	// defaults until the next change.
+	// At startup (compositor found), on a change and whenever the
+	// compositor registers its bus name again.
 	compositorShell_->setColorScheme(shellService_->GetColorScheme());
 	compositorShell_->setMainColor(shellService_->GetMainColor());
 }

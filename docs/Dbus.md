@@ -64,12 +64,12 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 메서드 | 값 |
 |---|---|
 | `SetMainColor(s) → b` | `"purple"` / `"blue"`. 창 최대화 미리보기 색을 바꾼다. 모르는 이름이면 `false` |
-| `SetColorScheme(s) → b` | `"dark"` / `"light"`. 미리보기 테두리를 그 구성에서 보이는 색으로 바꾼다. 모르는 이름이면 `false` |
+| `SetColorScheme(s) → b` | `"dark"` / `"light"`. 미리보기 안쪽의 옅은 색을 그 구성에 맞춘다(테두리는 구성과 무관하게 메인 색의 중간 톤). 모르는 이름이면 `false` |
 
 | 소비자 | 용도 |
 |---|---|
 | 셸 `CompositorEvents` | 구독 후 `Main.toggleLauncher()` 호출 |
-| 데몬 `CompositorShellClient` | 데몬이 시작해 컴포지터를 찾았을 때와 색 구성·메인 색이 바뀔 때 `SetColorScheme`·`SetMainColor`로 전달. 응답을 기다리지 않는다(실패는 로그만). 데몬이 살아 있는 채로 컴포지터만 다시 뜨면 다음 변경 전까지 기본값(다크·보라)이다 |
+| 데몬 `CompositorShellClient` | 데몬이 시작해 컴포지터를 찾았을 때, 색 구성·메인 색이 바뀔 때, 컴포지터가 `org.pane.Compositor` 이름을 다시 얻었을 때 `SetColorScheme`·`SetMainColor`로 전달. 응답을 기다리지 않는다(실패는 로그만) |
 
 ## 데몬 제공 API (정책 저장소)
 

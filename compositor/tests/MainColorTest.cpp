@@ -47,13 +47,14 @@ int main() {
 		require(purple.border[0] > purple.border[1], "purple border must lean red");
 		require(blue.border[1] > blue.border[0], "blue border must lean green");
 	}
-	// The light scheme's edge is darker, so it shows over light windows.
+	// The edge lies over windows of either brightness, so it is the same
+	// opaque shade in both schemes; the scheme changes only the inside tint.
 	for (const auto color : {pane::MainColor::Purple, pane::MainColor::Blue}) {
 		const auto dark = pane::previewColors(color, pane::ColorScheme::Dark);
 		const auto light = pane::previewColors(color, pane::ColorScheme::Light);
-		require(light.border[0] + light.border[1] + light.border[2] <
-				dark.border[0] + dark.border[1] + dark.border[2],
-			"the light scheme's preview edge must be darker");
+		require(light.border == dark.border, "the preview edge must not depend on the scheme");
+		require(dark.border[3] == 1.0F, "the preview edge must be opaque");
+		require(light.fill != dark.fill, "the inside tint must follow the scheme");
 	}
 	return EXIT_SUCCESS;
 }

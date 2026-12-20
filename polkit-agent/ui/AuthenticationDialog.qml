@@ -27,7 +27,10 @@ Window {
         when: dialog.colors !== null
         value: dialog.colors && dialog.colors.mainColor === "blue" ? "blue" : "purple"
     }
-    // Same palette roles as the shell panels (shell/ui/PanelWindow.qml).
+    // Same palette roles as the shell panels (shell/ui/PanelWindow.qml),
+    // except highlight: the dialog has no flat or tool buttons, so the focus
+    // outline can be the focus ring colour, which also shows on the
+    // highlighted Authenticate button.
     palette.window: Theme.background
     palette.base: Theme.surface
     palette.alternateBase: Theme.surface
@@ -35,7 +38,7 @@ Window {
     palette.brightText: Theme.textOnAccent
     palette.dark: Theme.accent
     palette.mid: Theme.surfacePressed
-    palette.midlight: Theme.surface
+    palette.midlight: Theme.surfacePressed
     palette.light: Theme.surfaceHover
     palette.shadow: Theme.shadow
     palette.highlight: Theme.focusRing
@@ -159,6 +162,9 @@ Window {
                     text: qsTr("Authenticate")
                     // The main action, drawn in the main colour.
                     highlighted: true
+                    // Pressed: a darker main colour, so the white text keeps
+                    // its contrast (the default blends in the surface shade).
+                    palette.mid: Theme.accentPressed
                     enabled: dialog.request.waitingForResponse
                     onClicked: {
                         dialog.request.submit(responseField.text)

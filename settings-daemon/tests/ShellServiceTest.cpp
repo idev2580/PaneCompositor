@@ -94,6 +94,19 @@ void ShellServiceTest::rejectsInvalid() {
 	store.updateShellConfig(
 		QVariantMap{{QStringLiteral("main_color"), QStringLiteral("green")}});
 	QCOMPARE(service.GetMainColor(), QStringLiteral("purple"));
+	// Setting the default over an unknown stored value replaces it and
+	// announces the change, although the value read back was already the
+	// default.
+	QSignalSpy schemeChanged{&service, &ShellService::ColorSchemeChanged};
+	QVERIFY(service.SetColorScheme(QStringLiteral("dark")));
+	QCOMPARE(schemeChanged.count(), 1);
+	QCOMPARE(store.shellConfig().value(QStringLiteral("color_scheme")).toString(),
+		QStringLiteral("dark"));
+	QSignalSpy colorChanged{&service, &ShellService::MainColorChanged};
+	QVERIFY(service.SetMainColor(QStringLiteral("purple")));
+	QCOMPARE(colorChanged.count(), 1);
+	QCOMPARE(store.shellConfig().value(QStringLiteral("main_color")).toString(),
+		QStringLiteral("purple"));
 }
 
 QTEST_MAIN(ShellServiceTest)

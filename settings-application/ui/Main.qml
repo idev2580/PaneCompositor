@@ -19,6 +19,7 @@ Kirigami.ApplicationWindow {
     minimumHeight: 480
     visible: true
     title: qsTr("Settings")
+    color: Theme.background
 
     // PageRow.wideMode is width >= defaultColumnWidth * 2, so 360 keeps
     // the 720 px narrow/wide breakpoint.
@@ -49,8 +50,10 @@ Kirigami.ApplicationWindow {
     // shadows with; left unset they would stay the system greys.
     palette.light: Theme.surfaceHover
     palette.midlight: Theme.surface
-    palette.mid: Theme.surfacePressed
-    palette.dark: Theme.textDisabled
+    // mid is also the scroll bar thumb and the unselected monitor outline
+    // (MonitorCanvas.qml), so it must show on the background.
+    palette.mid: Theme.textDisabled
+    palette.dark: Theme.textSecondary
     palette.shadow: Theme.shadow
     palette.active.windowText: Theme.text
     palette.active.text: Theme.text
@@ -87,7 +90,7 @@ Kirigami.ApplicationWindow {
         theme.highlightColor = Qt.binding(() => Theme.accent)
         theme.highlightedTextColor = Qt.binding(() => Theme.textOnAccent)
         theme.hoverColor = Qt.binding(() => Theme.accentText)
-        theme.focusColor = Qt.binding(() => Theme.accent)
+        theme.focusColor = Qt.binding(() => Theme.focusRing)
         theme.activeTextColor = Qt.binding(() => Theme.accentText)
         theme.activeBackgroundColor = Qt.binding(() => Theme.surfaceHover)
         theme.linkColor = Qt.binding(() => Theme.accentText)
