@@ -17,25 +17,25 @@ QtObject {
         "dark-purple": {
             background: "#17122b", surface: "#2a2150", surfaceHover: "#372c68", surfacePressed: "#46397f",
             border: "#2affffff", text: "#f6f3ff", textSecondary: "#c8bdf0", textDisabled: "#8b81ad",
-            accent: "#8b5cf6", accentHover: "#9b72f8", accentPressed: "#7444e6", textOnAccent: "#ffffff",
+            accent: "#7c3aed", accentHover: "#6d28d9", accentPressed: "#5b21b6", textOnAccent: "#ffffff",
             accentText: "#c4b5fd", tileBorder: "#33ffffff", error: "#ff7a93"
         },
         "dark-blue": {
             background: "#0e1630", surface: "#1a2a52", surfaceHover: "#243866", surfacePressed: "#2f467d",
             border: "#2affffff", text: "#f2f7ff", textSecondary: "#b5c9ee", textDisabled: "#7b8bad",
-            accent: "#3b82f6", accentHover: "#5694f7", accentPressed: "#2667dc", textOnAccent: "#ffffff",
+            accent: "#2563eb", accentHover: "#1d4ed8", accentPressed: "#1e40af", textOnAccent: "#ffffff",
             accentText: "#93c5fd", tileBorder: "#33ffffff", error: "#ff7a93"
         },
         "light-purple": {
             background: "#f6f2ff", surface: "#e8e0ff", surfaceHover: "#dbd0fd", surfacePressed: "#ccbdf8",
-            border: "#24291f5a", text: "#1c1433", textSecondary: "#5b4e82", textDisabled: "#a39ac0",
-            accent: "#7c3aed", accentHover: "#8b51f0", accentPressed: "#6a27d6", textOnAccent: "#ffffff",
+            border: "#24291f5a", text: "#1c1433", textSecondary: "#5b4e82", textDisabled: "#7a6f9e",
+            accent: "#7c3aed", accentHover: "#6d28d9", accentPressed: "#5b21b6", textOnAccent: "#ffffff",
             accentText: "#6d28d9", tileBorder: "#30291f5a", error: "#c8193c"
         },
         "light-blue": {
             background: "#f1f6ff", surface: "#dfe9ff", surfaceHover: "#cfdefd", surfacePressed: "#bdd1f8",
-            border: "#24132a57", text: "#0e1a33", textSecondary: "#46587e", textDisabled: "#97a5c2",
-            accent: "#2563eb", accentHover: "#3b76f0", accentPressed: "#1d4fc8", textOnAccent: "#ffffff",
+            border: "#24132a57", text: "#0e1a33", textSecondary: "#46587e", textDisabled: "#6f7f9f",
+            accent: "#2563eb", accentHover: "#1d4ed8", accentPressed: "#1e40af", textOnAccent: "#ffffff",
             accentText: "#1d4ed8", tileBorder: "#30132a57", error: "#c8193c"
         }
     })
@@ -56,14 +56,23 @@ QtObject {
     readonly property color textSecondary: current.textSecondary
     readonly property color textDisabled: current.textDisabled
     // Main colour: checked toggles, selected tabs, slider fill, app tiles.
+    // White text on it is at least 4.5:1 in every scheme; hover and press
+    // go darker so they keep that contrast.
     readonly property color accent: current.accent
     readonly property color accentHover: current.accentHover
     readonly property color accentPressed: current.accentPressed
     // Text and icons drawn on the main colour.
     readonly property color textOnAccent: current.textOnAccent
-    // Main colour drawn on the background: focus rings, running dots.
+    // Main colour drawn on the background: section headers, links,
+    // running dots.
     readonly property color accentText: current.accentText
     readonly property color tileBorder: current.tileBorder
-    readonly property color focusRing: dark ? "#ffffff" : current.accentText
+    // Keyboard focus outline. It must show on the background, on surfaces
+    // and on the main colour (app tiles, checked chips and buttons), so it
+    // is the text colour rather than a shade of the main colour.
+    readonly property color focusRing: current.text
+    // Shadow under popups and the dimming behind the authentication dialog.
+    readonly property color shadow: "#000000"
+    readonly property color scrim: "#99000000"
     readonly property color error: current.error
 }

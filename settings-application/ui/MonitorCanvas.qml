@@ -73,7 +73,10 @@ GroupBox {
                 radius: 6
                 color: info.enabled ? palette.highlight : palette.window
                 border.width: displayClient.selectedOutput === info.name ? 3 : 1
-                border.color: displayClient.selectedOutput === info.name ? palette.highlightedText : palette.mid
+                // The selected outline uses the text colour, which shows on
+                // the main colour (enabled) and on the background (disabled)
+                // in both the dark and the light scheme.
+                border.color: displayClient.selectedOutput === info.name ? Theme.text : palette.mid
 
                 function applyPosition() {
                     var lx = Math.round((screen.x - root.margin) / root.fit + root.bounds.x);

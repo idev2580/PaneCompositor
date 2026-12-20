@@ -45,6 +45,13 @@ Kirigami.ApplicationWindow {
     palette.base: Theme.surface
     palette.alternateBase: Theme.surfaceHover
     palette.button: Theme.surface
+    // Shades the default style draws borders, scroll bars, groove and
+    // shadows with; left unset they would stay the system greys.
+    palette.light: Theme.surfaceHover
+    palette.midlight: Theme.surface
+    palette.mid: Theme.surfacePressed
+    palette.dark: Theme.textDisabled
+    palette.shadow: Theme.shadow
     palette.active.windowText: Theme.text
     palette.active.text: Theme.text
     palette.active.buttonText: Theme.text
@@ -88,6 +95,9 @@ Kirigami.ApplicationWindow {
         theme.negativeTextColor = Qt.binding(() => Theme.error)
     }
     function applyThemeToPages() {
+        // The window's own content item too, for anything outside the
+        // page row that draws with Kirigami.Theme.
+        applyThemeColors(root.contentItem)
         applyThemeColors(pageStack)
         for (let i = 0; i < pageStack.depth; ++i)
             applyThemeColors(pageStack.get(i))

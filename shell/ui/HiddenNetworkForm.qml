@@ -35,6 +35,10 @@ ColumnLayout {
     Label { text: qsTr("Hidden Network"); font.bold: true }
     TextField {
         id: ssidField
+        // Selection on the main colour: the palette's highlight is the focus
+        // ring colour (PanelWindow.qml).
+        selectionColor: Theme.accent
+        selectedTextColor: Theme.textOnAccent
         objectName: "hiddenSsid"
         Layout.fillWidth: true
         placeholderText: qsTr("Network name (SSID)")
@@ -58,6 +62,10 @@ ColumnLayout {
     }
     TextField {
         id: secretField
+        // Selection on the main colour: the palette's highlight is the focus
+        // ring colour (PanelWindow.qml).
+        selectionColor: Theme.accent
+        selectedTextColor: Theme.textOnAccent
         objectName: "hiddenPassword"
         Layout.fillWidth: true
         visible: securityBox.currentValue !== "none"

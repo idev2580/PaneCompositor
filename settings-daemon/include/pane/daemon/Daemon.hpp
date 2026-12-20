@@ -33,7 +33,7 @@ private slots:
 	void applyStoredConfigs();
 	void applyStoredTouch();
 	void applyStoredInputs();
-	void applyStoredMainColor();
+	void applyStoredColors();
 	void applyOrientation(unsigned transform);
 
 private:

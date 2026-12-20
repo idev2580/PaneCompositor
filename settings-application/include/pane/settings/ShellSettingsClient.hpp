@@ -48,6 +48,7 @@ private slots:
 
 private:
 	bool queryDaemon();
+	void queryColors();
 	void setAvailable(bool available);
 
 	QDBusInterface* iface_{nullptr};

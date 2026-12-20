@@ -64,11 +64,12 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 메서드 | 값 |
 |---|---|
 | `SetMainColor(s) → b` | `"purple"` / `"blue"`. 창 최대화 미리보기 색을 바꾼다. 모르는 이름이면 `false` |
+| `SetColorScheme(s) → b` | `"dark"` / `"light"`. 미리보기 테두리를 그 구성에서 보이는 색으로 바꾼다. 모르는 이름이면 `false` |
 
 | 소비자 | 용도 |
 |---|---|
 | 셸 `CompositorEvents` | 구독 후 `Main.toggleLauncher()` 호출 |
-| 데몬 `CompositorShellClient` | 시작할 때와 메인 색이 바뀔 때 저장된 메인 색을 `SetMainColor`로 전달 |
+| 데몬 `CompositorShellClient` | 데몬이 시작해 컴포지터를 찾았을 때와 색 구성·메인 색이 바뀔 때 `SetColorScheme`·`SetMainColor`로 전달. 응답을 기다리지 않는다(실패는 로그만). 데몬이 살아 있는 채로 컴포지터만 다시 뜨면 다음 변경 전까지 기본값(다크·보라)이다 |
 
 ## 데몬 제공 API (정책 저장소)
 
@@ -107,6 +108,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | 설정 앱 `shellClient` | Shell 설정 UI 읽기/쓰기 |
 | 셸 `ShellSettings` | 읽기 전용 구독, 바 위치·모니터 모드·색 구성(다크/라이트, 메인 색) 실시간 반영 |
+| 인증 창 `ColorSchemeClient` | 읽기 전용 구독(`GetColorScheme`/`GetMainColor`, `ColorSchemeChanged`/`MainColorChanged`). polkit 등록 뒤 비동기로 읽고, 데몬이 없으면 다크·보라 |
 
 ### Settings.Network / Bluetooth / Brightness / Audio — [빠른 제어 API](controls/QuickControlsDbus.md) 참조
 
@@ -127,6 +129,8 @@ ddcutil-service(세션 버스), 사운드 서버(libpulse).
 셸 --(CenterWindow)--> 컴포지터
 셸 제어 패널 --(읽기/쓰기/시그널)--> 데몬(Network/Bluetooth/Brightness/Audio/Display)
 컴포지터 --(ToggleLauncher 시그널)--> 셸
+데몬 --(SetColorScheme/SetMainColor)--> 컴포지터(Shell 섹션)
+인증 창 --(읽기/시그널)--> 데몬(Shell 섹션의 색 구성)
 ```
 
 ## 생명주기 규칙

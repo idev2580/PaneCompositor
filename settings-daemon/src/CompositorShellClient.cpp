@@ -1,8 +1,9 @@
 #include "pane/daemon/CompositorShellClient.hpp"
 
 #include <QDBusConnection>
-#include <QDBusInterface>
-#include <QDBusReply>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDebug>
 
 namespace pane::daemon {
@@ -17,19 +18,32 @@ constexpr const char* interfaceName = "org.pane.Compositor.Shell";
 CompositorShellClient::CompositorShellClient(QObject* parent)
 	: QObject{parent} {}
 
-bool CompositorShellClient::setMainColor(const QString& color) {
-	if (!iface_) {
-		iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
-			QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
-			QDBusConnection::sessionBus(), this};
-	}
-	const QDBusReply<bool> reply =
-		iface_->call(QStringLiteral("SetMainColor"), color);
-	if (!reply.isValid()) {
-		qWarning() << "SetMainColor failed:" << reply.error().message();
-		return false;
-	}
-	return reply.value();
+void CompositorShellClient::setColorScheme(const QString& scheme) {
+	send(QStringLiteral("SetColorScheme"), scheme);
+}
+
+void CompositorShellClient::setMainColor(const QString& color) {
+	send(QStringLiteral("SetMainColor"), color);
+}
+
+void CompositorShellClient::send(const QString& method, const QString& value) {
+	// A plain message rather than QDBusInterface: no blocking introspection
+	// of the compositor on first use.
+	QDBusMessage message = QDBusMessage::createMethodCall(
+		QString::fromLatin1(serviceName), QString::fromLatin1(objectPath),
+		QString::fromLatin1(interfaceName), method);
+	message << value;
+	auto* watcher = new QDBusPendingCallWatcher{
+		QDBusConnection::sessionBus().asyncCall(message), this};
+	connect(watcher, &QDBusPendingCallWatcher::finished, this,
+		[method, value](QDBusPendingCallWatcher* call) {
+			const QDBusPendingReply<bool> reply = *call;
+			if (reply.isError())
+				qWarning() << method << "failed:" << reply.error().message();
+			else if (!reply.value())
+				qWarning() << method << "rejected" << value;
+			call->deleteLater();
+		});
 }
 
 } // namespace pane::daemon

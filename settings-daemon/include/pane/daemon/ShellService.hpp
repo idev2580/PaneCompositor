@@ -8,8 +8,10 @@ class SettingsStore;
 
 // Session-bus policy endpoint: org.pane.Settings.Shell at
 // /org/pane/Settings/Shell. Every change is stored first; the shell
-// applies it live by watching the change signals. Unlike inputs, there
-// is no compositor forwarding: the shell is the only consumer.
+// applies it live by watching the change signals. The settings app and
+// the polkit agent also read the colour scheme and main colour, and the
+// daemon forwards those two to the compositor (Daemon::applyStoredColors)
+// for the maximize preview.
 class ShellService : public QObject {
 	Q_OBJECT
 	Q_CLASSINFO("D-Bus Interface", "org.pane.Settings.Shell")

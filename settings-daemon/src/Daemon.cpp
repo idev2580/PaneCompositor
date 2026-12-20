@@ -144,8 +144,10 @@ bool Daemon::start() {
 		&DisplayService::TouchDevicesChanged);
 	connect(inputClient_, &InputClient::tapToClickChanged, inputService_,
 		&InputService::TapToClickChanged);
+	connect(shellService_, &ShellService::ColorSchemeChanged, this,
+		&Daemon::applyStoredColors);
 	connect(shellService_, &ShellService::MainColorChanged, this,
-		&Daemon::applyStoredMainColor);
+		&Daemon::applyStoredColors);
 	connect(sensor_, &SensorMonitor::orientationChanged, this,
 		&Daemon::applyOrientation);
 	qInfo() << "Startup: waiting for compositor";
@@ -155,7 +157,7 @@ bool Daemon::start() {
 		qInfo() << "Startup: compositor found, applying stored configs";
 		applyStoredConfigs();
 		applyStoredInputs();
-		applyStoredMainColor();
+		applyStoredColors();
 	}
 	// Unlike the compositor, the quick control backends are optional:
 	// each one reports itself unavailable instead of failing startup.
@@ -273,7 +275,11 @@ void Daemon::applyStoredInputs() {
 	inputClient_->setTapToClick(enabled);
 }
 
-void Daemon::applyStoredMainColor() {
+void Daemon::applyStoredColors() {
+	// Only at startup (compositor found) and on a change: like the display
+	// configs, a compositor that restarts under a running daemon keeps its
+	// defaults until the next change.
+	compositorShell_->setColorScheme(shellService_->GetColorScheme());
 	compositorShell_->setMainColor(shellService_->GetMainColor());
 }
 

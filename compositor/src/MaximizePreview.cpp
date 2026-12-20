@@ -25,7 +25,7 @@ bool MaximizePreview::initialize() {
 	tree_ = wlr_scene_tree_create(server_.viewTree());
 	if (!tree_) return false;
 	wlr_scene_node_set_enabled(&tree_->node, false);
-	const PreviewColors colors = previewColors(server_.mainColor());
+	const PreviewColors colors = previewColors(server_.mainColor(), server_.colorScheme());
 	fill_ = wlr_scene_rect_create(tree_, 1, 1, colors.fill.data());
 	if (!fill_) return false;
 	for (auto& border : borders_) {
@@ -48,8 +48,8 @@ void MaximizePreview::show(const wlr_box& from, const wlr_box& target) {
 	target_ = target;
 	started_ = std::chrono::steady_clock::now();
 	visible_ = true;
-	// The main colour can change between drags (colour scheme setting).
-	const PreviewColors colors = previewColors(server_.mainColor());
+	// The colours can change between drags (colour scheme setting).
+	const PreviewColors colors = previewColors(server_.mainColor(), server_.colorScheme());
 	wlr_scene_rect_set_color(fill_, colors.fill.data());
 	for (auto* border : borders_) wlr_scene_rect_set_color(border, colors.border.data());
 	wlr_scene_node_raise_to_top(&tree_->node);

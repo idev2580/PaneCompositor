@@ -11,7 +11,12 @@ Window {
     flags: Qt.FramelessWindowHint
     // Roles as the Basic style draws them: checked buttons and the slider
     // fill use dark, their text brightText; mid is blended in on press;
-    // light and midlight are list row and slider groove backgrounds.
+    // light is the list row background, midlight the slider groove (surface,
+    // so the main colour fill stands out from it). highlight is the focus
+    // outline of buttons, switches and slider handles, so it is the focus
+    // ring colour; text fields set their selection colours themselves
+    // (main colour with textOnAccent), because the focus colour would make
+    // selected text unreadable.
     // Text roles are set per colour group: a bare palette.text binding
     // writes every group again when the theme changes, which would wipe
     // out the dimmed disabled colour.
@@ -22,10 +27,10 @@ Window {
     palette.brightText: Theme.textOnAccent
     palette.dark: Theme.accent
     palette.mid: Theme.surfacePressed
-    palette.midlight: Theme.surfacePressed
+    palette.midlight: Theme.surface
     palette.light: Theme.surfaceHover
-    palette.shadow: "#000000"
-    palette.highlight: Theme.accentText
+    palette.shadow: Theme.shadow
+    palette.highlight: Theme.focusRing
     palette.highlightedText: Theme.text
     palette.placeholderText: Theme.textSecondary
     palette.toolTipBase: Theme.surface

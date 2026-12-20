@@ -53,6 +53,13 @@ TestCase {
         tryCompare(dialog, "visible", true)
     }
 
+    // Restores the default scheme even when test_colorScheme fails halfway.
+    function cleanup() {
+        fakeColors.colorScheme = "dark"
+        fakeColors.mainColor = "purple"
+        dialog.colors = null
+    }
+
     function test_submitPassword() {
         const field = find("responseField")
         verify(field.enabled)
@@ -91,9 +98,9 @@ TestCase {
         compare(Theme.mainColor, "blue")
         verify(!Qt.colorEqual(Theme.accent, purple))
         verify(Qt.colorEqual(find("authenticateButton").palette.dark, Theme.accent))
-        fakeColors.colorScheme = "dark"
-        fakeColors.mainColor = "purple"
-        dialog.colors = null
+        const field = find("responseField")
+        verify(Qt.colorEqual(field.selectionColor, Theme.accent))
+        verify(Qt.colorEqual(field.selectedTextColor, Theme.textOnAccent))
     }
 
     function test_errorShown() {

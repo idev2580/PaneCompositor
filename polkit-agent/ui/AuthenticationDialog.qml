@@ -14,7 +14,7 @@ Window {
     property var colors: null
     visible: false
     // Dims the screen behind the card.
-    color: "#99000000"
+    color: Theme.scrim
     Binding {
         target: Theme
         property: "dark"
@@ -35,10 +35,10 @@ Window {
     palette.brightText: Theme.textOnAccent
     palette.dark: Theme.accent
     palette.mid: Theme.surfacePressed
-    palette.midlight: Theme.surfacePressed
+    palette.midlight: Theme.surface
     palette.light: Theme.surfaceHover
-    palette.shadow: "#000000"
-    palette.highlight: Theme.accentText
+    palette.shadow: Theme.shadow
+    palette.highlight: Theme.focusRing
     palette.highlightedText: Theme.text
     palette.placeholderText: Theme.textSecondary
     palette.toolTipBase: Theme.surface
@@ -99,7 +99,7 @@ Window {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WrapAnywhere
-                opacity: 0.6
+                color: Theme.textSecondary
                 font.pixelSize: 11
                 text: dialog.request.actionId
             }
@@ -122,6 +122,10 @@ Window {
             }
             TextField {
                 id: responseField
+                // Selection on the main colour: the palette's highlight is
+                // the focus ring colour.
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.textOnAccent
                 objectName: "responseField"
                 Layout.fillWidth: true
                 enabled: dialog.request.waitingForResponse

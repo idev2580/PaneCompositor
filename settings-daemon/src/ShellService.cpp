@@ -81,6 +81,11 @@ bool ShellService::SetColorScheme(const QString& scheme) {
 	if (!isValidColorScheme(scheme)) {
 		return false;
 	}
+	// The same value again changes nothing: no save, no change signal
+	// (each one makes the shell, settings app and polkit agent re-read).
+	if (store_->shellConfig().value(QString::fromLatin1(colorSchemeKey)).toString() == scheme) {
+		return true;
+	}
 	store_->updateShellConfig(
 		QVariantMap{{QString::fromLatin1(colorSchemeKey), scheme}});
 	store_->save();
@@ -98,6 +103,11 @@ QString ShellService::GetMainColor() {
 bool ShellService::SetMainColor(const QString& color) {
 	if (!isValidMainColor(color)) {
 		return false;
+	}
+	// The same value again changes nothing: no save, no change signal
+	// (each one makes the shell, settings app and polkit agent re-read).
+	if (store_->shellConfig().value(QString::fromLatin1(mainColorKey)).toString() == color) {
+		return true;
 	}
 	store_->updateShellConfig(
 		QVariantMap{{QString::fromLatin1(mainColorKey), color}});

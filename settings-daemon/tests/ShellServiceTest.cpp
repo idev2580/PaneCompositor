@@ -48,6 +48,11 @@ void ShellServiceTest::roundTrip() {
 	QCOMPARE(service.GetBarPosition(), QStringLiteral("bottom"));
 	QCOMPARE(service.GetBarMonitors(), QStringLiteral("all"));
 	QCOMPARE(service.GetColorScheme(), QStringLiteral("light"));
+	// Setting the stored value again is accepted without a change signal.
+	QVERIFY(service.SetColorScheme(QStringLiteral("light")));
+	QCOMPARE(schemeChanged.count(), 1);
+	QVERIFY(service.SetMainColor(QStringLiteral("blue")));
+	QCOMPARE(colorChanged.count(), 1);
 
 	SettingsStore reloaded{path};
 	QVERIFY(reloaded.load());

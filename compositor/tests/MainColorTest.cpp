@@ -27,16 +27,33 @@ int main() {
 	require(!pane::mainColorFromName(""), "an empty name is not a main colour");
 	require(!pane::mainColorFromName("green"), "green is not a main colour");
 
-	for (const auto color : {pane::MainColor::Purple, pane::MainColor::Blue}) {
-		const auto colors = pane::previewColors(color);
-		require(premultiplied(colors.fill), "preview fill must be premultiplied");
-		require(premultiplied(colors.border), "preview border must be premultiplied");
+	require(pane::colorSchemeFromName("dark") == pane::ColorScheme::Dark,
+		"dark must name the dark scheme");
+	require(pane::colorSchemeFromName("light") == pane::ColorScheme::Light,
+		"light must name the light scheme");
+	require(!pane::colorSchemeFromName("Dark"), "scheme names are lower case only");
+	require(!pane::colorSchemeFromName("purple"), "purple is not a colour scheme");
+
+	for (const auto scheme : {pane::ColorScheme::Dark, pane::ColorScheme::Light}) {
+		for (const auto color : {pane::MainColor::Purple, pane::MainColor::Blue}) {
+			const auto colors = pane::previewColors(color, scheme);
+			require(premultiplied(colors.fill), "preview fill must be premultiplied");
+			require(premultiplied(colors.border), "preview border must be premultiplied");
+		}
+		const auto purple = pane::previewColors(pane::MainColor::Purple, scheme);
+		const auto blue = pane::previewColors(pane::MainColor::Blue, scheme);
+		require(purple.border != blue.border, "purple and blue previews must differ");
+		// Purple leans red over green; blue leans green over red.
+		require(purple.border[0] > purple.border[1], "purple border must lean red");
+		require(blue.border[1] > blue.border[0], "blue border must lean green");
 	}
-	const auto purple = pane::previewColors(pane::MainColor::Purple);
-	const auto blue = pane::previewColors(pane::MainColor::Blue);
-	require(purple.border != blue.border, "purple and blue previews must differ");
-	// Purple leans red over green; blue leans green over red.
-	require(purple.border[0] > purple.border[1], "purple border must lean red");
-	require(blue.border[1] > blue.border[0], "blue border must lean green");
+	// The light scheme's edge is darker, so it shows over light windows.
+	for (const auto color : {pane::MainColor::Purple, pane::MainColor::Blue}) {
+		const auto dark = pane::previewColors(color, pane::ColorScheme::Dark);
+		const auto light = pane::previewColors(color, pane::ColorScheme::Light);
+		require(light.border[0] + light.border[1] + light.border[2] <
+				dark.border[0] + dark.border[1] + dark.border[2],
+			"the light scheme's preview edge must be darker");
+	}
 	return EXIT_SUCCESS;
 }

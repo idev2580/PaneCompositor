@@ -28,7 +28,7 @@ ColumnLayout {
         objectName: "noNotifications"
         visible: notificationList.notifications.count === 0
         text: qsTr("No notifications")
-        opacity: 0.7
+        color: Theme.textSecondary
     }
     ListView {
         id: entries
@@ -63,7 +63,7 @@ ColumnLayout {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         font.pixelSize: 11
-                        opacity: 0.7
+                        color: Theme.textSecondary
                     }
                     Label {
                         Layout.fillWidth: true

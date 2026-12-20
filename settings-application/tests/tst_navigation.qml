@@ -376,6 +376,8 @@ TestCase {
         monitors.currentIndex = 1
         monitors.activated(monitors.currentIndex)
         tryCompare(fakeShellClient, "barMonitors", "all")
+        // Screenshot in the default scheme, before the colour combos change it.
+        shoot("wide-shell.png")
         const scheme = findChild(detailPage(), "colorSchemeCombo")
         verify(scheme !== null)
         compare(scheme.currentValue, "dark")
@@ -388,7 +390,6 @@ TestCase {
         mainColor.currentIndex = 1
         mainColor.activated(mainColor.currentIndex)
         tryCompare(fakeShellClient, "mainColor", "blue")
-        shoot("wide-shell.png")
     }
 
     function test_narrowShellDetail() {

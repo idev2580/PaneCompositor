@@ -37,5 +37,9 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     qInfo("Registered as the polkit authentication agent");
+    // Only now ask the settings daemon for the colour scheme: registration
+    // must not wait on it. Until the replies arrive the dialog is dark and
+    // purple.
+    colors.refresh();
     return application.exec();
 }

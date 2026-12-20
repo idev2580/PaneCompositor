@@ -41,6 +41,7 @@ void ShellSettingsClient::refresh() {
 		setAvailable(false);
 		return;
 	}
+	queryColors();
 	setAvailable(true);
 }
 
@@ -105,25 +106,28 @@ bool ShellSettingsClient::queryDaemon() {
 		barMonitors_ = monitors.value();
 		emit barMonitorsChanged();
 	}
+	return true;
+}
+
+void ShellSettingsClient::queryColors() {
+	// Kept apart from queryDaemon(), as in the shell: a failed colour read
+	// keeps the last values and leaves the bar settings usable.
 	const QDBusReply<QString> scheme =
 		iface_->call(QStringLiteral("GetColorScheme"));
-	if (!scheme.isValid()) {
-		return false;
-	}
-	if (colorScheme_ != scheme.value()) {
+	if (scheme.isValid() && (scheme.value() == QStringLiteral("dark") ||
+			scheme.value() == QStringLiteral("light")) &&
+		colorScheme_ != scheme.value()) {
 		colorScheme_ = scheme.value();
 		emit colorSchemeChanged();
 	}
 	const QDBusReply<QString> color =
 		iface_->call(QStringLiteral("GetMainColor"));
-	if (!color.isValid()) {
-		return false;
-	}
-	if (mainColor_ != color.value()) {
+	if (color.isValid() && (color.value() == QStringLiteral("purple") ||
+			color.value() == QStringLiteral("blue")) &&
+		mainColor_ != color.value()) {
 		mainColor_ = color.value();
 		emit mainColorChanged();
 	}
-	return true;
 }
 
 void ShellSettingsClient::setAvailable(bool available) {

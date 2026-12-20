@@ -1,8 +1,9 @@
 #include "pane/polkit/ColorSchemeClient.hpp"
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
-#include <QDBusInterface>
-#include <QDBusReply>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 namespace pane::polkit {
 namespace {
 constexpr const char* serviceName = "org.pane.Settings";
@@ -10,9 +11,6 @@ constexpr const char* objectPath = "/org/pane/Settings/Shell";
 constexpr const char* interfaceName = "org.pane.Settings.Shell";
 }
 ColorSchemeClient::ColorSchemeClient(QObject* parent) : QObject{parent} {
-    iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
-        QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
-        QDBusConnection::sessionBus(), this};
     for (const char* signal : {"ColorSchemeChanged", "MainColorChanged"}) {
         QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
             QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
@@ -22,21 +20,32 @@ ColorSchemeClient::ColorSchemeClient(QObject* parent) : QObject{parent} {
         connect(bus, &QDBusConnectionInterface::serviceOwnerChanged, this,
             &ColorSchemeClient::onServiceOwnerChanged);
     }
-    refresh();
 }
 void ColorSchemeClient::refresh() {
-    const QDBusReply<QString> scheme = iface_->call(QStringLiteral("GetColorScheme"));
-    if (scheme.isValid() && (scheme.value() == QStringLiteral("dark") || scheme.value() == QStringLiteral("light"))
-        && scheme.value() != colorScheme_) {
-        colorScheme_ = scheme.value();
-        Q_EMIT colorSchemeChanged();
-    }
-    const QDBusReply<QString> color = iface_->call(QStringLiteral("GetMainColor"));
-    if (color.isValid() && (color.value() == QStringLiteral("purple") || color.value() == QStringLiteral("blue"))
-        && color.value() != mainColor_) {
-        mainColor_ = color.value();
-        Q_EMIT mainColorChanged();
-    }
+    read(QStringLiteral("GetColorScheme"));
+    read(QStringLiteral("GetMainColor"));
+}
+void ColorSchemeClient::read(const QString& method) {
+    // A plain asynchronous call: no QDBusInterface, whose construction
+    // introspects the daemon and blocks.
+    const QDBusMessage message = QDBusMessage::createMethodCall(QString::fromLatin1(serviceName),
+        QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName), method);
+    auto* watcher = new QDBusPendingCallWatcher{QDBusConnection::sessionBus().asyncCall(message), this};
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, method](QDBusPendingCallWatcher* call) {
+        call->deleteLater();
+        const QDBusPendingReply<QString> reply = *call;
+        if (reply.isError()) return; // no daemon: keep what we have
+        const QString value = reply.value();
+        if (method == QStringLiteral("GetColorScheme")) {
+            if ((value == QStringLiteral("dark") || value == QStringLiteral("light")) && value != colorScheme_) {
+                colorScheme_ = value;
+                Q_EMIT colorSchemeChanged();
+            }
+        } else if ((value == QStringLiteral("purple") || value == QStringLiteral("blue")) && value != mainColor_) {
+            mainColor_ = value;
+            Q_EMIT mainColorChanged();
+        }
+    });
 }
 void ColorSchemeClient::onDaemonChanged() {
     refresh();

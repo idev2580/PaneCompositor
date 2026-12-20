@@ -104,6 +104,10 @@ ColumnLayout {
         Label { text: qsTr("Password for %1").arg(wifiPage.passwordSsid) }
         TextField {
             id: passwordField
+            // Selection on the main colour: the palette's highlight is the focus
+            // ring colour (PanelWindow.qml).
+            selectionColor: Theme.accent
+            selectedTextColor: Theme.textOnAccent
             objectName: "wifiPasswordField"
             Layout.fillWidth: true
             echoMode: TextInput.Password
