@@ -42,13 +42,13 @@ void eraseOwned(std::list<std::unique_ptr<T>>& items, T& target) {
 
 Server::Server() noexcept
 	: outputLayoutChangeListener_{this, &Server::handleOutputLayoutChange},
-	  sessionActiveListener_{this, &Server::handleSessionActive},
 	  newOutputListener_{this, &Server::handleNewOutput},
 	  newInputListener_{this, &Server::handleNewInput},
 	  newToplevelListener_{this, &Server::handleNewToplevel},
 	  newPopupListener_{this, &Server::handleNewPopup},
 	  newLayerSurfaceListener_{this, &Server::handleNewLayerSurface},
-	  requestSelectionListener_{this, &Server::handleRequestSelection} {}
+	  requestSelectionListener_{this, &Server::handleRequestSelection},
+	  sessionActiveListener_{this, &Server::handleSessionActive} {}
 
 std::unique_ptr<Server> Server::create() {
 	auto server = std::unique_ptr<Server>{new Server{}};
