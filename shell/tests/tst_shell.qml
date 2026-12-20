@@ -1069,7 +1069,9 @@ TestCase {
         wait(40)
         verify(reveal.progress > 0 && reveal.progress < 1)
         verify(clip.width < shell.launcher.width && clip.height < shell.launcher.height)
-        tryCompare(reveal, "progress", 1)
+        // Wait for the animation to finish: tryCompare's number compare is
+        // fuzzy, so it can pass on the frame before progress reaches 1.
+        tryVerify(function() { return reveal.progress === 1 && !reveal.animating })
         compare(clip.width, shell.launcher.width)
         compare(clip.height, shell.launcher.height)
         shell.launcher.hide()
@@ -1089,7 +1091,7 @@ TestCase {
         compare(clip.x, 0)
         verify(clip.y > 0)
         compare(clip.y + clip.height, shell.launcher.height)
-        tryCompare(reveal, "progress", 1)
+        tryVerify(function() { return reveal.progress === 1 && !reveal.animating })
         compare(clip.y, 0)
         shell.launcher.hide()
     }
