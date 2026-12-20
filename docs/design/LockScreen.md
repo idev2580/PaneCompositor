@@ -1,6 +1,6 @@
 # 잠금화면 설계 (요구사항 15번, 묶음 I)
 
-상태: 구현됨(qt-i-lockscreen 브랜치). 2026-12-20 사용자 답과 결정 카드 답을 반영했다(7절). 화면 끌 때 잠금은 qt-e-power 브랜치와 합친 뒤에 동작한다(8절).
+2026-12-20 qt-integration에서 전원·단축키·스크린샷과 연동했다. [통합 결과](Integration.md)를 참조한다.
 
 ## 원문
 
@@ -164,7 +164,7 @@
 - 9: 자동잠금은 화면이 꺼진 뒤 N초로, 초 단위로 설정한다. 마지막 입력 기준 자동잠금은 두지 않는다.
 - 10(결정 카드, "화면 끌 때 잠금"과 자동잠금을 따로 둘지 하나로 둘지): 답 "하나로: 켜면 꺼진 뒤 N초에 잠금". 설정 하나(켬/끔 + N초, 0 = 즉시)로 둔다.
 
-## 8. qt 브랜치에 합칠 때 (다른 브랜치와 맞춘 것)
+## 8. 통합 전 작성한 병합 계획 (이력)
 
 - 단축키(qt-j-shortcuts): `compositor/src/ShortcutActions.cpp`의 `shortcutActions()`에 `{"session.lock", "Lock the screen", {"Super+l"}, [](Server& server) { server.lockSession(); }}`를 넣고, 합칠 때 충돌하는 파일: qt-j-shortcuts와 `Server.cpp`, `Keyboard.cpp`; qt-e-power와 `Server.cpp`, `Server.hpp`, `Touch.hpp`, `Wlroots.hpp`, `docs/Dbus.md`; qt-f-screenshot와 `Server.cpp`, `docs/Dbus.md`. `Keyboard.cpp`가 충돌하면 qt-j-shortcuts 쪽(`handlePress`, `handleVtSwitch`)을 택한다. 이 브랜치의 임시 Win+L 처리와 잠금 중 차단은 그쪽 구조로 옮긴다. `Shortcuts::run()`과 `Shortcuts::startCapture()` 첫 줄에 `if (server_.sessionLocked()) return false;`를 넣는다(그 브랜치 문서의 `Server::isLocked`는 이 브랜치의 `Server::sessionLocked`). `Server::lockSession()`에서 `shortcuts().cancelCapture()`를 부른다. 단축키를 받는 중에 자동으로 잠기면, 잠금 화면에 친 첫 글자가 단축키로 잡혀 설정앱으로 D-Bus에 실려 나가기 때문이다.
 - 전원(qt-e-power): `PowerManager::setScreenOff` 끝의 `server_.emitScreenOffChanged(off)` 자리에서 `server_.screenOffChanged(off)`도 부른다. 덮개를 닫아 화면을 끄는 길(`handleLidSwitch` → `lidOff_` → `refreshOutputs()`)은 `setScreenOff`를 거치지 않으므로, 켜진 화면이 하나도 남지 않을 때 `screenOffChanged(true)`, 다시 켜질 때 `screenOffChanged(false)`를 부를지 합칠 때 정한다(이 경우를 "화면 끌 때"에 넣을지는 사용자 답이 없다).

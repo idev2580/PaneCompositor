@@ -9,7 +9,7 @@
 
 - 이번에 하는 것: 지금 컴포지터에 고정 코드로 박혀 있는 단축키를, 설정앱에서 키를 바꿀 수 있게 만드는 구조와 화면.
 - 이번에 안 하는 것: 사용자가 새 동작을 만드는 단축키(예: 아무 명령 실행). 답 5에 따라 기존 단축키까지만.
-- 이 구조 위에 나중에 올라갈 것: 4-2(Ctrl+Win+←/→/↑, `qt-b-window` 브랜치), 15번 Win+L(`qt-i-lockscreen` 브랜치), 18번 Print Screen(`qt-f-screenshot` 브랜치). 각 스레드는 아래 "동작 추가 방법" 대로 동작 하나를 등록만 하면 설정앱에 자동으로 나타난다.
+- 통합 브랜치에는 4-2의 좌우 분할·최대화, 15번 잠금, 18번 전체 화면 캡처까지 총 8개 동작이 등록되어 있다.
 
 ## 지금 있는 단축키 (qt 브랜치 7cd28de 기준, 전부 확인함)
 
@@ -42,7 +42,7 @@
 ### 컴포지터
 
 - `ShortcutAction` 목록: 동작 하나 = 동작 ID, 표시 이름, 기본 키 목록, 실행 함수. 기본값의 단일 출처는 컴포지터다.
-- 잠금 (15번과 맞춤): 단축키를 실행하는 곳은 `ShortcutTable`의 실행 함수 한 곳뿐이다. 화면이 잠겨 있으면 그 자리에서 아무 동작도 실행하지 않는다. VT 전환은 이 표 밖의 고정 코드라서(D2) 잠긴 동안에도 동작한다. 잠긴 동안에는 키 캡처도 시작하지 않는다. 잠금 여부 확인 함수(`Server::isLocked`)는 `qt-i-lockscreen` 브랜치가 만든다.
+- 잠금 중에는 `Shortcuts::run()`과 `Shortcuts::startCapture()`가 `Server::sessionLocked()`를 확인해 실행과 입력 수집을 거부한다. VT 전환은 별도로 처리한다.
 - `ShortcutTable`: 동작 ID → 현재 키 목록. 키 하나는 두 군데 이상에 묶일 수 없다.
 - `Keyboard::handleShortcut`의 고정 코드를 없애고, 눌린 키를 `ShortcutTable`에서 찾아 동작을 실행한다.
 - 키 비교 방법: 수정자(Ctrl, Alt, Shift, Win)를 뺀 키맵의 기본 키심(레벨 0)과 수정자 조합이 정확히 같을 때만 일치. Caps Lock, Num Lock은 무시. 이렇게 하면 Ctrl+Alt+F1이 키맵 번역(`XF86Switch_VT_1`)과 상관없이 "Ctrl+Alt+F1"로 잡힌다. 실제 구현 전에 xkbcommon 문서로 함수 동작을 확인한다.
@@ -110,9 +110,9 @@
 	[](Server& server) { server.lockSession(); }},
 ```
 
-화면 잠금 중 단축키 막기는 `compositor/src/Shortcuts.cpp`의 `Shortcuts::run()` 첫 줄(주석 자리)에, 잠금 중 캡처 막기는 `Shortcuts::startCapture()` 첫 줄(주석 자리)에 넣는다.
+잠금 진입 시 진행 중이던 단축키 입력 수집도 취소한다.
 
-예정된 ID (이번에 구현하지 않음, 이름만 미리 맞춰 둠):
+통합 브랜치에 추가한 동작
 
 | ID | 기본 키 | 담당 |
 |---|---|---|
@@ -120,7 +120,7 @@
 | `session.lock` | Win+L | 15번, `qt-i-lockscreen` 브랜치 |
 | `screenshot.full` | Print | 18번, `qt-f-screenshot` 브랜치 |
 
-이번에 구현할 동작:
+기존 동작
 
 | ID | 표시 이름 | 기본 키 |
 |---|---|---|

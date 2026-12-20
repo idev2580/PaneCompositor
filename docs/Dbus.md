@@ -16,6 +16,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Screenshot` | `org.pane.Compositor.Screenshot` |
 | 컴포지터 | `org.pane.Compositor.Power` | `/org/pane/Compositor/Power` | `org.pane.Compositor.Power` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Session` | `org.pane.Compositor.Session` |
+| 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Shortcuts` | `org.pane.Compositor.Shortcuts` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Display` | `org.pane.Settings.Display` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Inputs` | `org.pane.Settings.Inputs` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shell` | `org.pane.Settings.Shell` |
@@ -25,6 +26,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Audio` | `org.pane.Settings.Audio` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Power` | `org.pane.Settings.Power` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Lock` | `org.pane.Settings.Lock` |
+| 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shortcuts` | `org.pane.Settings.Shortcuts` |
 
 ## 컴포지터 제공 API
 
@@ -114,7 +116,8 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 
 | 소비자 | 용도 |
 |---|---|
-| (예정) 단축키 | Print Screen·커스텀 단축키 (요구사항 16번 구조가 나온 뒤 연결) |
+| 단축키 | Print Screen 또는 사용자 지정 키. 잠금 중에는 D-Bus 요청도 거부한다. |
+
 ### Session (`org.pane.Compositor.Session`)
 
 세션 잠금 ([잠금화면 설계](design/LockScreen.md)).

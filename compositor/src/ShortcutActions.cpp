@@ -22,15 +22,15 @@ void placeFocused(Server& server, std::optional<SnapSide> side) {
 
 std::vector<ShortcutAction> shortcutActions() {
 	return {
-		{"window.snap_left", "Snap left", {"Ctrl+Super+Left"},
+		{"window.tile_left", "Snap left", {"Ctrl+Super+Left"},
 			[](Server& s) { placeFocused(s, SnapSide::Left); }},
-		{"window.snap_right", "Snap right", {"Ctrl+Super+Right"},
+		{"window.tile_right", "Snap right", {"Ctrl+Super+Right"},
 			[](Server& s) { placeFocused(s, SnapSide::Right); }},
 		{"window.maximize", "Maximize window", {"Ctrl+Super+Up"},
 			[](Server& s) { placeFocused(s, std::nullopt); }},
 		{"session.lock", "Lock the screen", {"Super+l"},
 			[](Server& s) { s.lockSession(); }},
-		{"screen.capture", "Take full screenshot", {"Print"},
+		{"screenshot.full", "Take full screenshot", {"Print"},
 			[](Server& s) { s.takeScreenshot(); }},
 		{"launcher.toggle", "Open or close the launcher", {"Super"},
 			[](Server& server) { server.toggleLauncher(); }},
