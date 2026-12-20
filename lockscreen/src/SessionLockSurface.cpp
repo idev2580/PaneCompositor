@@ -45,11 +45,7 @@ void SessionLockSurface::applyConfigure() {
 }
 
 void SessionLockSurface::sendExpose() {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
 	window()->updateExposure();
-#else
-	window()->handleExpose(QRect{QPoint{}, pendingSize_});
-#endif
 }
 
 } // namespace pane::lockscreen

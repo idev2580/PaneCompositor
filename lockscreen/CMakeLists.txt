@@ -1,10 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
-project(PaneLockscreen VERSION 0.1.0 LANGUAGES CXX)
+# C: the wayland-scanner protocol code (qt_generate_wayland_protocol_client_sources).
+project(PaneLockscreen VERSION 0.1.0 LANGUAGES C CXX)
 include(GNUInstallDirs)
 find_package(PkgConfig REQUIRED)
 # WaylandClientPrivate: QtWaylandClient's shell integration API, the way
 # LayerShellQt attaches its own Wayland role to a Qt window.
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 WaylandClient)
+# 6.9: QWaylandWindow::updateExposure (used by the lock surface).
+find_package(Qt6 6.9 REQUIRED COMPONENTS Quick QuickControls2 WaylandClient)
 find_package(Qt6 6.8 REQUIRED COMPONENTS WaylandClientPrivate GuiPrivate)
 pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
 pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)

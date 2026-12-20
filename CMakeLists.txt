@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(PaneCompositor VERSION 0.1.0 LANGUAGES CXX)
+# C: wayland-scanner protocol code built by pane-lockscreen.
+project(PaneCompositor VERSION 0.1.0 LANGUAGES C CXX)
 
 # Keep the shell next to the compositor for ShellProcess's sibling lookup.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
