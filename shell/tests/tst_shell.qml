@@ -1183,7 +1183,12 @@ TestCase {
         shell.toggleControls()
         const gear = findChild(shell.controls, "settingsButton")
         verify(gear !== null && gear.visible)
+        // The sheet sits at the right of the window's content item, which
+        // takes the window size only once the window is laid out.
+        const sheet = findChild(shell.controls, "controlSheet")
+        tryVerify(function() { return sheet.parent.width === shell.controls.width && sheet.parent.height > 0 })
         tryVerify(function() { return gear.width > 0 && gear.mapToItem(null, 0, 0).x > shell.controls.width - 360 })
+        waitForRendering(gear)
         compare(gear.text, "")
         const opened = settingsApp.opened
         mouseClick(gear, gear.width / 2, gear.height / 2)
