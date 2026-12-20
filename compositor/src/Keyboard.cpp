@@ -1,5 +1,6 @@
 #include "pane/Keyboard.hpp"
 
+#include "pane/PowerManager.hpp"
 #include "pane/Server.hpp"
 #include "pane/ShortcutKey.hpp"
 #include "pane/Shortcuts.hpp"
@@ -130,6 +131,11 @@ void Keyboard::handleRelease(std::uint32_t keycode) {
 void Keyboard::handleModifiers(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& keyboard = SignalListener::owner<Keyboard>(listener);
+	if (keyboard.server_.powerManager().inputSuppressed()) {
+		// Screens are off: clients get the modifiers when they come back
+		// on (PowerManager::setScreenOff -> resendKeyboardModifiers).
+		return;
+	}
 	wlr_seat_set_keyboard(keyboard.server_.seat(), keyboard.keyboard_);
 	wlr_seat_keyboard_notify_modifiers(keyboard.server_.seat(),
 		&keyboard.keyboard_->modifiers);
@@ -139,7 +145,29 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 	auto& keyboard = SignalListener::owner<Keyboard>(listener);
 	auto* event = static_cast<wlr_keyboard_key_event*>(data);
 	bool handled = false;
-	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+	if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED) {
+		keyboard.server_.powerManager().noteActivity();
+	}
+	if (event->keycode <= KEY_MAX &&
+			event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
+			keyboard.suppressedKeys_[event->keycode]) {
+		keyboard.suppressedKeys_[event->keycode] = false;
+		handled = true;
+	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
+			event->keycode == KEY_POWER &&
+			keyboard.server_.powerManager().handlePowerKey()) {
+		// Matched by evdev code, not keysym: the power key is KEY_POWER
+		// whatever the keymap says.
+		handled = true;
+		keyboard.suppressedKeys_[event->keycode] = true;
+	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
+			keyboard.server_.powerManager().wakeOnInput()) {
+		// The press woke the screens: drop it and its release.
+		handled = true;
+		if (event->keycode <= KEY_MAX) {
+			keyboard.suppressedKeys_[event->keycode] = true;
+		}
+	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
 		handled = keyboard.handlePress(event->keycode);
 		if (handled && event->keycode <= KEY_MAX) {
 			keyboard.suppressedKeys_[event->keycode] = true;

@@ -19,13 +19,16 @@ namespace pane::daemon {
 //   "shell": {"bar_position": "top", "bar_monitors": "primary"},
 //   "xwayland": {"scale_apps": false},
 //   "brightness": {"<monitor id>": 0.0-1.0},
-//   "shortcuts": {"<action id>": ["<key>", ...]}}.
+//   "shortcuts": {"<action id>": ["<key>", ...]},
+//   "power": {"power_button": "system", "lid_close": "system",
+//     "screen_off_timeout": 0}}.
 // "outputs" only holds unmigrated version-1 entries; each entry moves to
 // "monitors" (minus x/y) the next time its connector is connected.
 // "inputs" holds global (not per-device) input policy.
 // "shell" holds global shell chrome policy consumed by pane-shell.
 // "xwayland" holds global X11 app policy ("scale_apps": enlarge X11 apps
 // on scaled monitors; absent = false).
+// "power" holds the power button and lid actions (docs/design/Power.md).
 // "brightness" holds per-monitor brightness. It is a separate section,
 // not a "monitors" key, because "monitors" entries are forwarded to the
 // compositor's ApplyOutput, which rejects unknown keys
@@ -72,6 +75,8 @@ public:
 
 	[[nodiscard]] QVariantMap xwaylandConfig() const { return xwayland_; }
 	void updateXwaylandConfig(const QVariantMap& patch);
+	[[nodiscard]] QVariantMap powerConfig() const { return power_; }
+	void updatePowerConfig(const QVariantMap& patch);
 
 	// Stored brightness (0.0-1.0) for a monitor ID; nullopt when unset.
 	[[nodiscard]] std::optional<double> brightness(const QString& id) const;
@@ -90,6 +95,7 @@ private:
 	QVariantMap inputs_;
 	QVariantMap shell_;
 	QVariantMap xwayland_;
+	QVariantMap power_;
 	QMap<QString, double> brightness_;
 	QMap<QString, QStringList> shortcuts_;
 };

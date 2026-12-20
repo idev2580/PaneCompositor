@@ -17,6 +17,11 @@
 #include "pane/XdgView.hpp"
 #include "pane/XwaylandManager.hpp"
 #include "pane/Shortcuts.hpp"
+#include "pane/PowerDbus.hpp"
+#include "pane/PowerManager.hpp"
+#include "pane/SettingsDaemonProcess.hpp"
+#include "pane/ShellProcess.hpp"
+#include "pane/Switch.hpp"
 #include "pane/View.hpp"
 #include "pane/Touch.hpp"
 #include "pane/TouchMapper.hpp"
@@ -48,7 +53,8 @@ Server::Server() noexcept
 	  newToplevelListener_{this, &Server::handleNewToplevel},
 	  newPopupListener_{this, &Server::handleNewPopup},
 	  newLayerSurfaceListener_{this, &Server::handleNewLayerSurface},
-	  requestSelectionListener_{this, &Server::handleRequestSelection} {}
+	  requestSelectionListener_{this, &Server::handleRequestSelection},
+	  sessionActiveListener_{this, &Server::handleSessionActive} {}
 
 std::unique_ptr<Server> Server::create() {
 	auto server = std::unique_ptr<Server>{new Server{}};
@@ -135,11 +141,17 @@ bool Server::initialize() {
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
 	shortcuts_ = std::make_unique<Shortcuts>(*this);
+	powerManager_ = std::make_unique<PowerManager>(*this);
 	// The inputs name is owned before the display one: the settings
 	// daemon waits on the display service, which then implies inputs.
 	inputDbus_ = InputDbus::create(*this);
 	if (!inputDbus_) {
 		wlr_log(WLR_INFO, "Continuing without the input D-Bus API");
+	}
+	// Owned before the display name for the same reason as inputs.
+	powerDbus_ = PowerDbus::create(*this);
+	if (!powerDbus_) {
+		wlr_log(WLR_INFO, "Continuing without the power D-Bus API");
 	}
 	displayDbus_ = DisplayDbus::create(*this);
 	if (!displayDbus_) {
@@ -152,6 +164,9 @@ bool Server::initialize() {
 		}
 	}
 
+	if (session_) {
+		sessionActiveListener_.connect(session_->events.active);
+	}
 	newOutputListener_.connect(backend_->events.new_output);
 	newInputListener_.connect(backend_->events.new_input);
 	newToplevelListener_.connect(xdgShell_->events.new_toplevel);
@@ -189,6 +204,7 @@ Server::~Server() {
 	// Destroys the X11 windows while the views, seat and scene still exist.
 	xwayland_.reset();
 	displayDbus_.reset();
+	powerDbus_.reset();
 	inputDbus_.reset();
 	polkitAgent_.reset();
 	settingsDaemon_.reset();
@@ -197,6 +213,7 @@ Server::~Server() {
 		wl_display_destroy_clients(display_);
 	}
 
+	sessionActiveListener_.disconnect();
 	newOutputListener_.disconnect();
 	newInputListener_.disconnect();
 	newToplevelListener_.disconnect();
@@ -212,6 +229,10 @@ Server::~Server() {
 		sigtermSource_ = nullptr;
 	}
 
+	// Devices destroyed with the backend (key releases, lid switch
+	// removal) must not drive power actions any more; this also releases
+	// the logind locks and the idle timer.
+	powerManager_->shutdown();
 	if (backend_) {
 		wlr_backend_destroy(backend_);
 		backend_ = nullptr;
@@ -220,6 +241,7 @@ Server::~Server() {
 	pointers_.clear();
 	touches_.clear();
 	keyboards_.clear();
+	switches_.clear();
 	popups_.clear();
 	views_.clear();
 	layerSurfaces_.clear();
@@ -698,6 +720,35 @@ void Server::emitShortcutsChanged() {
 	}
 }
 
+std::vector<Output*> Server::outputList() const {
+	std::vector<Output*> result;
+	result.reserve(outputs_.size());
+	for (const auto& output : outputs_) {
+		result.push_back(output.get());
+	}
+	return result;
+}
+
+void Server::cancelTouchInput() {
+	cursor_->cancelTouchGrab();
+	cursor_->cancelInteractive();
+	for (const auto& touch : touches_) {
+		touch->cancelAll();
+	}
+}
+
+void Server::resendKeyboardModifiers() {
+	if (wlr_keyboard* keyboard = wlr_seat_get_keyboard(seat_)) {
+		wlr_seat_keyboard_notify_modifiers(seat_, &keyboard->modifiers);
+	}
+}
+
+void Server::emitScreenOffChanged(bool off) {
+	if (powerDbus_) {
+		powerDbus_->emitScreenOffChanged(off);
+	}
+}
+
 void Server::emitOutputChanged(const std::string& name) {
 	if (displayDbus_) {
 		displayDbus_->emitOutputChanged(name);
@@ -789,6 +840,19 @@ void Server::removeKeyboard(Keyboard& keyboard) {
 	eraseOwned(keyboards_, keyboard);
 	updateSeatCapabilities();
 }
+void Server::removeSwitch(Switch& device) {
+	const bool wasLid = device.isLid();
+	eraseOwned(switches_, device);
+	const bool lidLeft = std::any_of(switches_.begin(), switches_.end(),
+		[](const auto& other) { return other->isLid(); });
+	if (wasLid && !lidLeft && powerManager_) {
+		// The lid switch goes away on a VT switch and comes back on
+		// return; libinput then reports a closed lid again. Treat the
+		// lid as open meanwhile so a lid opened elsewhere does not keep
+		// the panel dark.
+		powerManager_->handleLidSwitch(false);
+	}
+}
 void Server::removeLayerSurface(LayerSurface& surface) {
 	eraseOwned(layerSurfaces_, surface);
 }
@@ -799,14 +863,30 @@ void Server::handleOutputLayoutChange(wl_listener* listener, void*) {
 	server.refreshViewLayouts();
 }
 
+void Server::handleSessionActive(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& server = SignalListener::owner<Server>(listener);
+	if (server.powerManager_ && server.session_) {
+		server.powerManager_->sessionActiveChanged(server.session_->active);
+	}
+}
+
 void Server::handleNewOutput(wl_listener* listener, void* data) {
 	auto& server = SignalListener::owner<Server>(listener);
-	auto output = Output::create(server, static_cast<wlr_output*>(data));
+	auto* wlrOutput = static_cast<wlr_output*>(data);
+	// A monitor plugged in while the screens are off stays off: it is
+	// created dark instead of being lit and then turned off.
+	auto output = Output::create(server, wlrOutput,
+		server.powerManager_->outputShouldBeOff(wlrOutput->name));
 	if (!output) {
 		wlr_log(WLR_ERROR, "Failed to configure a new output");
 		return;
 	}
 	server.outputs_.push_back(std::move(output));
+	// Outputs that could not start dark (no mode list, failed test) are
+	// turned off now.
+	server.outputs_.back()->setScreenOff(
+		server.powerManager_->outputShouldBeOff(wlrOutput->name));
 	server.touchMapper_->refresh();
 	server.emitOutputsChanged();
 }
@@ -839,6 +919,10 @@ void Server::handleNewInput(wl_listener* listener, void* data) {
 		server.touchMapper_->refresh();
 		server.updateSeatCapabilities();
 		server.emitTouchDevicesChanged();
+	} else if (device->type == WLR_INPUT_DEVICE_SWITCH) {
+		if (auto switchDevice = Switch::create(server, device)) {
+			server.switches_.push_back(std::move(switchDevice));
+		}
 	} else {
 		wlr_log(WLR_INFO, "Ignoring unsupported input device %s",
 			device->name ? device->name : "(unnamed)");

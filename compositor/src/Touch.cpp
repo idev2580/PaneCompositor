@@ -2,6 +2,7 @@
 
 #include "pane/Cursor.hpp"
 #include "pane/SceneSurfaceOrigin.hpp"
+#include "pane/PowerManager.hpp"
 #include "pane/Server.hpp"
 #include "pane/Shortcuts.hpp"
 #include "pane/View.hpp"
@@ -72,6 +73,14 @@ bool Touch::beginTitleBarPoint(std::int32_t touchId, double lx, double ly) {
 	return true;
 }
 
+void Touch::cancelAll() {
+	for (const auto& [localId, seatId] : points_) {
+		static_cast<void>(localId);
+		server_.forgetTouchPoint(seatId);
+	}
+	cancelPoints();
+}
+
 void Touch::cancelPoints() {
 	for (const auto& [localId, seatId] : points_) {
 		static_cast<void>(localId);
@@ -91,6 +100,11 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 	if (!touch.isOwnEvent(event.touch) ||
 		touch.points_.contains(event.touch_id) ||
 		touch.titleBarPoints_.contains(event.touch_id)) {
+		return;
+	}
+	// Screens are off: the touch only wakes them. The contact is never
+	// tracked, so its motion and up events are dropped too.
+	if (touch.server_.powerManager().wakeOnInput()) {
 		return;
 	}
 	double lx = 0.0, ly = 0.0, sx = 0.0, sy = 0.0;
@@ -152,6 +166,7 @@ void Touch::handleMotion(wl_listener* listener, void* data) {
 		}
 		return;
 	}
+	touch.server_.powerManager().noteActivity();
 	const auto iterator = touch.points_.find(event.touch_id);
 	if (iterator == touch.points_.end()) {
 		return;
@@ -204,6 +219,7 @@ void Touch::handleUp(wl_listener* listener, void* data) {
 		}
 		return;
 	}
+	touch.server_.powerManager().noteActivity();
 	const auto iterator = touch.points_.find(event.touch_id);
 	if (iterator != touch.points_.end()) {
 		const std::int32_t seatId = iterator->second;

@@ -10,6 +10,8 @@
 #include "pane/daemon/InputService.hpp"
 #include "pane/daemon/MonitorId.hpp"
 #include "pane/daemon/NetworkService.hpp"
+#include "pane/daemon/PowerClient.hpp"
+#include "pane/daemon/PowerService.hpp"
 #include "pane/daemon/RotationOffset.hpp"
 #include "pane/daemon/SensorMonitor.hpp"
 #include "pane/daemon/SettingsStore.hpp"
@@ -37,6 +39,7 @@ constexpr const char* brightnessPath = "/org/pane/Settings/Brightness";
 constexpr const char* audioPath = "/org/pane/Settings/Audio";
 constexpr const char* batteryPath = "/org/pane/Settings/Battery";
 constexpr const char* shortcutsPath = "/org/pane/Settings/Shortcuts";
+constexpr const char* powerPath = "/org/pane/Settings/Power";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
@@ -66,6 +69,8 @@ Daemon::Daemon(QObject* parent) : QObject{parent} {
 	qInfo() << "Startup: new ShellService begin";
 	shellService_ = new ShellService{store_, this};
 	qInfo() << "Startup: new ShellService done";
+	powerClient_ = new PowerClient{this};
+	powerService_ = new PowerService{powerClient_, store_, this};
 	networkService_ = new NetworkService{this};
 	bluetoothService_ = new BluetoothService{this};
 	brightnessService_ = new BrightnessService{client_, store_, this};
@@ -110,6 +115,7 @@ bool Daemon::start() {
 		{audioPath, audioService_},
 		{batteryPath, batteryService_},
 		{shortcutsPath, shortcutService_},
+		{powerPath, powerService_},
 	};
 	for (const auto& [path, object] : controls) {
 		if (!bus.registerObject(QString::fromLatin1(path), object,
@@ -162,6 +168,7 @@ bool Daemon::start() {
 		applyStoredInputs();
 		applyStoredXwayland();
 		shortcutService_->applyStored();
+		powerService_->applyStored();
 	}
 	// Unlike the compositor, the quick control backends are optional:
 	// each one reports itself unavailable instead of failing startup.

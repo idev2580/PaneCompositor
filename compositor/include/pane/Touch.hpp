@@ -26,6 +26,9 @@ public:
 	[[nodiscard]] wlr_input_device* device() const noexcept {
 		return device_;
 	}
+	// Cancels every contact of this device for its clients and forgets
+	// it, so later motion/up events of those contacts are dropped.
+	void cancelAll();
 
 private:
 	Touch(Server& server, wlr_input_device* device) noexcept;

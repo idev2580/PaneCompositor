@@ -13,6 +13,8 @@ class DisplayService;
 class InputClient;
 class InputService;
 class NetworkService;
+class PowerClient;
+class PowerService;
 class SensorMonitor;
 class SettingsStore;
 class ShellService;
@@ -45,6 +47,8 @@ private:
 	DisplayService* service_;
 	InputService* inputService_;
 	ShellService* shellService_;
+	PowerClient* powerClient_;
+	PowerService* powerService_;
 	NetworkService* networkService_;
 	BluetoothService* bluetoothService_;
 	BrightnessService* brightnessService_;

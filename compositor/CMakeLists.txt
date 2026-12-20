@@ -151,6 +151,11 @@ add_executable(pane-compositor
     src/ScreenshotPath.cpp
     src/GrimCapture.cpp
     src/ScreencopyAccess.cpp
+    src/PowerAction.cpp
+    src/LogindInhibitor.cpp
+    src/PowerManager.cpp
+    src/PowerDbus.cpp
+    src/Switch.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
@@ -285,4 +290,9 @@ if(BUILD_TESTING)
     target_compile_features(pane-screenshot-path-test PRIVATE cxx_std_20)
     target_include_directories(pane-screenshot-path-test PRIVATE include)
     add_test(NAME pane-screenshot-path COMMAND pane-screenshot-path-test)
+    add_executable(pane-power-action-test
+        tests/PowerActionTest.cpp src/PowerAction.cpp)
+    target_compile_features(pane-power-action-test PRIVATE cxx_std_20)
+    target_include_directories(pane-power-action-test PRIVATE include)
+    add_test(NAME pane-power-action COMMAND pane-power-action-test)
 endif()

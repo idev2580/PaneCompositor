@@ -25,6 +25,7 @@ Kirigami.ApplicationWindow {
     property string startPage: ""
     property string startConnection: ""
     property string startNewWifi: ""
+    required property var powerClient
 
     width: 960
     height: 640
@@ -89,6 +90,8 @@ Kirigami.ApplicationWindow {
             return soundPage
         if (id === "brightness")
             return brightnessPage
+        if (id === "power")
+            return powerPage
         return placeholderPage
     }
 
@@ -227,6 +230,17 @@ Kirigami.ApplicationWindow {
             onBackClicked: root.pageStack.goBack()
             objectName: "brightnessPage"
             brightness: root.brightnessObject
+        }
+    }
+
+    Component {
+        id: powerPage
+
+        PowerDetail {
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            objectName: "powerPage"
+            powerClient: root.powerClient
         }
     }
 

@@ -17,7 +17,8 @@ Kirigami.ScrollablePage {
         { "id": "sound", "title": qsTr("Sound") },
         { "id": "brightness", "title": qsTr("Brightness") },
         { "id": "shell", "title": qsTr("Shell") },
-        { "id": "shortcuts", "title": qsTr("Shortcuts") }
+        { "id": "shortcuts", "title": qsTr("Shortcuts") },
+        { "id": "power", "title": qsTr("Power") }
     ]
 
     signal selected(string id)

@@ -21,6 +21,11 @@ qt_add_executable(pane-settings
     include/pane/settings/InputSettingsClient.hpp
     include/pane/settings/ShellSettingsClient.hpp
     include/pane/settings/ShortcutSettingsClient.hpp
+    src/PowerSettingsClient.cpp
+    include/pane/settings/DisplaySettingsClient.hpp
+    include/pane/settings/InputSettingsClient.hpp
+    include/pane/settings/ShellSettingsClient.hpp
+    include/pane/settings/PowerSettingsClient.hpp
 )
 qt_add_qml_module(pane-settings
     URI PaneSettings
@@ -33,6 +38,7 @@ qt_add_qml_module(pane-settings
               ui/NetworkDetail.qml ui/ConnectionEditor.qml ui/IpSettings.qml
               ui/BluetoothDetail.qml ui/SoundDetail.qml ui/SoundDeviceList.qml
               ui/BrightnessDetail.qml
+              ui/PowerDetail.qml
 )
 include("${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/PaneIcons.cmake")
 pane_add_icons(pane-settings)
@@ -85,6 +91,14 @@ if(BUILD_TESTING)
     target_include_directories(pane-settings-daemon-object-test PRIVATE include)
     target_link_libraries(pane-settings-daemon-object-test PRIVATE Qt6::Test Qt6::DBus)
     add_test(NAME pane-settings-daemon-object COMMAND pane-settings-daemon-object-test)
+    qt_add_executable(pane-settings-power-client-test
+        tests/PowerSettingsClientTest.cpp
+        src/PowerSettingsClient.cpp
+        include/pane/settings/PowerSettingsClient.hpp
+    )
+    target_include_directories(pane-settings-power-client-test PRIVATE include)
+    target_link_libraries(pane-settings-power-client-test PRIVATE Qt6::Test Qt6::DBus)
+    add_test(NAME pane-settings-power-client COMMAND pane-settings-power-client-test)
 
     find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
     qt_add_executable(pane-settings-navigation-test tests/main.cpp)

@@ -1,6 +1,7 @@
 #include "pane/settings/DaemonObject.hpp"
 #include "pane/settings/DisplaySettingsClient.hpp"
 #include "pane/settings/InputSettingsClient.hpp"
+#include "pane/settings/PowerSettingsClient.hpp"
 #include "pane/settings/ShellSettingsClient.hpp"
 #include "pane/settings/ShortcutSettingsClient.hpp"
 
@@ -50,6 +51,7 @@ int main(int argc, char** argv) {
 	pane::settings::DaemonObject brightness{QStringLiteral("Brightness"),
 		{QStringLiteral("DevicesChanged"), QStringLiteral("BrightnessChanged")}};
 
+	pane::settings::PowerSettingsClient powerClient;
 	QQmlApplicationEngine engine;
 	engine.setInitialProperties(
 		{{QStringLiteral("displayClient"), QVariant::fromValue(&displayClient)},
@@ -63,7 +65,8 @@ int main(int argc, char** argv) {
 			{QStringLiteral("brightnessObject"), QVariant::fromValue(&brightness)},
 			{QStringLiteral("startPage"), parser.value(pageOption)},
 			{QStringLiteral("startConnection"), parser.value(connectionOption)},
-			{QStringLiteral("startNewWifi"), parser.value(newWifiOption)}});
+			{QStringLiteral("startNewWifi"), parser.value(newWifiOption)},
+			{QStringLiteral("powerClient"), QVariant::fromValue(&powerClient)}});
 	engine.loadFromModule(
 		QStringLiteral("PaneSettings"), QStringLiteral("Main"));
 	if (engine.rootObjects().isEmpty()) {
