@@ -39,6 +39,7 @@ void PointerGestures::handleSwipeBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
 	// Screens are off: the gesture only wakes them and is dropped whole.
 	gestures.swipeActive_ = !gestures.server_.powerManager().wakeOnInput();
+	gestures.server_.powerManager().noteActivity();
 	if (!gestures.swipeActive_) {
 		return;
 	}
@@ -49,6 +50,7 @@ void PointerGestures::handleSwipeBegin(wl_listener* listener, void* data) {
 
 void PointerGestures::handleSwipeUpdate(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
+	gestures.server_.powerManager().noteActivity();
 	if (!gestures.swipeActive_) {
 		return;
 	}
@@ -59,6 +61,7 @@ void PointerGestures::handleSwipeUpdate(wl_listener* listener, void* data) {
 
 void PointerGestures::handleSwipeEnd(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
+	gestures.server_.powerManager().noteActivity();
 	if (!gestures.swipeActive_) {
 		return;
 	}
@@ -72,6 +75,7 @@ void PointerGestures::handlePinchBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
 	// Screens are off: the gesture only wakes them and is dropped whole.
 	gestures.pinchActive_ = !gestures.server_.powerManager().wakeOnInput();
+	gestures.server_.powerManager().noteActivity();
 	if (!gestures.pinchActive_) {
 		return;
 	}
@@ -82,6 +86,7 @@ void PointerGestures::handlePinchBegin(wl_listener* listener, void* data) {
 
 void PointerGestures::handlePinchUpdate(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
+	gestures.server_.powerManager().noteActivity();
 	if (!gestures.pinchActive_) {
 		return;
 	}
@@ -92,6 +97,7 @@ void PointerGestures::handlePinchUpdate(wl_listener* listener, void* data) {
 
 void PointerGestures::handlePinchEnd(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
+	gestures.server_.powerManager().noteActivity();
 	if (!gestures.pinchActive_) {
 		return;
 	}
@@ -105,6 +111,7 @@ void PointerGestures::handleHoldBegin(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
 	// Screens are off: the gesture only wakes them and is dropped whole.
 	gestures.holdActive_ = !gestures.server_.powerManager().wakeOnInput();
+	gestures.server_.powerManager().noteActivity();
 	if (!gestures.holdActive_) {
 		return;
 	}
@@ -115,6 +122,7 @@ void PointerGestures::handleHoldBegin(wl_listener* listener, void* data) {
 
 void PointerGestures::handleHoldEnd(wl_listener* listener, void* data) {
 	auto& gestures = SignalListener::owner<PointerGestures>(listener);
+	gestures.server_.powerManager().noteActivity();
 	if (!gestures.holdActive_) {
 		return;
 	}

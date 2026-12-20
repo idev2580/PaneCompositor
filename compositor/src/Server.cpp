@@ -42,6 +42,7 @@ void eraseOwned(std::list<std::unique_ptr<T>>& items, T& target) {
 
 Server::Server() noexcept
 	: outputLayoutChangeListener_{this, &Server::handleOutputLayoutChange},
+	  sessionActiveListener_{this, &Server::handleSessionActive},
 	  newOutputListener_{this, &Server::handleNewOutput},
 	  newInputListener_{this, &Server::handleNewInput},
 	  newToplevelListener_{this, &Server::handleNewToplevel},
@@ -148,6 +149,9 @@ bool Server::initialize() {
 		}
 	}
 
+	if (session_) {
+		sessionActiveListener_.connect(session_->events.active);
+	}
 	newOutputListener_.connect(backend_->events.new_output);
 	newInputListener_.connect(backend_->events.new_input);
 	newToplevelListener_.connect(xdgShell_->events.new_toplevel);
@@ -180,6 +184,7 @@ Server::~Server() {
 		wl_display_destroy_clients(display_);
 	}
 
+	sessionActiveListener_.disconnect();
 	newOutputListener_.disconnect();
 	newInputListener_.disconnect();
 	newToplevelListener_.disconnect();
@@ -195,9 +200,10 @@ Server::~Server() {
 		sigtermSource_ = nullptr;
 	}
 
-	// Devices destroyed with the backend must not drive power actions
-	// (removeSwitch checks for null); this also releases logind locks.
-	powerManager_.reset();
+	// Devices destroyed with the backend (key releases, lid switch
+	// removal) must not drive power actions any more; this also releases
+	// the logind locks and the idle timer.
+	powerManager_->shutdown();
 	if (backend_) {
 		wlr_backend_destroy(backend_);
 		backend_ = nullptr;
@@ -652,6 +658,7 @@ std::vector<Output*> Server::outputList() const {
 
 void Server::cancelTouchInput() {
 	cursor_->cancelTouchGrab();
+	cursor_->cancelInteractive();
 	for (const auto& touch : touches_) {
 		touch->cancelAll();
 	}
@@ -759,6 +766,14 @@ void Server::handleOutputLayoutChange(wl_listener* listener, void*) {
 	server.refreshViewLayouts();
 }
 
+void Server::handleSessionActive(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& server = SignalListener::owner<Server>(listener);
+	if (server.powerManager_ && server.session_) {
+		server.powerManager_->sessionActiveChanged(server.session_->active);
+	}
+}
+
 void Server::handleNewOutput(wl_listener* listener, void* data) {
 	auto& server = SignalListener::owner<Server>(listener);
 	auto* wlrOutput = static_cast<wlr_output*>(data);
@@ -771,6 +786,10 @@ void Server::handleNewOutput(wl_listener* listener, void* data) {
 		return;
 	}
 	server.outputs_.push_back(std::move(output));
+	// Outputs that could not start dark (no mode list, failed test) are
+	// turned off now.
+	server.outputs_.back()->setScreenOff(
+		server.powerManager_->outputShouldBeOff(wlrOutput->name));
 	server.touchMapper_->refresh();
 	server.emitOutputsChanged();
 }

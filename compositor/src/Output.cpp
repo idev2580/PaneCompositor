@@ -304,16 +304,15 @@ bool Output::setScreenOff(bool off) {
 		// Fall back to the state before the screen went off.
 		wlr_log(WLR_ERROR, "Output %s rejected the settings applied while "
 			"dark, restoring the previous mode", wlrOutput_->name);
-		const bool enabledSetting = pending_.hasEnabled;
-		pending_ = DisplayConfig{};
-		if (enabledSetting) {
-			pending_.hasEnabled = true;
-			pending_.enabled = true;
-		}
+		const DisplayConfig queued = pending_;
+		pending_.hasMode = false;
 		wlr_output_state_init(&state);
 		fillWakeState(state);
 		committed = wlr_output_commit_state(wlrOutput_, &state);
 		wlr_output_state_finish(&state);
+		if (!committed) {
+			pending_ = queued;
+		}
 	}
 	if (!committed) {
 		// Stay dark; the next turn-on attempt retries.
@@ -346,6 +345,11 @@ bool Output::fillWakeState(wlr_output_state& state) const {
 	DisplayConfig config = pending_;
 	config.hasEnabled = true;
 	config.enabled = enable;
+	if (!enable) {
+		// A disabled output cannot take a mode; it is applied (from the
+		// settings) when the output is enabled later.
+		config.hasMode = false;
+	}
 	fillState(state, config);
 	return enable;
 }

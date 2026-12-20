@@ -186,6 +186,7 @@ private:
 	bool createProtocolGlobals();
 
 	static void handleOutputLayoutChange(wl_listener* listener, void* data);
+	static void handleSessionActive(wl_listener* listener, void* data);
 	static void handleNewOutput(wl_listener* listener, void* data);
 	static void handleNewInput(wl_listener* listener, void* data);
 	static void handleNewPopup(wl_listener* listener, void* data);
@@ -251,6 +252,7 @@ private:
 	SignalListener newPopupListener_;
 	SignalListener newLayerSurfaceListener_;
 	SignalListener requestSelectionListener_;
+	SignalListener sessionActiveListener_;
 };
 
 } // namespace pane

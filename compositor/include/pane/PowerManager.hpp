@@ -70,6 +70,15 @@ public:
 		return screenOffTimeout_;
 	}
 	void setScreenOffTimeout(std::uint32_t seconds);
+	// Continuous input (touch motion/up, key and button releases, gesture
+	// updates): counts as activity for the timer, never wakes or drops.
+	void noteActivity();
+	// The wlroots session became active (back on our VT) or inactive.
+	// Commits fail while inactive, so outputs are re-synced on return.
+	void sessionActiveChanged(bool active);
+	// Compositor teardown: releases locks and the timer; every handler
+	// becomes a no-op so device destruction cannot trigger actions.
+	void shutdown();
 	// True while dark (modifier updates are held back meanwhile).
 	[[nodiscard]] bool inputSuppressed() const noexcept {
 		return powerButtonOff_;
@@ -92,6 +101,7 @@ private:
 	bool updatePowerKeyLock();
 	bool updateLidSwitchLock();
 	void restartIdleTimer();
+	void armIdleTimer(std::uint64_t millis);
 	static int handleIdleTimer(void* data);
 
 	Server& server_;
@@ -104,6 +114,11 @@ private:
 	bool lidClosed_{};
 	std::uint32_t screenOffTimeout_{};
 	wl_event_source* idleTimer_{};
+	bool idleTimerArmed_{};
+	bool sessionActive_{true};
+	bool shutDown_{};
+	// CLOCK_MONOTONIC milliseconds of the last input.
+	std::uint64_t lastActivity_{};
 };
 
 } // namespace pane

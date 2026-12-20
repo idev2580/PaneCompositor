@@ -319,6 +319,7 @@ bool Cursor::dropButton(const wlr_pointer_button_event& event) {
 		droppedButtons_.push_back(event.button);
 		return true;
 	}
+	server_.powerManager().noteActivity();
 	const auto dropped = std::find(
 		droppedButtons_.begin(), droppedButtons_.end(), event.button);
 	if (dropped == droppedButtons_.end()) {

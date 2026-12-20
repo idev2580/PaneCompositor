@@ -104,7 +104,8 @@ QVariantMap powerToMap(const QJsonObject& object) {
 		}
 	}
 	const QJsonValue timeout = object.value(QStringLiteral("screen_off_timeout"));
-	if (timeout.isDouble() && timeout.toDouble() >= 0) {
+	if (timeout.isDouble() && timeout.toDouble() >= 0 &&
+		timeout.toDouble() <= 24.0 * 60.0 * 60.0) {
 		map.insert(QStringLiteral("screen_off_timeout"),
 			static_cast<uint>(timeout.toDouble()));
 	}

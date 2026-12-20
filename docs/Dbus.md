@@ -126,9 +126,9 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 
 | 메서드/시그널 | 방향 |
 |---|---|
-| `GetPowerButtonAction() → s` / `SetPowerButtonAction(s) → b` | 조회/저장 후 컴포지터에 적용 (`true` = 저장됨, 적용 실패는 로그만) |
+| `GetPowerButtonAction() → s` / `SetPowerButtonAction(s) → b` | 조회/저장 후 컴포지터에 적용 (`true` = 저장됨, 적용 실패는 로그만, 지원 안 하는 값은 `false`) |
 | `GetLidCloseAction() → s` / `SetLidCloseAction(s) → b` | 조회/저장 후 컴포지터에 적용 (`true` = 저장됨, 적용 실패는 로그만) |
-| `GetScreenOffTimeout() → u` / `SetScreenOffTimeout(u) → b` | 화면 자동끄기 초(0 = 안 함, 최대 86400) 조회/저장 후 적용 |
+| `GetScreenOffTimeout() → u` / `SetScreenOffTimeout(u) → b` | 화면 자동끄기 초(0 = 안 함, 최대 86400) 조회/저장 후 적용 (범위 밖이면 `false`) |
 | `PowerButtonActionChanged()` / `LidCloseActionChanged()` / `ScreenOffTimeoutChanged()` | 변경 알림 |
 
 | 소비자 | 용도 |

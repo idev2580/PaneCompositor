@@ -93,6 +93,9 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 	auto& keyboard = SignalListener::owner<Keyboard>(listener);
 	auto* event = static_cast<wlr_keyboard_key_event*>(data);
 	bool handled = false;
+	if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED) {
+		keyboard.server_.powerManager().noteActivity();
+	}
 	if (event->keycode <= KEY_MAX &&
 			event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
 			keyboard.suppressedKeys_[event->keycode]) {

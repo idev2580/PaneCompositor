@@ -140,6 +140,7 @@ void Touch::handleMotion(wl_listener* listener, void* data) {
 	if (!touch.isOwnEvent(event.touch)) {
 		return;
 	}
+	touch.server_.powerManager().noteActivity();
 	const auto iterator = touch.points_.find(event.touch_id);
 	if (iterator == touch.points_.end()) {
 		return;
@@ -169,6 +170,7 @@ void Touch::handleUp(wl_listener* listener, void* data) {
 	if (!touch.isOwnEvent(event.touch)) {
 		return;
 	}
+	touch.server_.powerManager().noteActivity();
 	const auto iterator = touch.points_.find(event.touch_id);
 	if (iterator != touch.points_.end()) {
 		const std::int32_t seatId = iterator->second;
