@@ -18,6 +18,7 @@ qt_add_executable(pane-settings-daemon
     src/main.cpp
     src/Daemon.cpp
     src/DisplayService.cpp
+    src/HiDpiScale.cpp
     src/CompositorClient.cpp
     src/CompositorConfigKeys.cpp
     src/SensorMonitor.cpp
@@ -30,6 +31,7 @@ qt_add_executable(pane-settings-daemon
     src/InputService.cpp
     src/VirtualKeyboardCatalog.cpp
     src/ShellService.cpp
+    src/PortalSettingsService.cpp
     src/LockService.cpp
     src/SessionClient.cpp
     src/OutputKind.cpp
@@ -56,6 +58,7 @@ qt_add_executable(pane-settings-daemon
     src/PowerService.cpp
     include/pane/daemon/Daemon.hpp
     include/pane/daemon/DisplayService.hpp
+    include/pane/daemon/HiDpiScale.hpp
     include/pane/daemon/CompositorClient.hpp
     include/pane/daemon/SensorMonitor.hpp
     include/pane/daemon/SettingsStore.hpp
@@ -67,6 +70,7 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/InputService.hpp
     include/pane/daemon/VirtualKeyboardCatalog.hpp
     include/pane/daemon/ShellService.hpp
+    include/pane/daemon/PortalSettingsService.hpp
     include/pane/daemon/PowerClient.hpp
     include/pane/daemon/PowerService.hpp
     include/pane/daemon/LockService.hpp
@@ -254,4 +258,26 @@ if(BUILD_TESTING)
     target_include_directories(pane-virtual-keyboard-catalog-test PRIVATE include)
     target_link_libraries(pane-virtual-keyboard-catalog-test PRIVATE Qt6::Test Qt6::Core PkgConfig::GLIB)
     add_test(NAME pane-virtual-keyboard-catalog COMMAND pane-virtual-keyboard-catalog-test)
+
+    qt_add_executable(pane-hidpi-scale-test
+        tests/HiDpiScaleTest.cpp
+        src/HiDpiScale.cpp
+        include/pane/daemon/HiDpiScale.hpp
+    )
+    target_include_directories(pane-hidpi-scale-test PRIVATE include)
+    target_link_libraries(pane-hidpi-scale-test PRIVATE Qt6::Test Qt6::Core)
+    add_test(NAME pane-hidpi-scale COMMAND pane-hidpi-scale-test)
+
+    qt_add_executable(pane-portal-settings-service-test
+        tests/PortalSettingsServiceTest.cpp
+        src/PortalSettingsService.cpp
+        src/ShellService.cpp
+        src/SettingsStore.cpp
+        include/pane/daemon/PortalSettingsService.hpp
+        include/pane/daemon/ShellService.hpp
+        include/pane/daemon/SettingsStore.hpp
+    )
+    target_include_directories(pane-portal-settings-service-test PRIVATE include)
+    target_link_libraries(pane-portal-settings-service-test PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
+    add_test(NAME pane-portal-settings-service COMMAND pane-portal-settings-service-test)
 endif()

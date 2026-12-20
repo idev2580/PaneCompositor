@@ -1,0 +1,32 @@
+#!/bin/sh
+# Wayland session entry point for display managers (SDDM, etc.).
+set -eu
+
+PANE_BINDIR="@PANE_INSTALL_FULL_BINDIR@"
+
+case ":${PATH:-}:" in
+    *":${PANE_BINDIR}:"*) ;;
+    *) export PATH="${PANE_BINDIR}:${PATH:-/usr/local/bin:/usr/bin:/bin}" ;;
+esac
+
+case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+    *":/usr/local/share:"*)
+        export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+        ;;
+    *)
+        export XDG_DATA_DIRS="/usr/local/share:${XDG_DATA_DIRS:-/usr/share}"
+        ;;
+esac
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Pane
+export XDG_SESSION_DESKTOP=Pane
+export GDK_BACKEND="${GDK_BACKEND:-wayland}"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
+export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
+
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- "${PANE_BINDIR}/pane-compositor" "$@"
+fi
+
+exec "${PANE_BINDIR}/pane-compositor" "$@"

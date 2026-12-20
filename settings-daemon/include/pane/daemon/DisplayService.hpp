@@ -42,12 +42,17 @@ public slots:
 	// Whether X11 apps are enlarged on scaled monitors (default false).
 	bool GetXwaylandScaleApps();
 	bool SetXwaylandScaleApps(bool enabled);
+	// Whether newly connected HiDPI monitors automatically adopt their
+	// EDID-recommended scale (default true).
+	bool GetAutoHiDpi();
+	bool SetAutoHiDpi(bool enabled);
 
 signals:
 	void OutputsChanged();
 	void OutputChanged(const QString& name);
 	void TouchDevicesChanged();
 	void XwaylandScaleAppsChanged();
+	void AutoHiDpiChanged();
 
 private:
 	bool knownOutput(const QString& name);

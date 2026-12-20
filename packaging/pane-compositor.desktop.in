@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Pane Compositor
+Comment=Lightweight Qt Quick and wlroots Wayland compositor
+Exec=@PANE_SESSION_EXEC@
+TryExec=@PANE_COMPOSITOR_EXEC@
+Type=Application
+DesktopNames=Pane

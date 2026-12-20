@@ -1,0 +1,4 @@
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.pane
+Interfaces=org.freedesktop.impl.portal.Settings;
+UseIn=Pane;

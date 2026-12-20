@@ -36,6 +36,9 @@ Kirigami.ScrollablePage {
         function onScreenOffTimeoutChanged() {
             timeoutCombo.select(root.powerClient.screenOffTimeout)
         }
+        function onAutoSuspendTimeoutChanged() {
+            suspendCombo.select(root.powerClient.autoSuspendTimeout)
+        }
     }
 
     Kirigami.FormLayout {
@@ -114,6 +117,48 @@ Kirigami.ScrollablePage {
             onActivated: {
                 if (!root.powerClient.setScreenOffTimeout(currentValue))
                     select(root.powerClient.screenOffTimeout)
+            }
+        }
+        ComboBox {
+            id: suspendCombo
+
+            function select(value) {
+                currentIndex = indexOfValue(value)
+            }
+
+            objectName: "autoSuspendTimeoutCombo"
+            Kirigami.FormData.label: qsTr("Suspend after screen turns off for:")
+            enabled: root.powerClient.available
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: 0, text: qsTr("Never") },
+                { value: 60, text: qsTr("1 minute") },
+                { value: 120, text: qsTr("2 minutes") },
+                { value: 300, text: qsTr("5 minutes") },
+                { value: 600, text: qsTr("10 minutes") },
+                { value: 900, text: qsTr("15 minutes") },
+                { value: 1800, text: qsTr("30 minutes") },
+                { value: 3600, text: qsTr("60 minutes") }
+            ]
+            Component.onCompleted: select(root.powerClient.autoSuspendTimeout)
+            onActivated: {
+                if (!root.powerClient.setAutoSuspendTimeout(currentValue))
+                    select(root.powerClient.autoSuspendTimeout)
+            }
+        }
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Battery")
+        }
+        Switch {
+            objectName: "showBatteryPercentageSwitch"
+            Kirigami.FormData.label: qsTr("Show battery percentage in top bar:")
+            enabled: root.powerClient.available
+            checked: root.powerClient.showBatteryPercentage
+            onClicked: {
+                if (!root.powerClient.setShowBatteryPercentage(checked))
+                    checked = Qt.binding(function () { return root.powerClient.showBatteryPercentage })
             }
         }
         Label {

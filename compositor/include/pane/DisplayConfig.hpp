@@ -28,6 +28,8 @@ struct DisplayInfo {
 	std::string serial;
 	std::int32_t width{};
 	std::int32_t height{};
+	std::int32_t physWidth{};
+	std::int32_t physHeight{};
 	std::int32_t refresh{};
 	double scale{1.0};
 	std::uint32_t transform{};

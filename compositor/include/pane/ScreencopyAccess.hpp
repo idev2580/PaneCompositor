@@ -2,20 +2,28 @@
 
 #include <wayland-server-core.h>
 
+#include <vector>
+
+struct wlr_ext_image_copy_capture_manager_v1;
+struct wlr_ext_output_image_capture_source_manager_v1;
 struct wlr_screencopy_manager_v1;
 
 namespace pane {
 
-// Limits wlr-screencopy-unstable-v1 (reading the screen) to the clients
-// the compositor connects itself, i.e. the grim run of a screenshot.
-// Other Wayland clients never see the screencopy global: the Server's
-// wl_display_set_global_filter filter asks allowsGlobal(). The answer is
-// the same for a client all its life, as the libwayland documentation
-// requires.
+// Limits screen-capture globals (wlr-screencopy-unstable-v1 and
+// ext-image-copy-capture-v1 / ext-image-capture-source-v1) to trusted
+// clients: the grim process connected by the compositor itself, and
+// xdg-desktop-portal-wlr running under the same user UID.
+// Other Wayland clients never see these globals: the Server's
+// wl_display_set_global_filter asks allowsGlobal(). The answer is the
+// same for a client all its life, as libwayland requires.
 class ScreencopyAccess final {
 public:
-	ScreencopyAccess(wl_display* display, wlr_screencopy_manager_v1* manager);
-	// False only for the screencopy global and a client not admitted.
+	ScreencopyAccess(wl_display* display, wlr_screencopy_manager_v1* manager,
+		wlr_ext_image_copy_capture_manager_v1* copyCaptureManager = nullptr,
+		wlr_ext_output_image_capture_source_manager_v1* outputSourceManager =
+			nullptr);
+	// False only for a guarded capture global and an untrusted client.
 	[[nodiscard]] bool allowsGlobal(
 		const wl_client* client, const wl_global* global) const noexcept;
 	~ScreencopyAccess();
@@ -33,10 +41,12 @@ public:
 	void revoke();
 
 private:
+	[[nodiscard]] static bool isTrustedPortalClient(
+		const wl_client* client) noexcept;
 	static void handleClientDestroy(wl_listener* listener, void* data);
 
 	wl_display* display_{};
-	const wl_global* screencopyGlobal_{};
+	std::vector<const wl_global*> captureGlobals_;
 	wl_client* trustedClient_{};
 	wl_listener clientDestroy_{};
 };

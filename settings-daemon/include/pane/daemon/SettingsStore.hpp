@@ -77,6 +77,8 @@ public:
 
 	[[nodiscard]] QVariantMap xwaylandConfig() const { return xwayland_; }
 	void updateXwaylandConfig(const QVariantMap& patch);
+	[[nodiscard]] QVariantMap hidpiConfig() const { return hidpi_; }
+	void updateHiDpiConfig(const QVariantMap& patch);
 	[[nodiscard]] QVariantMap powerConfig() const { return power_; }
 	void updatePowerConfig(const QVariantMap& patch);
 	// Lock screen policy (docs/design/LockScreen.md). The PIN is not
@@ -101,6 +103,7 @@ private:
 	QVariantMap inputs_;
 	QVariantMap shell_;
 	QVariantMap xwayland_;
+	QVariantMap hidpi_;
 	QVariantMap power_;
 	QVariantMap lock_;
 	QMap<QString, double> brightness_;

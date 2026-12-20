@@ -73,13 +73,8 @@ PanelWindow {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 8
         spacing: 8
-        // Notification count: an empty circle without notifications.
-        NotificationIndicator {
-            objectName: "notificationIndicator"
-            count: bar.notificationCount
-            color: bar.palette.buttonText
-        }
-        // Opens the quick controls; shows the device state instead of a label.
+        // Opens the quick controls; includes the notification indicator because
+        // notifications and quick controls share the same panel.
         Button {
             objectName: "controlsButton"
             Accessible.name: qsTr("Quick Controls")
@@ -87,6 +82,12 @@ PanelWindow {
             onClicked: bar.controlsRequested()
             contentItem: RowLayout {
                 spacing: 6
+                // Notification count: an empty circle without notifications.
+                NotificationIndicator {
+                    objectName: "notificationIndicator"
+                    count: bar.notificationCount
+                    color: bar.palette.buttonText
+                }
                 MuteIcon {
                     objectName: "muteIcon"
                     visible: bar.audio.selected !== "" && bar.audio.muted
@@ -114,6 +115,13 @@ PanelWindow {
                     visible: bar.battery.present
                     percentage: bar.battery.percentage
                     color: bar.palette.buttonText
+                }
+                Label {
+                    objectName: "batteryPercentageLabel"
+                    visible: bar.battery.present && bar.battery.showPercentage !== false
+                    text: Math.round(bar.battery.percentage) + "%"
+                    color: bar.palette.buttonText
+                    font.pixelSize: 12
                 }
             }
         }

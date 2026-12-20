@@ -149,6 +149,15 @@ QVariantMap xwaylandToMap(const QJsonObject& object) {
 	return map;
 }
 
+QVariantMap hidpiToMap(const QJsonObject& object) {
+	QVariantMap map;
+	if (object.value(QStringLiteral("auto_scale")).isBool()) {
+		map.insert(QStringLiteral("auto_scale"),
+			object.value(QStringLiteral("auto_scale")).toBool());
+	}
+	return map;
+}
+
 QVariantMap powerToMap(const QJsonObject& object) {
 	QVariantMap map;
 	for (const QString& key : {QStringLiteral("power_button"),
@@ -157,11 +166,17 @@ QVariantMap powerToMap(const QJsonObject& object) {
 			map.insert(key, object.value(key).toString());
 		}
 	}
-	const QJsonValue timeout = object.value(QStringLiteral("screen_off_timeout"));
-	if (timeout.isDouble() && timeout.toDouble() >= 0 &&
-		timeout.toDouble() <= 24.0 * 60.0 * 60.0) {
-		map.insert(QStringLiteral("screen_off_timeout"),
-			static_cast<uint>(timeout.toDouble()));
+	for (const QString& key : {QStringLiteral("screen_off_timeout"),
+			 QStringLiteral("auto_suspend_timeout")}) {
+		const QJsonValue timeout = object.value(key);
+		if (timeout.isDouble() && timeout.toDouble() >= 0 &&
+			timeout.toDouble() <= 24.0 * 60.0 * 60.0) {
+			map.insert(key, static_cast<uint>(timeout.toDouble()));
+		}
+	}
+	if (object.value(QStringLiteral("show_battery_percentage")).isBool()) {
+		map.insert(QStringLiteral("show_battery_percentage"),
+			object.value(QStringLiteral("show_battery_percentage")).toBool());
 	}
 	return map;
 }
@@ -211,6 +226,7 @@ bool SettingsStore::load() {
 	inputs_.clear();
 	shell_.clear();
 	xwayland_.clear();
+	hidpi_.clear();
 	power_.clear();
 	lock_.clear();
 	brightness_.clear();
@@ -233,6 +249,9 @@ bool SettingsStore::load() {
 	if (root.value(QStringLiteral("xwayland")).isObject()) {
 		xwayland_ =
 			xwaylandToMap(root.value(QStringLiteral("xwayland")).toObject());
+	}
+	if (root.value(QStringLiteral("hidpi")).isObject()) {
+		hidpi_ = hidpiToMap(root.value(QStringLiteral("hidpi")).toObject());
 	}
 	if (root.value(QStringLiteral("lock")).isObject()) {
 		lock_ = lockToMap(root.value(QStringLiteral("lock")).toObject());
@@ -298,6 +317,9 @@ bool SettingsStore::save() const {
 	}
 	if (!xwayland_.isEmpty()) {
 		root.insert(QStringLiteral("xwayland"), mapToJson(xwayland_));
+	}
+	if (!hidpi_.isEmpty()) {
+		root.insert(QStringLiteral("hidpi"), mapToJson(hidpi_));
 	}
 	if (!lock_.isEmpty()) {
 		root.insert(QStringLiteral("lock"), mapToJson(lock_));
@@ -397,6 +419,12 @@ void SettingsStore::updateShellConfig(const QVariantMap& patch) {
 void SettingsStore::updateXwaylandConfig(const QVariantMap& patch) {
 	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
 		xwayland_.insert(it.key(), it.value());
+	}
+}
+
+void SettingsStore::updateHiDpiConfig(const QVariantMap& patch) {
+	for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
+		hidpi_.insert(it.key(), it.value());
 	}
 }
 

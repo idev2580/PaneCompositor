@@ -1,4 +1,5 @@
 #include "pane/daemon/Daemon.hpp"
+#include "pane/daemon/PortalSettingsService.hpp"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -86,6 +87,7 @@ int main(int argc, char** argv) {
 	// Legacy "dns" of NetworkManager before 1.48 (ConnectionForm::Target).
 	qDBusRegisterMetaType<QList<uint>>();
 	qDBusRegisterMetaType<QList<QByteArray>>();
+	pane::daemon::PortalSettingsService::registerMetaTypes();
 	QCoreApplication app{argc, argv};
 	QCoreApplication::setApplicationName(QStringLiteral("pane-settings-daemon"));
 	QCoreApplication::setOrganizationName(QStringLiteral("pane"));

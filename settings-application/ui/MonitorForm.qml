@@ -146,16 +146,57 @@ ScrollView {
             onActivated: displayClient.applyConfig({ "transform": index })
         }
         SpinBox {
+            objectName: "scaleSpinBox"
             Kirigami.FormData.label: qsTr("Scale:")
             Layout.fillWidth: true
             enabled: root.hasSelection
             from: 50
             to: 400
-            stepSize: 25
+            stepSize: 5
+            editable: true
             value: Math.round((root.info.scale || 1) * 100)
             textFromValue: function (value, locale) { return value + " %"; }
-            valueFromText: function (text, locale) { return parseInt(text, 10); }
+            valueFromText: function (text, locale) {
+                var parsed = parseInt(text, 10);
+                return isNaN(parsed) ? 100 : parsed;
+            }
             onValueModified: displayClient.applyConfig({ "scale": value / 100 })
+        }
+        Flow {
+            objectName: "scalePresetsRow"
+            Layout.fillWidth: true
+            spacing: 6
+            enabled: root.hasSelection
+            Repeater {
+                model: [100, 125, 150, 175, 200]
+                delegate: Button {
+                    required property int modelData
+                    objectName: "scalePreset-" + modelData
+                    text: modelData + "%"
+                    checked: Math.round((root.info.scale || 1) * 100) === modelData
+                    onClicked: displayClient.applyConfig({ "scale": modelData / 100 })
+                }
+            }
+        }
+        RowLayout {
+            visible: root.hasSelection && (root.info.dpi || 0) > 0
+            Layout.fillWidth: true
+            spacing: 8
+            Label {
+                objectName: "recommendedScaleLabel"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.italic: true
+                text: qsTr("Recommended: %1% (%2 DPI)")
+                    .arg(Math.round((root.info.recommended_scale || 1) * 100))
+                    .arg(Math.round(root.info.dpi || 0))
+            }
+            Button {
+                objectName: "applyRecommendedScaleButton"
+                visible: Math.round((root.info.scale || 1) * 100) !== Math.round((root.info.recommended_scale || 1) * 100)
+                text: qsTr("Use Recommended")
+                onClicked: displayClient.applyConfig({ "scale": root.info.recommended_scale || 1 })
+            }
         }
         RowLayout {
             Kirigami.FormData.label: qsTr("Position:")
@@ -261,7 +302,20 @@ ScrollView {
         // Applies to every monitor, not only the selected one.
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: qsTr("X11 Apps")
+            Kirigami.FormData.label: qsTr("HiDPI & X11 Apps")
+        }
+        Switch {
+            objectName: "autoHiDpiSwitch"
+            Kirigami.FormData.label: qsTr("Automatic HiDPI scaling:")
+            enabled: displayClient.available
+            checked: displayClient.autoHiDpi !== false
+            onClicked: displayClient.setAutoHiDpi(checked)
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font.italic: true
+            text: qsTr("Automatically picks a scale factor from each monitor's physical DPI when connected without a custom scale.")
         }
         ComboBox {
             objectName: "xwaylandScaleCombo"
@@ -278,7 +332,7 @@ ScrollView {
             font.italic: true
             text: displayClient.xwaylandScaleApps
                 ? qsTr("X11 apps are stretched by the monitor scale: same size as other apps, but blurry.")
-                : qsTr("X11 apps stay sharp, but look smaller on scaled monitors.")
+                : qsTr("X11 apps render at native resolution with Xft.dpi updated: HiDPI-aware X11 apps stay sharp.")
         }
     }
 }

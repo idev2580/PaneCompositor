@@ -6,11 +6,15 @@
 #include "pane/daemon/BrightnessService.hpp"
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/DisplayService.hpp"
+#include "pane/daemon/HiDpiScale.hpp"
+
+#include <cmath>
 #include "pane/daemon/InputClient.hpp"
 #include "pane/daemon/CompositorShellClient.hpp"
 #include "pane/daemon/InputService.hpp"
 #include "pane/daemon/MonitorId.hpp"
 #include "pane/daemon/NetworkService.hpp"
+#include "pane/daemon/PortalSettingsService.hpp"
 #include "pane/daemon/PowerClient.hpp"
 #include "pane/daemon/PowerService.hpp"
 #include "pane/daemon/RotationOffset.hpp"
@@ -76,6 +80,7 @@ Daemon::Daemon(QObject* parent) : QObject{parent} {
 	qInfo() << "Startup: new ShellService begin";
 	shellService_ = new ShellService{store_, this};
 	qInfo() << "Startup: new ShellService done";
+	portalSettingsService_ = new PortalSettingsService{shellService_, this};
 	powerClient_ = new PowerClient{this};
 	powerService_ = new PowerService{powerClient_, store_, this};
 	sessionClient_ = new SessionClient{this};
@@ -136,6 +141,22 @@ bool Daemon::start() {
 		}
 	}
 	qInfo() << "Startup: objects exported";
+	if (!bus.registerObject(
+			QString::fromLatin1(PortalSettingsService::objectPath),
+			portalSettingsService_,
+			QDBusConnection::ExportAllSlots |
+				QDBusConnection::ExportAllSignals |
+				QDBusConnection::ExportAllProperties)) {
+		qWarning() << "Failed to export portal settings object at"
+				   << PortalSettingsService::objectPath;
+	} else if (!bus.registerService(
+				   QString::fromLatin1(PortalSettingsService::serviceName))) {
+		qWarning() << "Could not own portal backend bus name"
+				   << PortalSettingsService::serviceName;
+	} else {
+		qInfo() << "Exported xdg-desktop-portal Settings backend on"
+				<< PortalSettingsService::serviceName;
+	}
 	// The name is owned only after every object exists: clients (and the
 	// compositor, which starts the shell once the name appears) never see
 	// the name without its objects.
@@ -235,9 +256,13 @@ void Daemon::applyStoredConfigs() {
 	for (const QString& name : connected) {
 		ids.insert(name, MonitorId::fromInfo(name, client_->outputInfo(name)));
 	}
+	const bool autoHiDpi = store_->hidpiConfig()
+							   .value(QStringLiteral("auto_scale"), true)
+							   .toBool();
 	bool migrated = false;
 	for (const QString& name : connected) {
 		const QString& id = ids[name];
+		const QVariantMap liveInfo = client_->outputInfo(name);
 		QVariantMap stored = store_->monitorConfig(id);
 		if (stored.isEmpty()) {
 			// Lazily promote version-1 entries keyed by connector
@@ -251,15 +276,24 @@ void Daemon::applyStoredConfigs() {
 				stored = store_->monitorConfig(id);
 			}
 		}
-		if (stored.isEmpty()) {
-			continue;
-		}
 		QVariantMap hardware = stored;
 		hardware.remove(QString::fromLatin1(autoRotateKey));
 		const bool autoOn =
 			stored.value(QString::fromLatin1(autoRotateKey), false).toBool();
 		if (autoOn) {
 			hardware.remove(QString::fromLatin1(transformKey));
+		}
+		if (autoHiDpi && !stored.contains(QStringLiteral("scale"))) {
+			const double rec = HiDpiScale::recommendedScale(
+				liveInfo.value(QStringLiteral("width")).toInt(),
+				liveInfo.value(QStringLiteral("height")).toInt(),
+				liveInfo.value(QStringLiteral("phys_width")).toInt(),
+				liveInfo.value(QStringLiteral("phys_height")).toInt());
+			const double current =
+				liveInfo.value(QStringLiteral("scale"), 1.0).toDouble();
+			if (std::abs(rec - current) > 0.01) {
+				hardware.insert(QStringLiteral("scale"), rec);
+			}
 		}
 		if (!hardware.isEmpty()) {
 			client_->applyOutput(name, hardware);

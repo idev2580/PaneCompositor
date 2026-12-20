@@ -15,11 +15,20 @@ PowerManager::~PowerManager() {
 		wl_event_source_remove(idleTimer_);
 		idleTimer_ = nullptr;
 	}
+	if (suspendTimer_) {
+		wl_event_source_remove(suspendTimer_);
+		suspendTimer_ = nullptr;
+	}
 }
 
 void PowerManager::setScreenOffTimeout(std::uint32_t seconds) {
 	screenOffTimeout_ = seconds;
 	restartIdleTimer();
+}
+
+void PowerManager::setAutoSuspendTimeout(std::uint32_t seconds) {
+	autoSuspendTimeout_ = seconds;
+	updateAutoSuspendTimer();
 }
 
 namespace {
@@ -95,13 +104,72 @@ int PowerManager::handleIdleTimer(void* data) {
 	return 0;
 }
 
+void PowerManager::updateAutoSuspendTimer() {
+	if (shutDown_ || !powerButtonOff_ || autoSuspendTimeout_ == 0 ||
+		!sessionActive_ || suspendRequested_) {
+		armSuspendTimer(0);
+		return;
+	}
+	const std::uint64_t period =
+		static_cast<std::uint64_t>(autoSuspendTimeout_) * 1000U;
+	const std::uint64_t elapsed = nowMillis() - screenOffSince_;
+	if (elapsed >= period) {
+		armSuspendTimer(1);
+		return;
+	}
+	armSuspendTimer(period - elapsed);
+}
+
+void PowerManager::armSuspendTimer(std::uint64_t millis) {
+	if (!suspendTimer_) {
+		if (millis == 0) {
+			return;
+		}
+		suspendTimer_ = wl_event_loop_add_timer(server_.eventLoop(),
+			&PowerManager::handleAutoSuspendTimer, this);
+		if (!suspendTimer_) {
+			wlr_log(WLR_ERROR, "Could not create the auto-suspend timer");
+			return;
+		}
+	}
+	const std::uint64_t limit = 0x7fffffffU;
+	wl_event_source_timer_update(suspendTimer_,
+		static_cast<int>(millis > limit ? limit : millis));
+}
+
+int PowerManager::handleAutoSuspendTimer(void* data) {
+	auto& self = *static_cast<PowerManager*>(data);
+	if (self.shutDown_ || !self.powerButtonOff_ ||
+		self.autoSuspendTimeout_ == 0 || !self.sessionActive_ ||
+		self.suspendRequested_) {
+		return 0;
+	}
+	const std::uint64_t period =
+		static_cast<std::uint64_t>(self.autoSuspendTimeout_) * 1000U;
+	const std::uint64_t elapsed = nowMillis() - self.screenOffSince_;
+	if (elapsed < period) {
+		self.armSuspendTimer(period - elapsed);
+		return 0;
+	}
+	wlr_log(WLR_INFO, "Screen off for %u s without input: suspending system",
+		self.autoSuspendTimeout_);
+	self.suspendRequested_ = true;
+	self.server_.suspendSystem();
+	return 0;
+}
+
 void PowerManager::shutdown() {
 	shutDown_ = true;
 	if (idleTimer_) {
 		wl_event_source_remove(idleTimer_);
 		idleTimer_ = nullptr;
 	}
+	if (suspendTimer_) {
+		wl_event_source_remove(suspendTimer_);
+		suspendTimer_ = nullptr;
+	}
 	idleTimerArmed_ = false;
+	suspendRequested_ = false;
 	powerKeyLock_.setHeld(false);
 	lidSwitchLock_.setHeld(false);
 }
@@ -116,6 +184,7 @@ void PowerManager::sessionActiveChanged(bool active) {
 		refreshOutputs();
 	}
 	restartIdleTimer();
+	updateAutoSuspendTimer();
 }
 
 void PowerManager::resumeFromSleep() {
@@ -244,9 +313,13 @@ bool PowerManager::setScreenOff(bool off) {
 		return false;
 	}
 	if (off) {
+		screenOffSince_ = nowMillis();
+		suspendRequested_ = false;
 		// Contacts and grabs started before must not keep driving
 		// clients while the screens are dark.
 		server_.cancelTouchInput();
+	} else {
+		suspendRequested_ = false;
 	}
 	refreshOutputs();
 	if (!off) {
@@ -254,6 +327,7 @@ bool PowerManager::setScreenOff(bool off) {
 		server_.resendKeyboardModifiers();
 	}
 	restartIdleTimer();
+	updateAutoSuspendTimer();
 	server_.emitScreenOffChanged(off);
 	server_.screenOffChanged(off);
 	return true;

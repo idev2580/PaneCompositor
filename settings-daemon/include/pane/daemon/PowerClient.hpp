@@ -19,6 +19,7 @@ public:
 	bool setPowerButtonAction(const QString& action);
 	bool setLidCloseAction(const QString& action);
 	bool setScreenOffTimeout(uint seconds);
+	bool setAutoSuspendTimeout(uint seconds);
 
 private:
 	bool call(const char* method, const QVariant& argument);

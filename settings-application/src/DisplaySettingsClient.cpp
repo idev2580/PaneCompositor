@@ -32,6 +32,10 @@ DisplaySettingsClient::DisplaySettingsClient(QObject* parent)
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("XwaylandScaleAppsChanged"), this,
 		SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("AutoHiDpiChanged"), this,
+		SLOT(onDaemonChanged()));
 	connect(QDBusConnection::sessionBus().interface(),
 		&QDBusConnectionInterface::serviceOwnerChanged, this,
 		&DisplaySettingsClient::onServiceOwnerChanged);
@@ -51,6 +55,7 @@ void DisplaySettingsClient::refresh() {
 			allInfos_.clear();
 			touchDevices_.clear();
 			xwaylandScaleApps_ = false;
+			autoHiDpi_ = true;
 			emit outputsChanged();
 			emit selectedOutputChanged();
 			emit outputInfoChanged();
@@ -59,6 +64,7 @@ void DisplaySettingsClient::refresh() {
 			emit allInfosChanged();
 			emit touchDevicesChanged();
 			emit xwaylandScaleAppsChanged();
+			emit autoHiDpiChanged();
 		}
 		return;
 	}
@@ -119,6 +125,13 @@ bool DisplaySettingsClient::setOutputTouch(
 bool DisplaySettingsClient::setXwaylandScaleApps(bool enabled) {
 	const QDBusReply<bool> reply =
 		iface_->call(QStringLiteral("SetXwaylandScaleApps"), enabled);
+	refresh();
+	return reply.isValid() && reply.value();
+}
+
+bool DisplaySettingsClient::setAutoHiDpi(bool enabled) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetAutoHiDpi"), enabled);
 	refresh();
 	return reply.isValid() && reply.value();
 }
@@ -188,6 +201,13 @@ bool DisplaySettingsClient::queryDaemon() {
 		iface_->call(QStringLiteral("GetXwaylandScaleApps"));
 	xwaylandScaleApps_ = scaleApps.isValid() && scaleApps.value();
 	emit xwaylandScaleAppsChanged();
+	const QDBusReply<bool> autoHiDpi =
+		iface_->call(QStringLiteral("GetAutoHiDpi"));
+	const bool nextAutoHiDpi = autoHiDpi.isValid() ? autoHiDpi.value() : true;
+	if (autoHiDpi_ != nextAutoHiDpi) {
+		autoHiDpi_ = nextAutoHiDpi;
+		emit autoHiDpiChanged();
+	}
 	return true;
 }
 

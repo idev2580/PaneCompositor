@@ -15,6 +15,7 @@ class CompositorShellClient;
 class InputService;
 class LockService;
 class NetworkService;
+class PortalSettingsService;
 class PowerClient;
 class PowerService;
 class SensorMonitor;
@@ -52,6 +53,7 @@ private:
 	DisplayService* service_;
 	InputService* inputService_;
 	ShellService* shellService_;
+	PortalSettingsService* portalSettingsService_;
 	PowerClient* powerClient_;
 	PowerService* powerService_;
 	SessionClient* sessionClient_;

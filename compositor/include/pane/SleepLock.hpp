@@ -30,6 +30,9 @@ public:
 
 	// Called once the lock is shown on every output.
 	void lockShown();
+	// Asynchronously asks systemd-logind to suspend the system
+	// (org.freedesktop.login1.Manager.Suspend(false)).
+	bool suspend();
 
 private:
 	explicit SleepLock(Server& server) noexcept;
@@ -43,6 +46,8 @@ private:
 		sd_bus_error* retError);
 	static int handleInhibitReply(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
+	static int handleSuspendReply(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
 	static int handleBusIo(int fd, std::uint32_t mask, void* data);
 	static int handleBusTimer(void* data);
 
@@ -50,6 +55,7 @@ private:
 	sd_bus* bus_{};
 	sd_bus_slot* signalSlot_{};
 	sd_bus_slot* inhibitSlot_{};
+	sd_bus_slot* suspendSlot_{};
 	wl_event_source* ioSource_{};
 	wl_event_source* timerSource_{};
 	int inhibitorFd_{-1};

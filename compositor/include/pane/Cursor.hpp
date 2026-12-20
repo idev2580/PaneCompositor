@@ -43,6 +43,8 @@ public:
 	[[nodiscard]] wlr_cursor* handle() const noexcept { return cursor_; }
 
 	void attach(wlr_input_device* device);
+	// Loads xcursor assets for an output's scale factor (HiDPI support).
+	void loadScale(float scale);
 	// Maps one input device to an output (a null output clears the
 	// mapping back to spanning the layout).
 	void mapInputToOutput(wlr_input_device* device, wlr_output* output);

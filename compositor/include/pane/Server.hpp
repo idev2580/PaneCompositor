@@ -22,6 +22,8 @@ struct wl_display;
 struct wl_global;
 struct wl_event_loop;
 struct wl_event_source;
+struct wlr_ext_image_copy_capture_manager_v1;
+struct wlr_ext_output_image_capture_source_manager_v1;
 struct wlr_foreign_toplevel_manager_v1;
 struct wlr_allocator;
 struct wlr_backend;
@@ -286,6 +288,9 @@ public:
 	// Call when every screen was switched off or back on (power button,
 	// automatic screen off). Locks after the configured delay.
 	void screenOffChanged(bool off);
+	// Asks systemd-logind to suspend on a real seat session (no-op on
+	// nested/headless backends so testing never suspends the host).
+	bool suspendSystem();
 	// Outputs currently in the output layout.
 	[[nodiscard]] std::vector<wlr_output*> layoutOutputs() const;
 	void scheduleFrames();
@@ -333,6 +338,9 @@ private:
 	wlr_layer_shell_v1* layerShell_{};
 	wlr_xdg_output_manager_v1* xdgOutputManager_{};
 	wlr_screencopy_manager_v1* screencopyManager_{};
+	wlr_ext_image_copy_capture_manager_v1* extImageCopyCaptureManager_{};
+	wlr_ext_output_image_capture_source_manager_v1*
+		extOutputCaptureSourceManager_{};
 	wlr_output_layout* outputLayout_{};
 	wlr_scene* scene_{};
 	wlr_scene_tree* backgroundLayer_{};

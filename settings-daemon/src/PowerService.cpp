@@ -12,7 +12,9 @@ constexpr const char* powerButtonKey = "power_button";
 constexpr const char* lidCloseKey = "lid_close";
 constexpr const char* defaultAction = "system";
 constexpr const char* screenOffTimeoutKey = "screen_off_timeout";
-// One day: a longer automatic screen off is no different from never.
+constexpr const char* autoSuspendTimeoutKey = "auto_suspend_timeout";
+constexpr const char* showBatteryPercentageKey = "show_battery_percentage";
+// One day: a longer automatic screen off or suspend is no different from never.
 constexpr uint maxScreenOffTimeout = 24U * 60U * 60U;
 
 QString storedAction(const SettingsStore* store, const char* key,
@@ -52,6 +54,9 @@ void PowerService::applyStored() {
 	}
 	if (!client_->setScreenOffTimeout(GetScreenOffTimeout())) {
 		qWarning() << "Could not apply the stored screen off timeout";
+	}
+	if (!client_->setAutoSuspendTimeout(GetAutoSuspendTimeout())) {
+		qWarning() << "Could not apply the stored auto suspend timeout";
 	}
 }
 
@@ -113,6 +118,51 @@ bool PowerService::SetScreenOffTimeout(uint seconds) {
 				   << "but the compositor did not apply it";
 	}
 	emit ScreenOffTimeoutChanged();
+	return true;
+}
+
+uint PowerService::GetAutoSuspendTimeout() {
+	bool ok = false;
+	const uint seconds =
+		store_->powerConfig()
+			.value(QString::fromLatin1(autoSuspendTimeoutKey), 0)
+			.toUInt(&ok);
+	return ok && seconds <= maxScreenOffTimeout ? seconds : 0;
+}
+
+bool PowerService::SetAutoSuspendTimeout(uint seconds) {
+	if (seconds > maxScreenOffTimeout) {
+		return false;
+	}
+	store_->updatePowerConfig(
+		QVariantMap{{QString::fromLatin1(autoSuspendTimeoutKey), seconds}});
+	store_->save();
+	if (client_ && !client_->setAutoSuspendTimeout(seconds)) {
+		qWarning() << "Stored auto suspend timeout" << seconds
+				   << "but the compositor did not apply it";
+	}
+	emit AutoSuspendTimeoutChanged();
+	return true;
+}
+
+bool PowerService::GetShowBatteryPercentage() {
+	const QVariant value = store_->powerConfig().value(
+		QString::fromLatin1(showBatteryPercentageKey));
+	return value.isValid() && value.typeId() == QMetaType::Bool
+		? value.toBool()
+		: true;
+}
+
+bool PowerService::SetShowBatteryPercentage(bool show) {
+	if (GetShowBatteryPercentage() == show &&
+		store_->powerConfig().contains(
+			QString::fromLatin1(showBatteryPercentageKey))) {
+		return true;
+	}
+	store_->updatePowerConfig(
+		QVariantMap{{QString::fromLatin1(showBatteryPercentageKey), show}});
+	store_->save();
+	emit ShowBatteryPercentageChanged();
 	return true;
 }
 

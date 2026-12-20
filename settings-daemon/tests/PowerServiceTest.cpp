@@ -19,7 +19,44 @@ private slots:
 	void rejectsInvalid();
 	void ignoresUnknownStoredValue();
 	void screenOffTimeout();
+	void autoSuspendTimeout();
+	void showBatteryPercentage();
 };
+
+void PowerServiceTest::autoSuspendTimeout() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	PowerService service{nullptr, &store};
+	QCOMPARE(service.GetAutoSuspendTimeout(), 0U);
+	QSignalSpy spy{&service, &PowerService::AutoSuspendTimeoutChanged};
+	QVERIFY(service.SetAutoSuspendTimeout(600));
+	QCOMPARE(spy.count(), 1);
+	QVERIFY(!service.SetAutoSuspendTimeout(24U * 60U * 60U + 1U));
+	QCOMPARE(service.GetAutoSuspendTimeout(), 600U);
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	PowerService again{nullptr, &reloaded};
+	QCOMPARE(again.GetAutoSuspendTimeout(), 600U);
+}
+
+void PowerServiceTest::showBatteryPercentage() {
+	const QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
+	SettingsStore store{path};
+	PowerService service{nullptr, &store};
+	QCOMPARE(service.GetShowBatteryPercentage(), true);
+	QSignalSpy spy{&service, &PowerService::ShowBatteryPercentageChanged};
+	QVERIFY(service.SetShowBatteryPercentage(false));
+	QCOMPARE(spy.count(), 1);
+	QCOMPARE(service.GetShowBatteryPercentage(), false);
+	SettingsStore reloaded{path};
+	QVERIFY(reloaded.load());
+	PowerService again{nullptr, &reloaded};
+	QCOMPARE(again.GetShowBatteryPercentage(), false);
+}
 
 void PowerServiceTest::screenOffTimeout() {
 	const QTemporaryDir dir;

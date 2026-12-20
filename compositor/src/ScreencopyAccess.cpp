@@ -2,15 +2,29 @@
 
 #include "pane/Wlroots.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <filesystem>
+#include <string>
 #include <unistd.h>
 
 namespace pane {
 
-ScreencopyAccess::ScreencopyAccess(
-	wl_display* display, wlr_screencopy_manager_v1* manager)
-	: display_{display}, screencopyGlobal_{manager->global} {
+ScreencopyAccess::ScreencopyAccess(wl_display* display,
+	wlr_screencopy_manager_v1* manager,
+	wlr_ext_image_copy_capture_manager_v1* copyCaptureManager,
+	wlr_ext_output_image_capture_source_manager_v1* outputSourceManager)
+	: display_{display} {
+	if (manager && manager->global) {
+		captureGlobals_.push_back(manager->global);
+	}
+	if (copyCaptureManager && copyCaptureManager->global) {
+		captureGlobals_.push_back(copyCaptureManager->global);
+	}
+	if (outputSourceManager && outputSourceManager->global) {
+		captureGlobals_.push_back(outputSourceManager->global);
+	}
 	clientDestroy_.notify = &ScreencopyAccess::handleClientDestroy;
 	wl_list_init(&clientDestroy_.link);
 }
@@ -48,12 +62,45 @@ void ScreencopyAccess::revoke() {
 	}
 }
 
+bool ScreencopyAccess::isTrustedPortalClient(
+	const wl_client* client) noexcept {
+	if (!client) {
+		return false;
+	}
+	pid_t pid = -1;
+	uid_t uid = static_cast<uid_t>(-1);
+	gid_t gid = static_cast<gid_t>(-1);
+	wl_client_get_credentials(
+		const_cast<wl_client*>(client), &pid, &uid, &gid);
+	if (pid <= 0 || uid != ::getuid()) {
+		return false;
+	}
+	char exePath[4096]{};
+	const std::string linkPath =
+		"/proc/" + std::to_string(static_cast<long>(pid)) + "/exe";
+	const ssize_t length =
+		::readlink(linkPath.c_str(), exePath, sizeof(exePath) - 1);
+	if (length <= 0) {
+		return false;
+	}
+	exePath[length] = '\0';
+	std::error_code ec;
+	const std::filesystem::path binary{exePath};
+	return binary.filename() == "xdg-desktop-portal-wlr";
+}
+
 bool ScreencopyAccess::allowsGlobal(
 	const wl_client* client, const wl_global* global) const noexcept {
-	if (global != screencopyGlobal_) {
+	const bool guarded = std::find(captureGlobals_.begin(),
+							 captureGlobals_.end(), global) !=
+		captureGlobals_.end();
+	if (!guarded) {
 		return true;
 	}
-	return client != nullptr && client == trustedClient_;
+	if (client != nullptr && client == trustedClient_) {
+		return true;
+	}
+	return isTrustedPortalClient(client);
 }
 
 void ScreencopyAccess::handleClientDestroy(wl_listener* listener, void* data) {

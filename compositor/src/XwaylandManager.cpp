@@ -12,11 +12,13 @@ extern "C" {
 #include <wlr/xwayland/server.h>
 #include <wlr/xwayland/shell.h>
 #include <wlr/xwayland/xwayland.h>
+#include <xcb/xcb.h>
 }
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <string_view>
 #include <unistd.h>
@@ -157,6 +159,7 @@ void XwaylandManager::applyScale() {
 	for (XwaylandView* view : views_) view->handleScaleChange();
 	for (const auto& surface : unmanaged_) surface->handleScaleChange();
 	updateCursor();
+	updateXftDpi();
 }
 
 int XwaylandManager::toX(double layout) const noexcept {
@@ -298,6 +301,60 @@ void XwaylandManager::updateWorkarea() {
 	wlr_xwayland_set_workareas(xwayland_, &workarea, 1);
 }
 
+void XwaylandManager::updateXftDpi() {
+	if (!xwayland_ || !xwayland_->xwm || !xwayland_->display_name) {
+		return;
+	}
+	xcb_connection_t* conn = xcb_connect(xwayland_->display_name, nullptr);
+	if (!conn || xcb_connection_has_error(conn)) {
+		if (conn) xcb_disconnect(conn);
+		return;
+	}
+	const xcb_setup_t* setup = xcb_get_setup(conn);
+	xcb_screen_iterator_t iter = xcb_setup_roots_iterator(setup);
+	if (iter.rem > 0) {
+		const xcb_window_t root = iter.data->root;
+		std::string existing;
+		xcb_get_property_cookie_t cookie = xcb_get_property(conn, 0, root,
+			XCB_ATOM_RESOURCE_MANAGER, XCB_ATOM_STRING, 0, 16384);
+		xcb_get_property_reply_t* reply =
+			xcb_get_property_reply(conn, cookie, nullptr);
+		if (reply) {
+			const int len = xcb_get_property_value_length(reply);
+			if (len > 0) {
+				existing.assign(
+					static_cast<const char*>(xcb_get_property_value(reply)),
+					static_cast<std::size_t>(len));
+			}
+			std::free(reply);
+		}
+		std::string updated;
+		std::size_t pos = 0;
+		while (pos < existing.size()) {
+			std::size_t end = existing.find('\n', pos);
+			const std::size_t lineLen =
+				end == std::string::npos ? existing.size() - pos : end - pos;
+			const std::string_view line{existing.data() + pos, lineLen};
+			if (!line.empty() && !line.starts_with("Xft.dpi:")) {
+				updated.append(line);
+				updated.push_back('\n');
+			}
+			if (end == std::string::npos) break;
+			pos = end + 1;
+		}
+		const int dpi = std::max(48, static_cast<int>(std::lround(96.0 * scale_)));
+		updated.append("Xft.dpi:\t");
+		updated.append(std::to_string(dpi));
+		updated.push_back('\n');
+		xcb_change_property(conn, XCB_PROP_MODE_REPLACE, root,
+			XCB_ATOM_RESOURCE_MANAGER, XCB_ATOM_STRING, 8,
+			static_cast<std::uint32_t>(updated.size()), updated.data());
+		xcb_flush(conn);
+		wlr_log(WLR_INFO, "Updated Xwayland Xft.dpi to %d", dpi);
+	}
+	xcb_disconnect(conn);
+}
+
 bool XwaylandManager::filterGlobal(const wl_client* client,
 		const wl_global* global, void* data) {
 	const auto& self = *static_cast<const XwaylandManager*>(data);
@@ -330,6 +387,7 @@ void XwaylandManager::handleReady(wl_listener* listener, void* data) {
 		self.xwayland_->display_name);
 	self.updateCursor();
 	self.updateWorkarea();
+	self.updateXftDpi();
 }
 
 } // namespace pane

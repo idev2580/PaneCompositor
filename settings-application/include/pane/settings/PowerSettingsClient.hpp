@@ -19,6 +19,12 @@ class PowerSettingsClient : public QObject {
 	// Seconds without input before every screen turns off; 0 = never.
 	Q_PROPERTY(uint screenOffTimeout READ screenOffTimeout NOTIFY
 			screenOffTimeoutChanged)
+	// Seconds after every screen turns off before suspending; 0 = never.
+	Q_PROPERTY(uint autoSuspendTimeout READ autoSuspendTimeout NOTIFY
+			autoSuspendTimeoutChanged)
+	// Whether the top bar shows the battery percentage beside its icon.
+	Q_PROPERTY(bool showBatteryPercentage READ showBatteryPercentage NOTIFY
+			showBatteryPercentageChanged)
 	Q_PROPERTY(bool available READ available NOTIFY availableChanged)
 
 public:
@@ -29,17 +35,27 @@ public:
 	}
 	[[nodiscard]] QString lidCloseAction() const { return lidCloseAction_; }
 	[[nodiscard]] uint screenOffTimeout() const { return screenOffTimeout_; }
+	[[nodiscard]] uint autoSuspendTimeout() const {
+		return autoSuspendTimeout_;
+	}
+	[[nodiscard]] bool showBatteryPercentage() const {
+		return showBatteryPercentage_;
+	}
 	[[nodiscard]] bool available() const { return available_; }
 
 	Q_INVOKABLE void refresh();
 	Q_INVOKABLE bool setPowerButtonAction(const QString& action);
 	Q_INVOKABLE bool setLidCloseAction(const QString& action);
 	Q_INVOKABLE bool setScreenOffTimeout(uint seconds);
+	Q_INVOKABLE bool setAutoSuspendTimeout(uint seconds);
+	Q_INVOKABLE bool setShowBatteryPercentage(bool show);
 
 signals:
 	void powerButtonActionChanged();
 	void lidCloseActionChanged();
 	void screenOffTimeoutChanged();
+	void autoSuspendTimeoutChanged();
+	void showBatteryPercentageChanged();
 	void availableChanged();
 
 private slots:
@@ -55,6 +71,8 @@ private:
 	QString powerButtonAction_{QStringLiteral("system")};
 	QString lidCloseAction_{QStringLiteral("system")};
 	uint screenOffTimeout_{0};
+	uint autoSuspendTimeout_{0};
+	bool showBatteryPercentage_{true};
 	bool available_{false};
 };
 

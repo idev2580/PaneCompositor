@@ -93,6 +93,7 @@ private:
 	void applyScale();
 	void updateCursor();
 	void updateWorkarea();
+	void updateXftDpi();
 	[[nodiscard]] double wantedScale() const noexcept;
 
 	static bool filterGlobal(const wl_client* client, const wl_global* global,

@@ -15,6 +15,7 @@
 #include "pane/Pointer.hpp"
 #include "pane/Popup.hpp"
 #include "pane/PolkitAgentProcess.hpp"
+#include "pane/PortalEnvironment.hpp"
 #include "pane/ScreencopyAccess.hpp"
 #include "pane/XdgView.hpp"
 #include "pane/XwaylandManager.hpp"
@@ -96,8 +97,9 @@ bool Server::initialize() {
 	if (!allocator_ || !createProtocolGlobals()) {
 		return false;
 	}
-	screencopyAccess_ =
-		std::make_unique<ScreencopyAccess>(display_, screencopyManager_);
+	screencopyAccess_ = std::make_unique<ScreencopyAccess>(display_,
+		screencopyManager_, extImageCopyCaptureManager_,
+		extOutputCaptureSourceManager_);
 
 	outputLayout_ = wlr_output_layout_create(display_);
 	scene_ = wlr_scene_create();
@@ -211,12 +213,17 @@ bool Server::createProtocolGlobals() {
 	dataDeviceManager_ = wlr_data_device_manager_create(display_);
 	xdgShell_ = wlr_xdg_shell_create(display_, 6);
 	layerShell_ = wlr_layer_shell_v1_create(display_, 5);
-	// wlr-screencopy-unstable-v1: grim(1) reads the outputs through it
-	// for full-screen screenshots (ScreenshotDbus). Only grim may use it
-	// (ScreencopyAccess).
+	// wlr-screencopy-unstable-v1 and ext-image-copy-capture-v1: grim(1)
+	// and xdg-desktop-portal-wlr read outputs through them (ScreencopyAccess).
 	screencopyManager_ = wlr_screencopy_manager_v1_create(display_);
-	return foreignToplevelManager_ && compositor_ && subcompositor_ && viewporter_ && dataDeviceManager_ && xdgShell_ &&
-		layerShell_ && screencopyManager_;
+	extImageCopyCaptureManager_ =
+		wlr_ext_image_copy_capture_manager_v1_create(display_, 1);
+	extOutputCaptureSourceManager_ =
+		wlr_ext_output_image_capture_source_manager_v1_create(display_, 1);
+	return foreignToplevelManager_ && compositor_ && subcompositor_ &&
+		viewporter_ && dataDeviceManager_ && xdgShell_ && layerShell_ &&
+		screencopyManager_ && extImageCopyCaptureManager_ &&
+		extOutputCaptureSourceManager_;
 }
 
 
@@ -337,6 +344,7 @@ bool Server::run() {
 	} else {
 		::unsetenv("DISPLAY");
 	}
+	PortalEnvironment::configure(hasSession());
 	// The settings daemon is mandatory infrastructure: every settings
 	// consumer (compositor policy, shell chrome) is driven by it, so a
 	// daemon that cannot start is fatal. Only an explicit
@@ -1311,6 +1319,18 @@ void Server::screenOffChanged(bool off) {
 	if (screenOffLock_) {
 		screenOffLock_->screenOffChanged(off);
 	}
+}
+
+bool Server::suspendSystem() {
+	if (!hasSession()) {
+		wlr_log(WLR_INFO, "Skipping system suspend without a seat session");
+		return false;
+	}
+	if (!sleepLock_) {
+		wlr_log(WLR_ERROR, "Cannot suspend: system bus unavailable");
+		return false;
+	}
+	return sleepLock_->suspend();
 }
 
 std::vector<wlr_output*> Server::layoutOutputs() const {

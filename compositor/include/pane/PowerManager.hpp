@@ -70,6 +70,12 @@ public:
 		return screenOffTimeout_;
 	}
 	void setScreenOffTimeout(std::uint32_t seconds);
+	// Automatic suspend: suspend the system after every screen has been off
+	// for this many seconds without input; 0 disables it.
+	[[nodiscard]] std::uint32_t autoSuspendTimeout() const noexcept {
+		return autoSuspendTimeout_;
+	}
+	void setAutoSuspendTimeout(std::uint32_t seconds);
 	// Continuous input (touch motion/up, key and button releases, gesture
 	// updates): counts as activity for the timer, never wakes or drops.
 	void noteActivity();
@@ -105,6 +111,9 @@ private:
 	void restartIdleTimer();
 	void armIdleTimer(std::uint64_t millis);
 	static int handleIdleTimer(void* data);
+	void updateAutoSuspendTimer();
+	void armSuspendTimer(std::uint64_t millis);
+	static int handleAutoSuspendTimer(void* data);
 
 	Server& server_;
 	PowerAction powerButtonAction_{PowerAction::System};
@@ -116,12 +125,17 @@ private:
 	bool lidOff_{};
 	bool lidClosed_{};
 	std::uint32_t screenOffTimeout_{};
+	std::uint32_t autoSuspendTimeout_{};
 	wl_event_source* idleTimer_{};
+	wl_event_source* suspendTimer_{};
 	bool idleTimerArmed_{};
+	bool suspendRequested_{};
 	bool sessionActive_{true};
 	bool shutDown_{};
 	// CLOCK_MONOTONIC milliseconds of the last input.
 	std::uint64_t lastActivity_{};
+	// CLOCK_MONOTONIC milliseconds when screens turned off.
+	std::uint64_t screenOffSince_{};
 };
 
 } // namespace pane

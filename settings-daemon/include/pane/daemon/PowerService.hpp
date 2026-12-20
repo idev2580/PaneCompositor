@@ -41,11 +41,19 @@ public slots:
 	// Seconds without input before every screen turns off; 0 = never.
 	uint GetScreenOffTimeout();
 	bool SetScreenOffTimeout(uint seconds);
+	// Seconds after every screen turns off before suspending; 0 = never.
+	uint GetAutoSuspendTimeout();
+	bool SetAutoSuspendTimeout(uint seconds);
+	// Whether the shell top bar shows the battery percentage beside its icon.
+	bool GetShowBatteryPercentage();
+	bool SetShowBatteryPercentage(bool show);
 
 signals:
 	void PowerButtonActionChanged();
 	void LidCloseActionChanged();
 	void ScreenOffTimeoutChanged();
+	void AutoSuspendTimeoutChanged();
+	void ShowBatteryPercentageChanged();
 
 private:
 	PowerClient* client_;

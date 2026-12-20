@@ -1,5 +1,6 @@
 #include "pane/Output.hpp"
 
+#include "pane/Cursor.hpp"
 #include "pane/DisplayModes.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
@@ -83,6 +84,7 @@ bool Output::initialize(bool startOff, const DisplayConfig& restore) {
 	frameListener_.connect(wlrOutput_->events.frame);
 	requestStateListener_.connect(wlrOutput_->events.request_state);
 	destroyListener_.connect(wlrOutput_->events.destroy);
+	server_.cursor().loadScale(wlrOutput_->scale);
 	wlr_log(WLR_INFO, "%s output %s", startDark ? "Added dark" : "Enabled",
 		wlrOutput_->name);
 	return true;
@@ -156,6 +158,8 @@ DisplayInfo Output::info(bool primary) const {
 	result.serial = wlrOutput_->serial ? wlrOutput_->serial : "";
 	result.width = wlrOutput_->width;
 	result.height = wlrOutput_->height;
+	result.physWidth = wlrOutput_->phys_width;
+	result.physHeight = wlrOutput_->phys_height;
 	result.refresh = wlrOutput_->refresh;
 	result.scale = wlrOutput_->scale;
 	result.transform =
@@ -276,6 +280,9 @@ bool Output::apply(const DisplayConfig& config) {
 			return false;
 		}
 	}
+	if (config.hasScale && !screenOff_) {
+		server_.cursor().loadScale(wlrOutput_->scale);
+	}
 	if (config.hasPosition) {
 		wlr_output_layout_add(server_.outputLayout(), wlrOutput_, config.x,
 			config.y);
@@ -343,6 +350,7 @@ bool Output::setScreenOff(bool off) {
 	screenOff_ = false;
 	pending_ = DisplayConfig{};
 	savedMode_ = nullptr;
+	server_.cursor().loadScale(wlrOutput_->scale);
 	if (enable) {
 		wlr_output_schedule_frame(wlrOutput_);
 	}

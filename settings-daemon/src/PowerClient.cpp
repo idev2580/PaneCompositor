@@ -28,6 +28,10 @@ bool PowerClient::setScreenOffTimeout(uint seconds) {
 	return call("SetScreenOffTimeout", QVariant::fromValue(seconds));
 }
 
+bool PowerClient::setAutoSuspendTimeout(uint seconds) {
+	return call("SetAutoSuspendTimeout", QVariant::fromValue(seconds));
+}
+
 bool PowerClient::call(const char* method, const QVariant& argument) {
 	// A plain method call, not QDBusInterface: that introspects the
 	// compositor synchronously, and the daemon is constructed while the
