@@ -13,7 +13,9 @@
 #include <vector>
 
 struct wlr_box;
+struct wl_client;
 struct wl_display;
+struct wl_global;
 struct wl_event_loop;
 struct wl_event_source;
 struct wlr_foreign_toplevel_manager_v1;
@@ -30,6 +32,7 @@ struct wlr_renderer;
 struct wlr_scene;
 struct wlr_scene_output_layout;
 struct wlr_scene_tree;
+struct wlr_screencopy_manager_v1;
 struct wlr_seat;
 struct wlr_seat_client;
 struct wlr_session;
@@ -55,6 +58,7 @@ class Popup;
 class Shortcuts;
 class SettingsDaemonProcess;
 class PolkitAgentProcess;
+class ScreencopyAccess;
 class ShellProcess;
 class View;
 class Touch;
@@ -115,6 +119,9 @@ public:
 		return *inputManager_;
 	}
 	[[nodiscard]] Shortcuts& shortcuts() const noexcept { return *shortcuts_; }
+	[[nodiscard]] ScreencopyAccess& screencopyAccess() const noexcept {
+		return *screencopyAccess_;
+	}
 	[[nodiscard]] bool tapToClick() const;
 	void setTapToClick(bool enabled);
 
@@ -199,6 +206,9 @@ private:
 	bool initialize();
 	bool createProtocolGlobals();
 
+	// The display's only global filter (wl_display_set_global_filter).
+	static bool filterGlobal(const wl_client* client, const wl_global* global,
+		void* data);
 	static void handleOutputLayoutChange(wl_listener* listener, void* data);
 	static void handleNewOutput(wl_listener* listener, void* data);
 	static void handleNewInput(wl_listener* listener, void* data);
@@ -228,6 +238,7 @@ private:
 	wlr_xdg_shell* xdgShell_{};
 	wlr_layer_shell_v1* layerShell_{};
 	wlr_xdg_output_manager_v1* xdgOutputManager_{};
+	wlr_screencopy_manager_v1* screencopyManager_{};
 	wlr_output_layout* outputLayout_{};
 	wlr_scene* scene_{};
 	wlr_scene_tree* backgroundLayer_{};
@@ -239,6 +250,9 @@ private:
 	wlr_scene_output_layout* sceneOutputLayout_{};
 	wlr_seat* seat_{};
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager_{};
+	// Destroyed after the display, so its global filter stays valid
+	// while the display destroys clients and globals.
+	std::unique_ptr<ScreencopyAccess> screencopyAccess_;
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<TouchMapper> touchMapper_;
 	std::unique_ptr<InputManager> inputManager_;

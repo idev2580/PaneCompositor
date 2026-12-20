@@ -147,6 +147,10 @@ add_executable(pane-compositor
     src/ShortcutActions.cpp
     src/Shortcuts.cpp
     src/ShortcutDbus.cpp
+    src/ScreenshotDbus.cpp
+    src/ScreenshotPath.cpp
+    src/GrimCapture.cpp
+    src/ScreencopyAccess.cpp
 )
 
 target_compile_features(pane-compositor PRIVATE cxx_std_20)
@@ -276,4 +280,9 @@ if(BUILD_TESTING)
     target_include_directories(pane-shortcut-table-test PRIVATE include)
     target_link_libraries(pane-shortcut-table-test PRIVATE PkgConfig::XKBCOMMON)
     add_test(NAME pane-shortcut-table COMMAND pane-shortcut-table-test)
+    add_executable(pane-screenshot-path-test
+        tests/ScreenshotPathTest.cpp src/ScreenshotPath.cpp)
+    target_compile_features(pane-screenshot-path-test PRIVATE cxx_std_20)
+    target_include_directories(pane-screenshot-path-test PRIVATE include)
+    add_test(NAME pane-screenshot-path COMMAND pane-screenshot-path-test)
 endif()
