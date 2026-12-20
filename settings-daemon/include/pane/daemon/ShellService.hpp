@@ -30,12 +30,25 @@ public slots:
 	// "purple" (default) or "blue": the main colour of the scheme.
 	QString GetMainColor();
 	bool SetMainColor(const QString& color);
+	// "color" (default) or "image": desktop background mode.
+	QString GetWallpaperType();
+	bool SetWallpaperType(const QString& type);
+	// Local image file path used when wallpaper type is "image".
+	QString GetWallpaperPath();
+	bool SetWallpaperPath(const QString& path);
+	// "#rrggbb" solid background colour (also fallback behind image).
+	QString GetWallpaperColor();
+	bool SetWallpaperColor(const QString& color);
+	// "cover" (default), "contain", "stretch", "center", or "tile".
+	QString GetWallpaperFit();
+	bool SetWallpaperFit(const QString& fit);
 
 signals:
 	void BarPositionChanged();
 	void BarMonitorsChanged();
 	void ColorSchemeChanged();
 	void MainColorChanged();
+	void WallpaperChanged();
 
 private:
 	SettingsStore* store_;

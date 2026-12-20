@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QList>
 #include <QObject>
+#include <QVariantMap>
 
 namespace pane::daemon {
 
@@ -22,9 +24,21 @@ public:
 public slots:
 	bool GetTapToClick();
 	bool SetTapToClick(bool enabled);
+	QString GetVirtualKeyboard();
+	bool SetVirtualKeyboard(const QString& desktopPath);
+	QList<QVariantMap> ListVirtualKeyboards();
+	QString GetOskMode();
+	bool SetOskMode(const QString& mode);
+	bool GetHasPhysicalKeyboard();
+	QVariantMap GetKeyRemaps();
+	bool SetKeyRemaps(const QVariantMap& remaps);
 
 signals:
 	void TapToClickChanged();
+	void VirtualKeyboardChanged();
+	void OskModeChanged();
+	void HasPhysicalKeyboardChanged(bool present);
+	void KeyRemapsChanged();
 
 private:
 	InputClient* client_;

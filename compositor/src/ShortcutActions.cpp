@@ -40,6 +40,16 @@ std::vector<ShortcutAction> shortcutActions() {
 					server.seat()->keyboard_state.focused_surface);
 				server.focusNext(current);
 			}},
+		{"audio.volume_up", "Volume up", {"XF86AudioRaiseVolume"},
+			[](Server& server) { server.emitMediaKey("volume_up"); }},
+		{"audio.volume_down", "Volume down", {"XF86AudioLowerVolume"},
+			[](Server& server) { server.emitMediaKey("volume_down"); }},
+		{"audio.mute", "Mute audio", {"XF86AudioMute"},
+			[](Server& server) { server.emitMediaKey("volume_mute"); }},
+		{"brightness.up", "Brightness up", {"XF86MonBrightnessUp"},
+			[](Server& server) { server.emitMediaKey("brightness_up"); }},
+		{"brightness.down", "Brightness down", {"XF86MonBrightnessDown"},
+			[](Server& server) { server.emitMediaKey("brightness_down"); }},
 		{"session.quit", "Quit the compositor", {"Alt+Escape"},
 			[](Server& server) { server.terminate(); }},
 	};

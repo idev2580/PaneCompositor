@@ -131,11 +131,11 @@ void XwaylandUnmanaged::onUnmap() {
 		View* parent = xsurface_->parent && xsurface_->parent->surface
 			? server_.viewForSurface(xsurface_->parent->surface)
 			: nullptr;
-		if (parent && parent->mapped()) {
+		if (parent && parent->mapped() && !parent->minimized()) {
 			wlr_seat_keyboard_notify_clear_focus(server_.seat());
 			parent->focus(parent->surface());
 		} else {
-			server_.focusNext(nullptr);
+			server_.clearFocus();
 		}
 	}
 }

@@ -35,6 +35,9 @@ public:
 	// Detects devices and re-applies stored values. Called at startup
 	// and on output hotplug.
 	void refresh();
+	// Steps brightness of the built-in panel (or the first controllable
+	// display when none is internal) by `delta` in [-1.0, 1.0].
+	void stepBrightness(double delta);
 
 public slots:
 	// One map per controllable monitor. Keys: output (s), label (s),

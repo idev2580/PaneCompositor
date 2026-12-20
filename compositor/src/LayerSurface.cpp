@@ -133,7 +133,7 @@ void LayerSurface::handleUnmap(wl_listener* listener, void* data) {
 	surface.server_.refreshViewLayouts();
 	if (surface.owns(
 			surface.server_.seat()->keyboard_state.focused_surface)) {
-		surface.server_.focusNext(nullptr);
+		surface.server_.clearFocus();
 	}
 }
 

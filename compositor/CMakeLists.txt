@@ -11,6 +11,7 @@ pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(SYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
 pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
 pkg_check_modules(LIBUDEV REQUIRED IMPORTED_TARGET libudev)
+pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
 # XWayland support: wlroots' Xwayland header includes the xcb headers, and the
 # compositor draws X11 title bars with cairo and pango.
 pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb xcb-ewmh xcb-icccm)
@@ -83,6 +84,7 @@ foreach(header IN ITEMS
         wlr/render/color.h
         wlr/types/wlr_scene.h
         wlr/types/wlr_layer_shell_v1.h
+        wlr/types/wlr_input_method_v2.h
         wlr/xwayland/xwayland.h)
     get_filename_component(header_dir "${header}" DIRECTORY)
     file(MAKE_DIRECTORY "${WLROOTS_CXX_COMPAT_DIR}/${header_dir}")
@@ -93,6 +95,9 @@ foreach(header IN ITEMS
         header_contents "${header_contents}")
     # wlr_xwayland_surface's WM_CLASS field is named after a C++ keyword.
     string(REPLACE "char *class;" "char *class_;"
+        header_contents "${header_contents}")
+    # wlr_input_method_v2_state names its delete-surrounding-text field `delete`.
+    string(REPLACE "delete;" "delete_;"
         header_contents "${header_contents}")
     file(WRITE "${WLROOTS_CXX_COMPAT_DIR}/${header}" "${header_contents}")
 endforeach()
@@ -126,8 +131,15 @@ add_executable(pane-compositor
     src/CursorShapeFallbacks.cpp
     src/InputManager.cpp
     src/InputDbus.cpp
+    src/DesktopExec.cpp
+    src/InputMethodProcess.cpp
+    src/InputMethodPopup.cpp
+    src/InputMethodRelay.cpp
+    src/OskPolicy.cpp
+    src/OskProcess.cpp
     src/TouchPressRing.cpp
     src/TouchPointTracker.cpp
+    src/KeymapBuilder.cpp
     src/Keyboard.cpp
     src/LayerSurface.cpp
     src/DisplayModes.cpp
@@ -195,6 +207,7 @@ target_link_libraries(pane-compositor PRIVATE
     PkgConfig::SYSTEMD
     PkgConfig::LIBINPUT
     PkgConfig::LIBUDEV
+    PkgConfig::GLIB
 )
 
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -310,4 +323,24 @@ if(BUILD_TESTING)
     target_compile_features(pane-power-action-test PRIVATE cxx_std_20)
     target_include_directories(pane-power-action-test PRIVATE include)
     add_test(NAME pane-power-action COMMAND pane-power-action-test)
+
+    add_executable(pane-desktop-exec-test
+        tests/DesktopExecTest.cpp src/DesktopExec.cpp)
+    target_compile_features(pane-desktop-exec-test PRIVATE cxx_std_20)
+    target_include_directories(pane-desktop-exec-test PRIVATE include)
+    target_link_libraries(pane-desktop-exec-test PRIVATE PkgConfig::GLIB)
+    add_test(NAME pane-desktop-exec COMMAND pane-desktop-exec-test)
+
+    add_executable(pane-osk-policy-test
+        tests/OskPolicyTest.cpp src/OskPolicy.cpp)
+    target_compile_features(pane-osk-policy-test PRIVATE cxx_std_20)
+    target_include_directories(pane-osk-policy-test PRIVATE include)
+    add_test(NAME pane-osk-policy COMMAND pane-osk-policy-test)
+
+    add_executable(pane-keymap-builder-test
+        tests/KeymapBuilderTest.cpp src/KeymapBuilder.cpp)
+    target_compile_features(pane-keymap-builder-test PRIVATE cxx_std_20)
+    target_include_directories(pane-keymap-builder-test PRIVATE include)
+    target_link_libraries(pane-keymap-builder-test PRIVATE PkgConfig::XKBCOMMON)
+    add_test(NAME pane-keymap-builder COMMAND pane-keymap-builder-test)
 endif()

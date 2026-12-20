@@ -9,6 +9,7 @@
 
 struct wlr_input_device;
 struct wlr_keyboard;
+struct xkb_keymap;
 
 namespace pane {
 
@@ -22,6 +23,14 @@ public:
 
 	Keyboard(const Keyboard&) = delete;
 	Keyboard& operator=(const Keyboard&) = delete;
+
+	[[nodiscard]] bool isVirtual() const noexcept { return isVirtual_; }
+	[[nodiscard]] wlr_keyboard* wlrKeyboard() const noexcept {
+		return keyboard_;
+	}
+	// Applies a new compiled keymap to a physical keyboard. No-op for virtual
+	// keyboards, which supply their own keymap over zwp_virtual_keyboard_v1.
+	bool applyKeymap(xkb_keymap* keymap);
 
 private:
 	Keyboard(Server& server, wlr_input_device* device) noexcept;
@@ -44,7 +53,9 @@ private:
 	Server& server_;
 	wlr_input_device* device_{};
 	wlr_keyboard* keyboard_{};
+	bool isVirtual_{false};
 	std::array<bool, KEY_MAX + 1> suppressedKeys_{};
+	std::array<bool, KEY_MAX + 1> grabbedKeys_{};
 	SignalListener modifiersListener_;
 	SignalListener keyListener_;
 	SignalListener destroyListener_;

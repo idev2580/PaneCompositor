@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QUrl>
 class QDBusInterface;
 namespace pane::shell {
 // Read-only QML-facing client for org.pane.Settings.Shell on the session
@@ -16,6 +17,11 @@ class ShellSettings final : public QObject {
     Q_PROPERTY(QString colorScheme READ colorScheme NOTIFY colorSchemeChanged)
     // "purple" or "blue"; empty until the daemon answers.
     Q_PROPERTY(QString mainColor READ mainColor NOTIFY mainColorChanged)
+    Q_PROPERTY(QString wallpaperType READ wallpaperType NOTIFY wallpaperChanged)
+    Q_PROPERTY(QString wallpaperPath READ wallpaperPath NOTIFY wallpaperChanged)
+    Q_PROPERTY(QUrl wallpaperSource READ wallpaperSource NOTIFY wallpaperChanged)
+    Q_PROPERTY(QString wallpaperColor READ wallpaperColor NOTIFY wallpaperChanged)
+    Q_PROPERTY(QString wallpaperFit READ wallpaperFit NOTIFY wallpaperChanged)
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
 public:
     explicit ShellSettings(QObject* parent = nullptr);
@@ -23,6 +29,11 @@ public:
     QString barMonitors() const { return barMonitors_; }
     QString colorScheme() const { return colorScheme_; }
     QString mainColor() const { return mainColor_; }
+    QString wallpaperType() const { return wallpaperType_; }
+    QString wallpaperPath() const { return wallpaperPath_; }
+    QUrl wallpaperSource() const;
+    QString wallpaperColor() const { return wallpaperColor_; }
+    QString wallpaperFit() const { return wallpaperFit_; }
     bool available() const { return available_; }
     Q_INVOKABLE void refresh();
 Q_SIGNALS:
@@ -30,6 +41,7 @@ Q_SIGNALS:
     void barMonitorsChanged();
     void colorSchemeChanged();
     void mainColorChanged();
+    void wallpaperChanged();
     void availableChanged();
 private Q_SLOTS:
     void onDaemonChanged();
@@ -37,12 +49,17 @@ private Q_SLOTS:
 private:
     bool queryDaemon();
     void queryColorScheme();
+    void queryWallpaper();
     void setAvailable(bool available);
     QDBusInterface* iface_{nullptr};
     QString barPosition_;
     QString barMonitors_;
     QString colorScheme_;
     QString mainColor_;
+    QString wallpaperType_{QStringLiteral("color")};
+    QString wallpaperPath_;
+    QString wallpaperColor_{QStringLiteral("#17122b")};
+    QString wallpaperFit_{QStringLiteral("cover")};
     bool available_{false};
 };
 }

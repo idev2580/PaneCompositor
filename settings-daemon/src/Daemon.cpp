@@ -48,6 +48,7 @@ constexpr const char* powerPath = "/org/pane/Settings/Power";
 constexpr const char* autoRotateKey = "auto_rotate";
 constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
+constexpr double mediaKeyStep = 0.05;
 
 } // namespace
 
@@ -164,6 +165,28 @@ bool Daemon::start() {
 		&DisplayService::TouchDevicesChanged);
 	connect(inputClient_, &InputClient::tapToClickChanged, inputService_,
 		&InputService::TapToClickChanged);
+	connect(inputClient_, &InputClient::virtualKeyboardChanged, inputService_,
+		&InputService::VirtualKeyboardChanged);
+	connect(inputClient_, &InputClient::oskModeChanged, inputService_,
+		&InputService::OskModeChanged);
+	connect(inputClient_, &InputClient::hasPhysicalKeyboardChanged,
+		inputService_, &InputService::HasPhysicalKeyboardChanged);
+	connect(inputClient_, &InputClient::keyRemapsChanged, inputService_,
+		&InputService::KeyRemapsChanged);
+	connect(inputClient_, &InputClient::mediaKeyPressed, this,
+		[this](const QString& action) {
+			if (action == QStringLiteral("volume_up")) {
+				audioService_->stepDefaultVolume(mediaKeyStep);
+			} else if (action == QStringLiteral("volume_down")) {
+				audioService_->stepDefaultVolume(-mediaKeyStep);
+			} else if (action == QStringLiteral("volume_mute")) {
+				audioService_->toggleDefaultMute();
+			} else if (action == QStringLiteral("brightness_up")) {
+				brightnessService_->stepBrightness(mediaKeyStep);
+			} else if (action == QStringLiteral("brightness_down")) {
+				brightnessService_->stepBrightness(-mediaKeyStep);
+			}
+		});
 	connect(client_, &CompositorClient::xwaylandScaleAppsChanged, service_,
 		&DisplayService::XwaylandScaleAppsChanged);
 	connect(shellService_, &ShellService::ColorSchemeChanged, this,
@@ -306,6 +329,25 @@ void Daemon::applyStoredInputs() {
 							 .value(QStringLiteral("tap_to_click"), true)
 							 .toBool();
 	inputClient_->setTapToClick(enabled);
+	const QString virtualKeyboard =
+		store_->inputConfig()
+			.value(QStringLiteral("virtual_keyboard"))
+			.toString();
+	if (!virtualKeyboard.isEmpty()) {
+		inputClient_->setVirtualKeyboard(virtualKeyboard);
+	}
+	const QString oskMode =
+		store_->inputConfig()
+			.value(QStringLiteral("osk_mode"), QStringLiteral("auto"))
+			.toString();
+	inputClient_->setOskMode(oskMode);
+	const QVariantMap keyRemaps =
+		store_->inputConfig()
+			.value(QStringLiteral("key_remaps"))
+			.toMap();
+	if (!keyRemaps.isEmpty()) {
+		inputClient_->setKeyRemaps(keyRemaps);
+	}
 }
 
 void Daemon::applyStoredXwayland() {

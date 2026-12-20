@@ -21,6 +21,8 @@ public:
 	explicit AudioService(QObject* parent = nullptr);
 
 	void start();
+	void stepDefaultVolume(double delta);
+	void toggleDefaultMute();
 
 public slots:
 	bool GetAvailable();

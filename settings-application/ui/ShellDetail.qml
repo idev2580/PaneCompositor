@@ -1,5 +1,7 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
@@ -11,6 +13,11 @@ Kirigami.ScrollablePage {
     required property var shellClient
     // Set by Main.qml: true while this page replaces the list (narrow window).
     property bool showBack: false
+    readonly property string wallpaperType: root.shellClient.wallpaperType || "color"
+    readonly property string wallpaperPath: root.shellClient.wallpaperPath || ""
+    readonly property url wallpaperSource: root.shellClient.wallpaperSource || ""
+    readonly property string wallpaperColor: root.shellClient.wallpaperColor || "#17122b"
+    readonly property string wallpaperFit: root.shellClient.wallpaperFit || "cover"
 
     signal backClicked
 
@@ -88,11 +95,150 @@ Kirigami.ScrollablePage {
             currentValue: root.shellClient.mainColor
             onActivated: root.shellClient.setMainColor(currentValue)
         }
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Wallpaper")
+        }
+        Rectangle {
+            objectName: "wallpaperPreview"
+            Kirigami.FormData.label: qsTr("Preview:")
+            implicitWidth: 240
+            implicitHeight: 135
+            radius: 6
+            clip: true
+            color: root.wallpaperColor
+            border.color: Theme.border
+            border.width: 1
+
+            Image {
+                anchors.fill: parent
+                anchors.margins: 1
+                visible: root.wallpaperType === "image" && root.wallpaperSource.toString() !== ""
+                source: visible ? root.wallpaperSource : ""
+                asynchronous: true
+                smooth: true
+                clip: true
+                fillMode: {
+                    switch (root.wallpaperFit) {
+                    case "contain":
+                        return Image.PreserveAspectFit
+                    case "stretch":
+                        return Image.Stretch
+                    case "center":
+                        return Image.Pad
+                    case "tile":
+                        return Image.Tile
+                    case "cover":
+                    default:
+                        return Image.PreserveAspectCrop
+                    }
+                }
+            }
+        }
+        ComboBox {
+            objectName: "wallpaperTypeCombo"
+            Kirigami.FormData.label: qsTr("Type:")
+            enabled: root.shellClient.available
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: "color", text: qsTr("Solid color") },
+                { value: "image", text: qsTr("Image") }
+            ]
+            currentValue: root.wallpaperType
+            onActivated: root.shellClient.setWallpaperType(currentValue)
+        }
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Image:")
+            visible: root.wallpaperType === "image"
+            spacing: 8
+
+            TextField {
+                objectName: "wallpaperPathField"
+                Layout.fillWidth: true
+                readOnly: true
+                placeholderText: qsTr("No image selected")
+                text: root.wallpaperPath
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.textOnAccent
+            }
+            Button {
+                objectName: "wallpaperBrowseButton"
+                enabled: root.shellClient.available
+                text: qsTr("Browse…")
+                onClicked: wallpaperFileDialog.open()
+            }
+            Button {
+                objectName: "wallpaperClearButton"
+                enabled: root.shellClient.available && root.wallpaperPath !== ""
+                text: qsTr("Clear")
+                onClicked: root.shellClient.setWallpaperPath("")
+            }
+        }
+        ComboBox {
+            objectName: "wallpaperFitCombo"
+            Kirigami.FormData.label: qsTr("Positioning:")
+            visible: root.wallpaperType === "image"
+            enabled: root.shellClient.available
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: "cover", text: qsTr("Scaled and cropped") },
+                { value: "contain", text: qsTr("Scaled, keep proportions") },
+                { value: "stretch", text: qsTr("Stretched") },
+                { value: "center", text: qsTr("Centered") },
+                { value: "tile", text: qsTr("Tiled") }
+            ]
+            currentValue: root.wallpaperFit
+            onActivated: root.shellClient.setWallpaperFit(currentValue)
+        }
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Background color:")
+            spacing: 8
+
+            Rectangle {
+                implicitWidth: 28
+                implicitHeight: 28
+                radius: 4
+                color: root.wallpaperColor
+                border.color: Theme.border
+                border.width: 1
+            }
+            Label {
+                text: root.wallpaperColor
+            }
+            Button {
+                objectName: "wallpaperColorButton"
+                enabled: root.shellClient.available
+                text: qsTr("Choose Color…")
+                onClicked: {
+                    wallpaperColorDialog.selectedColor = root.wallpaperColor
+                    wallpaperColorDialog.open()
+                }
+            }
+        }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             visible: !root.shellClient.available
             text: qsTr("Settings daemon unavailable.")
         }
+    }
+
+    FileDialog {
+        id: wallpaperFileDialog
+        title: qsTr("Choose Wallpaper Image")
+        currentFolder: StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0]
+        nameFilters: [
+            qsTr("Image files (*.png *.jpg *.jpeg *.webp *.bmp *.svg)"),
+            qsTr("All files (*)")
+        ]
+        onAccepted: root.shellClient.setWallpaperUrl(selectedFile)
+    }
+
+    ColorDialog {
+        id: wallpaperColorDialog
+        title: qsTr("Choose Background Color")
+        onAccepted: root.shellClient.setWallpaperColor(selectedColor.toString())
     }
 }

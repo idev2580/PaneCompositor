@@ -128,12 +128,37 @@ TestCase {
         id: fakeInputClient
 
         property bool tapToClick: true
+        property string virtualKeyboard: ""
+        property var virtualKeyboards: [
+            { "id": "/usr/share/applications/org.fcitx.Fcitx5.desktop", "name": "Fcitx 5" }
+        ]
+        property var keyRemaps: ({})
         property bool available: true
 
         function refresh() {
         }
         function setTapToClick(enabled) {
             tapToClick = enabled
+            return true
+        }
+        function setVirtualKeyboard(path) {
+            virtualKeyboard = path
+            return true
+        }
+        function setKeyRemaps(remaps) {
+            keyRemaps = remaps
+            return true
+        }
+        function addKeyRemap(fromKey, toKeysym) {
+            const next = Object.assign({}, keyRemaps)
+            next[fromKey] = toKeysym
+            keyRemaps = next
+            return true
+        }
+        function removeKeyRemap(fromKey) {
+            const next = Object.assign({}, keyRemaps)
+            delete next[fromKey]
+            keyRemaps = next
             return true
         }
     }
@@ -462,6 +487,8 @@ TestCase {
         fakeClient.xwaylandScaleApps = false
         fakeClient.refreshCount = 0
         fakeInputClient.tapToClick = true
+        fakeInputClient.virtualKeyboard = ""
+        fakeInputClient.keyRemaps = ({})
         fakeInputClient.available = true
         fakeShellClient.barPosition = "top"
         fakeShellClient.barMonitors = "primary"
@@ -556,6 +583,32 @@ TestCase {
         })
         mouseClick(toggle, toggle.width / 2, toggle.height / 2)
         tryCompare(fakeInputClient, "tapToClick", true)
+        const vkCombo = findChild(detailPage(), "virtualKeyboardCombo")
+        verify(vkCombo !== null)
+        compare(vkCombo.count, 2)
+        compare(vkCombo.currentValue, "")
+        vkCombo.currentIndex = 1
+        vkCombo.activated(1)
+        tryCompare(fakeInputClient, "virtualKeyboard", "/usr/share/applications/org.fcitx.Fcitx5.desktop")
+        const fromCombo = findChild(detailPage(), "remapFromCombo")
+        const toCombo = findChild(detailPage(), "remapToCombo")
+        const addRemap = findChild(detailPage(), "addKeyRemapButton")
+        verify(fromCombo !== null && toCombo !== null && addRemap !== null)
+        compare(fromCombo.currentValue, "RALT")
+        compare(toCombo.currentValue, "Hangul")
+        addRemap.clicked()
+        tryVerify(function () {
+            return fakeInputClient.keyRemaps["RALT"] === "Hangul"
+        })
+        let removeBtn = null
+        tryVerify(function () {
+            removeBtn = findChild(detailPage(), "removeKeyRemap-RALT")
+            return removeBtn !== null
+        })
+        removeBtn.clicked()
+        tryVerify(function () {
+            return fakeInputClient.keyRemaps["RALT"] === undefined
+        })
         shoot("wide-inputs.png")
     }
 
@@ -1043,5 +1096,28 @@ TestCase {
         level.value = 0.8
         level.moved()
         verify(fakeBrightness.calls.indexOf("SetBrightness:eDP-1:0.8") >= 0)
+    }
+
+    function test_sidebarGroupsEntriesUnderSectionHeaders() {
+        const expectedGroups = [
+            { header: "Input & Output", rows: ["display", "inputs", "sound", "brightness"] },
+            { header: "Network", rows: ["network", "bluetooth"] },
+            { header: "Shell Behavior", rows: ["shell", "shortcuts", "lock"] },
+            { header: "Power", rows: ["power"] }
+        ]
+        let lastY = -1
+        for (const group of expectedGroups) {
+            const header = findChild(sidebar(), "sectionHeader-" + group.header)
+            verify(header !== null, "missing section header " + group.header)
+            compare(header.text, group.header)
+            verify(header.y > lastY, "section header out of order: " + group.header)
+            lastY = header.y
+            for (const id of group.rows) {
+                const row = findChild(sidebar(), "categoryRow-" + id)
+                verify(row !== null, "missing category row " + id)
+                verify(row.y > lastY, "category row out of order: " + id)
+                lastY = row.y
+            }
+        }
     }
 }

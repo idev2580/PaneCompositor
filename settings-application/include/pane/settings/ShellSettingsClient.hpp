@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QUrl>
 
 class QDBusInterface;
 
@@ -17,6 +18,11 @@ class ShellSettingsClient : public QObject {
 	Q_PROPERTY(QString barMonitors READ barMonitors NOTIFY barMonitorsChanged)
 	Q_PROPERTY(QString colorScheme READ colorScheme NOTIFY colorSchemeChanged)
 	Q_PROPERTY(QString mainColor READ mainColor NOTIFY mainColorChanged)
+	Q_PROPERTY(QString wallpaperType READ wallpaperType NOTIFY wallpaperChanged)
+	Q_PROPERTY(QString wallpaperPath READ wallpaperPath NOTIFY wallpaperChanged)
+	Q_PROPERTY(QUrl wallpaperSource READ wallpaperSource NOTIFY wallpaperChanged)
+	Q_PROPERTY(QString wallpaperColor READ wallpaperColor NOTIFY wallpaperChanged)
+	Q_PROPERTY(QString wallpaperFit READ wallpaperFit NOTIFY wallpaperChanged)
 	Q_PROPERTY(bool available READ available NOTIFY availableChanged)
 
 public:
@@ -26,6 +32,11 @@ public:
 	[[nodiscard]] QString barMonitors() const { return barMonitors_; }
 	[[nodiscard]] QString colorScheme() const { return colorScheme_; }
 	[[nodiscard]] QString mainColor() const { return mainColor_; }
+	[[nodiscard]] QString wallpaperType() const { return wallpaperType_; }
+	[[nodiscard]] QString wallpaperPath() const { return wallpaperPath_; }
+	[[nodiscard]] QUrl wallpaperSource() const;
+	[[nodiscard]] QString wallpaperColor() const { return wallpaperColor_; }
+	[[nodiscard]] QString wallpaperFit() const { return wallpaperFit_; }
 	[[nodiscard]] bool available() const { return available_; }
 
 	Q_INVOKABLE void refresh();
@@ -33,12 +44,18 @@ public:
 	Q_INVOKABLE bool setBarMonitors(const QString& monitors);
 	Q_INVOKABLE bool setColorScheme(const QString& scheme);
 	Q_INVOKABLE bool setMainColor(const QString& color);
+	Q_INVOKABLE bool setWallpaperType(const QString& type);
+	Q_INVOKABLE bool setWallpaperPath(const QString& path);
+	Q_INVOKABLE bool setWallpaperUrl(const QUrl& url);
+	Q_INVOKABLE bool setWallpaperColor(const QString& color);
+	Q_INVOKABLE bool setWallpaperFit(const QString& fit);
 
 signals:
 	void barPositionChanged();
 	void barMonitorsChanged();
 	void colorSchemeChanged();
 	void mainColorChanged();
+	void wallpaperChanged();
 	void availableChanged();
 
 private slots:
@@ -49,6 +66,7 @@ private slots:
 private:
 	bool queryDaemon();
 	void queryColors();
+	void queryWallpaper();
 	void setAvailable(bool available);
 
 	QDBusInterface* iface_{nullptr};
@@ -56,6 +74,10 @@ private:
 	QString barMonitors_{QStringLiteral("primary")};
 	QString colorScheme_{QStringLiteral("dark")};
 	QString mainColor_{QStringLiteral("purple")};
+	QString wallpaperType_{QStringLiteral("color")};
+	QString wallpaperPath_;
+	QString wallpaperColor_{QStringLiteral("#17122b")};
+	QString wallpaperFit_{QStringLiteral("cover")};
 	bool available_{false};
 };
 

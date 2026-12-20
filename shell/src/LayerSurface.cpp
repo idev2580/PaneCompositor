@@ -24,6 +24,21 @@ LayerSurface::Position LayerSurface::positionFromString(const QString& position)
 void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position position, QScreen* screen) {
     using Layer = LayerShellQt::Window;
     auto* layer = Layer::get(&window);
+    if (role == Role::Background) {
+        layer->setScope(QStringLiteral("pane-desktop-background"));
+        layer->setLayer(Layer::LayerBackground);
+        layer->setAnchors(Layer::Anchors{Layer::AnchorTop} | Layer::AnchorBottom |
+            Layer::AnchorLeft | Layer::AnchorRight);
+        layer->setDesiredSize(QSize{0, 0});
+        layer->setExclusiveZone(-1);
+        layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
+        if (screen) {
+            window.setScreen(screen);
+            layer->setScreen(screen);
+        }
+        layer->setCloseOnDismissed(true);
+        return;
+    }
     if (role == Role::TopBar) {
         layer->setScope(QStringLiteral("pane-top-bar"));
         layer->setLayer(Layer::LayerTop);
@@ -62,6 +77,7 @@ void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position
 void LayerSurface::reposition(QWindow& window, Role role, int barHeight, Position position) {
     using Layer = LayerShellQt::Window;
     auto* layer = Layer::get(&window);
+    if (role == Role::Background) return;
     if (role == Role::TopBar) {
         layer->setAnchors(barAnchors(position));
         layer->setExclusiveZone(barHeight);

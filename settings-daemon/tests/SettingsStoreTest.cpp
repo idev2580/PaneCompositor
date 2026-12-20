@@ -177,7 +177,17 @@ void SettingsStoreTest::inputConfigRoundTrip() {
 	QVERIFY(dir.isValid());
 	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
 	SettingsStore store{path};
-	store.updateInputConfig(QVariantMap{{QStringLiteral("tap_to_click"), false}});
+	store.updateInputConfig(QVariantMap{
+		{QStringLiteral("tap_to_click"), false},
+		{QStringLiteral("virtual_keyboard"),
+			QStringLiteral("/usr/share/applications/org.fcitx.Fcitx5.desktop")},
+		{QStringLiteral("osk_mode"), QStringLiteral("pinned")},
+		{QStringLiteral("key_remaps"),
+			QVariantMap{
+				{QStringLiteral("RALT"), QStringLiteral("Hangul")},
+				{QStringLiteral("CAPS"), QStringLiteral("Escape")},
+			}},
+	});
 	QVERIFY(store.save());
 
 	SettingsStore reloaded{path};
@@ -186,6 +196,21 @@ void SettingsStoreTest::inputConfigRoundTrip() {
 				 .value(QStringLiteral("tap_to_click"), true)
 				 .toBool(),
 		false);
+	QCOMPARE(reloaded.inputConfig()
+				 .value(QStringLiteral("virtual_keyboard"))
+				 .toString(),
+		QStringLiteral("/usr/share/applications/org.fcitx.Fcitx5.desktop"));
+	QCOMPARE(reloaded.inputConfig()
+				 .value(QStringLiteral("osk_mode"))
+				 .toString(),
+		QStringLiteral("pinned"));
+	const QVariantMap remaps = reloaded.inputConfig()
+								   .value(QStringLiteral("key_remaps"))
+								   .toMap();
+	QCOMPARE(remaps.value(QStringLiteral("RALT")).toString(),
+		QStringLiteral("Hangul"));
+	QCOMPARE(remaps.value(QStringLiteral("CAPS")).toString(),
+		QStringLiteral("Escape"));
 }
 
 void SettingsStoreTest::inputConfigAbsentByDefault() {
@@ -229,6 +254,10 @@ void SettingsStoreTest::shellConfigRoundTrip() {
 	store.updateShellConfig(QVariantMap{
 		{QStringLiteral("bar_position"), QStringLiteral("bottom")},
 		{QStringLiteral("bar_monitors"), QStringLiteral("all")},
+		{QStringLiteral("wallpaper_type"), QStringLiteral("image")},
+		{QStringLiteral("wallpaper_path"), QStringLiteral("/tmp/wall.png")},
+		{QStringLiteral("wallpaper_color"), QStringLiteral("#223344")},
+		{QStringLiteral("wallpaper_fit"), QStringLiteral("contain")},
 	});
 	QVERIFY(store.save());
 
@@ -243,6 +272,22 @@ void SettingsStoreTest::shellConfigRoundTrip() {
 					 QStringLiteral("primary"))
 				 .toString(),
 		QStringLiteral("all"));
+	QCOMPARE(reloaded.shellConfig()
+				 .value(QStringLiteral("wallpaper_type"))
+				 .toString(),
+		QStringLiteral("image"));
+	QCOMPARE(reloaded.shellConfig()
+				 .value(QStringLiteral("wallpaper_path"))
+				 .toString(),
+		QStringLiteral("/tmp/wall.png"));
+	QCOMPARE(reloaded.shellConfig()
+				 .value(QStringLiteral("wallpaper_color"))
+				 .toString(),
+		QStringLiteral("#223344"));
+	QCOMPARE(reloaded.shellConfig()
+				 .value(QStringLiteral("wallpaper_fit"))
+				 .toString(),
+		QStringLiteral("contain"));
 }
 
 void SettingsStoreTest::shellConfigAbsentByDefault() {

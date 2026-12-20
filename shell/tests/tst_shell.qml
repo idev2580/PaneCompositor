@@ -63,6 +63,11 @@ TestCase {
         property string barMonitors: "primary"
         property string colorScheme: "dark"
         property string mainColor: "purple"
+        property string wallpaperType: "color"
+        property string wallpaperPath: ""
+        property url wallpaperSource: ""
+        property string wallpaperColor: "#17122b"
+        property string wallpaperFit: "cover"
         property bool available: true
     }
     QtObject {
@@ -72,6 +77,13 @@ TestCase {
         property var repositionedBars: []
         function configureBar(bar, screen) { configuredBars.push(bar) }
         function repositionBar(bar) { repositionedBars.push(bar) }
+        function refresh() { }
+    }
+    QtObject {
+        id: desktopScreens
+        property var targets: [{screen: null, name: "test"}]
+        property var configuredBackgrounds: []
+        function configureBackground(background, screen) { configuredBackgrounds.push(background) }
         function refresh() { }
     }
     QtObject {
@@ -116,6 +128,16 @@ TestCase {
         function forget(address) { calls.push("forget:" + address) }
         function replyPairing(accept) { calls.push("reply:" + accept); pairingRequest = ({}) }
         function providePairingCode(code) { calls.push("code:" + code); pairingRequest = ({}); return true }
+    }
+    QtObject {
+        id: osk
+        property bool available: true
+        property string mode: "auto"
+        readonly property bool enabled: mode !== "disabled"
+        property bool hasPhysicalKeyboard: true
+        property var calls: []
+        function setMode(value) { calls.push("mode:" + value); mode = value }
+        function toggleEnabled(value) { setMode(value ? "enabled" : "disabled") }
     }
     QtObject {
         id: rotation
@@ -164,8 +186,8 @@ TestCase {
         property int opened: 0
         function open() { opened += 1; return true }
     }
-    Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens
-        network: network; bluetooth: bluetooth; rotation: rotation; brightness: brightness; audio: audio; battery: battery
+    Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens; desktopScreens: desktopScreens
+        network: network; bluetooth: bluetooth; osk: osk; rotation: rotation; brightness: brightness; audio: audio; battery: battery
         notifications: notifications; settingsApp: settingsApp }
     function toggleLauncher() {
         shell.toggleLauncher()
@@ -1528,5 +1550,66 @@ TestCase {
         clock.currentTime = new Date(2000, 0, 1, 0, 0)
         tryVerify(function() { return clock.currentTime.getFullYear() > 2000 }, 2000)
         verify(clock.text.length > 0)
+    }
+    function test_desktopBackgroundFollowsSettings() {
+        verify(shell.desktopBackground !== null)
+        verify(desktopScreens.configuredBackgrounds.length >= 1)
+        const image = findChild(shell.desktopBackground, "wallpaperImage")
+        verify(image !== null)
+        compare(shell.desktopBackground.color.toString(), "#17122b")
+        verify(!image.visible)
+        try {
+            shellSettings.wallpaperColor = "#224466"
+            compare(shell.desktopBackground.color.toString(), "#224466")
+            shellSettings.wallpaperType = "image"
+            shellSettings.wallpaperSource = "file:///tmp/nonexistent-wallpaper.png"
+            verify(image.visible)
+            compare(image.fillMode, Image.PreserveAspectCrop)
+            shellSettings.wallpaperFit = "contain"
+            compare(image.fillMode, Image.PreserveAspectFit)
+            shellSettings.wallpaperFit = "stretch"
+            compare(image.fillMode, Image.Stretch)
+            shellSettings.wallpaperFit = "center"
+            compare(image.fillMode, Image.Pad)
+            shellSettings.wallpaperFit = "tile"
+            compare(image.fillMode, Image.Tile)
+        } finally {
+            shellSettings.wallpaperType = "color"
+            shellSettings.wallpaperSource = ""
+            shellSettings.wallpaperColor = "#17122b"
+            shellSettings.wallpaperFit = "cover"
+        }
+    }
+    function test_oskControlTileAndDetailPage() {
+        osk.mode = "auto"
+        osk.calls = []
+        shell.toggleControls()
+        tryVerify(function() { return shell.controls.visible })
+        const tile = findChild(shell.controls, "oskToggle")
+        const pageButton = findChild(shell.controls, "oskPageButton")
+        verify(tile !== null && pageButton !== null)
+        // Main tile toggles disabled <-> enabled only.
+        tile.toggle(); tile.toggled()
+        compare(osk.mode, "disabled")
+        tile.toggle(); tile.toggled()
+        compare(osk.mode, "enabled")
+        // Arrow opens detail page with all 4 modes.
+        const pages = findChild(shell.controls, "controlPages")
+        pageButton.clicked()
+        tryCompare(pages, "depth", 2)
+        compare(pages.currentItem.objectName, "oskPage")
+        const list = findChild(pages.currentItem, "oskModeList")
+        verify(list !== null)
+        compare(list.count, 4)
+        tryVerify(function() { return list.itemAtIndex(3) !== null && list.itemAtIndex(1) !== null })
+        list.itemAtIndex(3).clicked()
+        compare(osk.mode, "pinned")
+        list.itemAtIndex(1).clicked()
+        compare(osk.mode, "auto")
+        const back = findChild(pages.currentItem, "oskBackButton")
+        verify(back !== null)
+        back.clicked()
+        tryCompare(pages, "depth", 1)
+        shell.controls.hide()
     }
 }

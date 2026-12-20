@@ -11,6 +11,7 @@
 #include <QDebug>
 
 #include <algorithm>
+#include <cmath>
 
 namespace pane::daemon {
 namespace {
@@ -88,6 +89,30 @@ void BrightnessService::refresh() {
 	rebuild();
 	emit DevicesChanged();
 	ddc_->refresh();
+}
+
+void BrightnessService::stepBrightness(double delta) {
+	if (entries_.isEmpty()) {
+		return;
+	}
+	QString targetOutput;
+	for (const Entry& each : entries_) {
+		if (each.internal) {
+			targetOutput = each.output;
+			break;
+		}
+	}
+	if (targetOutput.isEmpty()) {
+		targetOutput = entries_.first().output;
+	}
+	const double current = GetBrightness(targetOutput);
+	if (current < 0.0) {
+		return;
+	}
+	const double next =
+		std::round(std::clamp(current + delta, minimumBrightness, 1.0) * 100.0) /
+		100.0;
+	SetBrightness(targetOutput, next);
 }
 
 void BrightnessService::rebuild() {

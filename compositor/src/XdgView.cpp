@@ -300,7 +300,7 @@ void XdgView::setMinimized(bool minimized) {
 		wlr_scene_node_set_enabled(&sceneTree_->node, false);
 		if (foreign_) foreign_->update();
 		if (server_.viewForSurface(server_.seat()->keyboard_state.focused_surface) == this) {
-			server_.focusNext(this);
+			server_.clearFocus();
 		}
 	} else {
 		wlr_scene_node_set_enabled(&sceneTree_->node, true);
@@ -557,7 +557,7 @@ void XdgView::handleUnmap(wl_listener* listener, void* data) {
 		view.server_.cursor().cancelInteractive();
 	}
 	if (view.server_.viewForSurface(view.server_.seat()->keyboard_state.focused_surface) == &view) {
-		view.server_.focusNext(&view);
+		view.server_.clearFocus();
 	}
 }
 

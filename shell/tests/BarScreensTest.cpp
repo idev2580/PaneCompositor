@@ -1,5 +1,6 @@
 #include "pane/shell/BarScreens.hpp"
 #include "pane/shell/CompositorWindows.hpp"
+#include "pane/shell/DesktopScreens.hpp"
 #include "pane/shell/ShellSettings.hpp"
 
 #include <QGuiApplication>
@@ -7,6 +8,7 @@
 
 using pane::shell::BarScreens;
 using pane::shell::CompositorWindows;
+using pane::shell::DesktopScreens;
 using pane::shell::ShellSettings;
 
 class BarScreensTest : public QObject {
@@ -17,6 +19,7 @@ private Q_SLOTS:
     void primaryIndex();
     void shellEmptyWithoutDaemon();
     void noTargetsWithoutDaemon();
+    void desktopScreensTrackConnectedScreens();
     void centerWindowWithoutCompositor();
 };
 
@@ -76,6 +79,13 @@ void BarScreensTest::noTargetsWithoutDaemon() {
     QVERIFY(screens.targets().isEmpty());
     screens.refresh();
     QVERIFY(screens.targets().isEmpty());
+}
+
+void BarScreensTest::desktopScreensTrackConnectedScreens() {
+    DesktopScreens screens;
+    QCOMPARE(screens.targets().size(), QGuiApplication::screens().size());
+    screens.refresh();
+    QCOMPARE(screens.targets().size(), QGuiApplication::screens().size());
 }
 
 void BarScreensTest::centerWindowWithoutCompositor() {

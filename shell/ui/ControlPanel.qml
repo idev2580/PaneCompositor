@@ -14,6 +14,7 @@ PanelWindow {
     title: qsTr("Quick Controls")
     required property var network
     required property var bluetooth
+    required property var osk
     required property var rotation
     required property var brightness
     required property var audio
@@ -31,7 +32,9 @@ PanelWindow {
     // "wifi", "bluetooth" or "" (main page).
     function currentPage() {
         const name = pages.currentItem ? pages.currentItem.objectName : ""
-        return name === "wifiPage" ? "wifi" : name === "bluetoothPage" ? "bluetooth" : ""
+        return name === "wifiPage" ? "wifi"
+            : name === "bluetoothPage" ? "bluetooth"
+            : name === "oskPage" ? "osk" : ""
     }
     function openPage(name) {
         visible = true
@@ -130,6 +133,20 @@ PanelWindow {
                     onPowerRequested: value => panel.bluetooth.setPowered(value)
                     onPageRequested: pages.push(bluetoothPage)
                 }
+                ConnectivityTile {
+                    key: "osk"
+                    title: qsTr("Keyboard")
+                    pageTitle: qsTr("On-screen keyboard")
+                    enabled: panel.osk.available
+                    powered: enabled && panel.osk.enabled
+                    symbol: "qrc:/pane/icons/keyboard.svg"
+                    detail: panel.osk.mode === "pinned" ? qsTr("Pinned")
+                        : panel.osk.mode === "auto" ? qsTr("Auto")
+                        : panel.osk.mode === "enabled" ? qsTr("On")
+                        : qsTr("Off")
+                    onPowerRequested: value => panel.osk.toggleEnabled(value)
+                    onPageRequested: pages.push(oskPage)
+                }
                 Button {
                     objectName: "autoRotateToggle"
                     text: qsTr("Auto Rotate")
@@ -205,6 +222,14 @@ PanelWindow {
         BluetoothPage {
             objectName: "bluetoothPage"
             bluetooth: panel.bluetooth
+            onBackRequested: pages.pop()
+        }
+    }
+    Component {
+        id: oskPage
+        OskPage {
+            objectName: "oskPage"
+            osk: panel.osk
             onBackRequested: pages.pop()
         }
     }

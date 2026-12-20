@@ -1,26 +1,17 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import org.kde.kirigami as Kirigami
 
-// Category list (column 0 of the page row). Each entry selects the
-// settings page shown in column 1. A new section adds an entry to
-// `sections` and a matching page in Main.qml.
+// Category list (column 0 of the page row). Entries are grouped visually
+// under text section headers (Input & Output, Network, Shell Behavior,
+// Power) without nested navigation; clicking any entry opens its page in
+// column 1.
 Kirigami.ScrollablePage {
     id: root
 
     property string currentCategory: ""
-    readonly property var sections: [
-        { "id": "display", "title": qsTr("Display Settings") },
-        { "id": "inputs", "title": qsTr("Inputs") },
-        { "id": "network", "title": qsTr("Network") },
-        { "id": "bluetooth", "title": qsTr("Bluetooth") },
-        { "id": "sound", "title": qsTr("Sound") },
-        { "id": "brightness", "title": qsTr("Brightness") },
-        { "id": "shell", "title": qsTr("Shell") },
-        { "id": "shortcuts", "title": qsTr("Shortcuts") },
-        { "id": "power", "title": qsTr("Power") },
-        { "id": "lock", "title": qsTr("Lock Screen") }
-    ]
 
     signal selected(string id)
 
@@ -33,17 +24,43 @@ Kirigami.ScrollablePage {
     Kirigami.ColumnView.maximumWidth: 320
     Kirigami.ColumnView.fillWidth: false
 
+    ListModel {
+        id: sectionModel
+
+        ListElement { categoryId: "display"; title: QT_TR_NOOP("Display Settings"); group: QT_TR_NOOP("Input & Output") }
+        ListElement { categoryId: "inputs"; title: QT_TR_NOOP("Inputs"); group: QT_TR_NOOP("Input & Output") }
+        ListElement { categoryId: "sound"; title: QT_TR_NOOP("Sound"); group: QT_TR_NOOP("Input & Output") }
+        ListElement { categoryId: "brightness"; title: QT_TR_NOOP("Brightness"); group: QT_TR_NOOP("Input & Output") }
+        ListElement { categoryId: "network"; title: QT_TR_NOOP("Network"); group: QT_TR_NOOP("Network") }
+        ListElement { categoryId: "bluetooth"; title: QT_TR_NOOP("Bluetooth"); group: QT_TR_NOOP("Network") }
+        ListElement { categoryId: "shell"; title: QT_TR_NOOP("Shell"); group: QT_TR_NOOP("Shell Behavior") }
+        ListElement { categoryId: "shortcuts"; title: QT_TR_NOOP("Shortcuts"); group: QT_TR_NOOP("Shell Behavior") }
+        ListElement { categoryId: "lock"; title: QT_TR_NOOP("Lock Screen"); group: QT_TR_NOOP("Shell Behavior") }
+        ListElement { categoryId: "power"; title: QT_TR_NOOP("Power"); group: QT_TR_NOOP("Power") }
+    }
+
     ListView {
-        model: root.sections
+        id: sidebarList
+        model: sectionModel
+
+        section.property: "group"
+        section.delegate: Kirigami.ListSectionHeader {
+            required property string section
+
+            objectName: "sectionHeader-" + section
+            width: sidebarList.width
+            text: qsTr(section)
+        }
 
         delegate: ItemDelegate {
-            required property var modelData
+            required property string categoryId
+            required property string title
 
-            objectName: "categoryRow-" + modelData.id
-            width: ListView.view.width
-            text: modelData.title
-            highlighted: root.currentCategory === modelData.id
-            onClicked: root.selected(modelData.id)
+            objectName: "categoryRow-" + categoryId
+            width: sidebarList.width
+            text: qsTr(title)
+            highlighted: root.currentCategory === categoryId
+            onClicked: root.selected(categoryId)
         }
     }
 }

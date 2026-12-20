@@ -1,6 +1,8 @@
 #pragma once
 
+#include "pane/KeymapBuilder.hpp"
 #include "pane/MainColor.hpp"
+#include "pane/OskPolicy.hpp"
 #include "pane/SignalListener.hpp"
 #include "pane/SessionOutput.hpp"
 #include "pane/TouchMapping.hpp"
@@ -26,6 +28,7 @@ struct wlr_backend;
 struct wlr_compositor;
 struct wlr_data_device_manager;
 struct wlr_input_device;
+struct wlr_keyboard;
 struct wlr_layer_shell_v1;
 struct wlr_layer_surface_v1;
 struct wlr_output;
@@ -44,6 +47,7 @@ struct wlr_viewporter;
 struct wlr_xdg_shell;
 struct wlr_xdg_toplevel;
 struct wlr_xdg_output_manager_v1;
+struct xkb_keymap;
 
 namespace pane {
 
@@ -52,8 +56,11 @@ struct DisplayConfig;
 class DisplayDbus;
 class InputDbus;
 class InputManager;
+class InputMethodProcess;
+class InputMethodRelay;
 class Keyboard;
 class LockscreenProcess;
+class OskProcess;
 class ScreenOffLock;
 class SessionLock;
 class SleepLock;
@@ -147,6 +154,23 @@ public:
 	void resendKeyboardModifiers();
 	[[nodiscard]] bool tapToClick() const;
 	void setTapToClick(bool enabled);
+	[[nodiscard]] const std::string& virtualKeyboard() const noexcept;
+	bool setVirtualKeyboard(const std::string& desktopPath);
+	[[nodiscard]] OskMode oskMode() const noexcept { return oskMode_; }
+	void setOskMode(OskMode mode);
+	[[nodiscard]] bool oskVisible() const noexcept { return oskVisible_; }
+	[[nodiscard]] bool hasPhysicalKeyboard() const noexcept;
+	void updateOskVisibility();
+	[[nodiscard]] const KeymapBuilder::RemapMap& keyRemaps() const noexcept {
+		return keyRemaps_;
+	}
+	bool setKeyRemaps(const KeymapBuilder::RemapMap& remaps);
+	[[nodiscard]] xkb_keymap* buildKeyboardKeymap() const;
+	void emitMediaKey(const std::string& action);
+	[[nodiscard]] InputMethodRelay* inputMethodRelay() const noexcept {
+		return inputMethodRelay_.get();
+	}
+	[[nodiscard]] wlr_keyboard* physicalKeyboard() const noexcept;
 	// Main colour and dark/light scheme, used by the maximize preview.
 	[[nodiscard]] MainColor mainColor() const noexcept { return mainColor_; }
 	void setMainColor(MainColor color) noexcept { mainColor_ = color; }
@@ -163,6 +187,9 @@ public:
 	// stays on it (wlr-layer-shell keyboard_interactivity "exclusive").
 	[[nodiscard]] wlr_surface* exclusiveKeyboardSurface() const noexcept;
 	void focusNext(View* current);
+	// Clears keyboard focus without moving it to another window (unless a
+	// lock screen or an exclusive-keyboard layer surface holds focus).
+	void clearFocus();
 	[[nodiscard]] View* viewForSurface(wlr_surface* surface) const noexcept;
 	// Views in stacking order, topmost first.
 	[[nodiscard]] std::vector<View*> stackedViews() const;
@@ -197,6 +224,7 @@ public:
 	void emitOutputChanged(const std::string& name);
 	void emitTouchDevicesChanged();
 	void emitTapToClickChanged();
+	void emitVirtualKeyboardChanged();
 	// org.pane.Compositor.Shortcuts signals (docs/design/Shortcuts.md).
 	void emitShortcutCaptured(const std::string& key);
 	void emitShortcutsChanged();
@@ -338,6 +366,12 @@ private:
 	std::unique_ptr<ScreenOffLock> screenOffLock_;
 	std::unique_ptr<SleepLock> sleepLock_;
 	std::unique_ptr<TestInput> testInput_;
+	std::unique_ptr<InputMethodRelay> inputMethodRelay_;
+	std::unique_ptr<InputMethodProcess> inputMethodProcess_;
+	std::unique_ptr<OskProcess> oskProcess_;
+	OskMode oskMode_{OskMode::Auto};
+	bool oskVisible_{false};
+	KeymapBuilder::RemapMap keyRemaps_;
 	std::string primaryOutputName_;
 	MainColor mainColor_{MainColor::Purple};
 	ColorScheme colorScheme_{ColorScheme::Dark};

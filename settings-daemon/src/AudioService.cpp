@@ -3,6 +3,7 @@
 #include "pane/daemon/PulseAudioClient.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace pane::daemon {
 
@@ -20,6 +21,28 @@ AudioService::AudioService(QObject* parent)
 
 void AudioService::start() {
 	client_->start();
+}
+
+void AudioService::stepDefaultVolume(double delta) {
+	const QString device = GetDefaultDevice();
+	if (device.isEmpty()) {
+		return;
+	}
+	const double current = GetVolume(device);
+	if (current < 0.0) {
+		return;
+	}
+	const double next =
+		std::round(std::clamp(current + delta, 0.0, 1.0) * 100.0) / 100.0;
+	SetVolume(device, next);
+}
+
+void AudioService::toggleDefaultMute() {
+	const QString device = GetDefaultDevice();
+	if (device.isEmpty()) {
+		return;
+	}
+	SetMuted(device, !GetMuted(device));
 }
 
 bool AudioService::GetAvailable() {

@@ -46,11 +46,21 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | `GetTapToClick() → b` | 조회 |
 | `SetTapToClick(b) → b` | 적용 |
+| `GetVirtualKeyboard() → s` | 현재 실행 중인 Virtual Keyboard `.desktop` 경로 조회 (`""` = 없음) |
+| `SetVirtualKeyboard(s) → b` | `X-KDE-Wayland-VirtualKeyboard=true` `.desktop` 실행/전환/중지 |
+| `GetOskMode() → s` / `SetOskMode(s) → b` | OSK 모드 조회/적용 (`"disabled"` / `"auto"` / `"enabled"` / `"pinned"`) |
+| `GetOskVisible() → b` | 현재 OSK 표시 여부 (`pane-osk`가 구독) |
+| `GetHasPhysicalKeyboard() → b` | 물리 키보드 연결 여부 |
+| `GetKeyRemaps() → a{sv}` / `SetKeyRemaps(a{sv}) → b` | 물리 키보드 XKB 키 리매핑 맵 조회/적용 (예: `"RALT": "Hangul"`) |
 | `TapToClickChanged()` | 변경 알림 |
+| `VirtualKeyboardChanged()` | 변경 알림 |
+| `OskModeChanged()` / `OskVisibleChanged(b)` / `HasPhysicalKeyboardChanged(b)` | OSK 상태 변경 알림 |
+| `KeyRemapsChanged()` | 키 리매핑 변경 알림 |
+| `MediaKey(s)` | 미디어 키 입력 알림 (`"volume_up"`, `"volume_down"`, `"volume_mute"`, `"brightness_up"`, `"brightness_down"`) |
 
 | 소비자 | 용도 |
 |---|---|
-| 데몬 `InputClient` | 저장값 적용, 변경 전파 |
+| 데몬 `InputClient` | 저장값 적용, 변경 전파, `MediaKey` 수신 시 볼륨/밝기 5% 단계 조절 |
 
 ### Power (`org.pane.Compositor.Power`)
 
@@ -151,7 +161,16 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 |---|---|
 | `GetTapToClick() → b` | 조회 |
 | `SetTapToClick(b) → b` | 저장 후 컴포지터에 적용 |
+| `GetVirtualKeyboard() → s` | 현재 선택된 Virtual Keyboard `.desktop` 경로 조회 |
+| `SetVirtualKeyboard(s) → b` | 저장 후 컴포지터에 적용 (`""` = 사용 안 함) |
+| `ListVirtualKeyboards() → aa{sv}` | 설치된 `X-KDE-Wayland-VirtualKeyboard=true` 목록 (`id`, `name`) |
+| `GetOskMode() → s` / `SetOskMode(s) → b` | OSK 모드 조회/저장 후 컴포지터에 적용 (기본 `"auto"`) |
+| `GetHasPhysicalKeyboard() → b` | 물리 키보드 연결 여부 조회 |
+| `GetKeyRemaps() → a{sv}` / `SetKeyRemaps(a{sv}) → b` | 물리 키보드 키 리매핑 조회/저장 후 컴포지터에 적용 (`inputs.key_remaps`) |
 | `TapToClickChanged()` | 변경 알림 |
+| `VirtualKeyboardChanged()` | 변경 알림 |
+| `OskModeChanged()` / `HasPhysicalKeyboardChanged(b)` | OSK 상태 변경 알림 |
+| `KeyRemapsChanged()` | 키 리매핑 변경 알림 |
 
 | 소비자 | 용도 |
 |---|---|
@@ -165,7 +184,11 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | `GetBarMonitors() → s` / `SetBarMonitors(s) → b` | 조회/저장 | `"primary"` / `"all"` |
 | `GetColorScheme() → s` / `SetColorScheme(s) → b` | 조회/저장 | `"dark"` / `"light"` (기본 `"dark"`) |
 | `GetMainColor() → s` / `SetMainColor(s) → b` | 조회/저장 | `"purple"` / `"blue"` (기본 `"purple"`) |
-| `BarPositionChanged()` / `BarMonitorsChanged()` / `ColorSchemeChanged()` / `MainColorChanged()` | 변경 알림 | |
+| `GetWallpaperType() → s` / `SetWallpaperType(s) → b` | 조회/저장 | `"color"` / `"image"` (기본 `"color"`) |
+| `GetWallpaperPath() → s` / `SetWallpaperPath(s) → b` | 조회/저장 | 로컬 이미지 파일 경로 (기본 `""`) |
+| `GetWallpaperColor() → s` / `SetWallpaperColor(s) → b` | 조회/저장 | `"#rrggbb"` 배경 단색 (기본 `"#17122b"`) |
+| `GetWallpaperFit() → s` / `SetWallpaperFit(s) → b` | 조회/저장 | `"cover"` / `"contain"` / `"stretch"` / `"center"` / `"tile"` (기본 `"cover"`) |
+| `BarPositionChanged()` / `BarMonitorsChanged()` / `ColorSchemeChanged()` / `MainColorChanged()` / `WallpaperChanged()` | 변경 알림 | |
 
 | 소비자 | 용도 |
 |---|---|

@@ -11,6 +11,7 @@ find_package(Qt6Keychain CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBPULSE REQUIRED IMPORTED_TARGET libpulse)
 pkg_check_modules(LIBUDEV REQUIRED IMPORTED_TARGET libudev)
+pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(pane-settings-daemon
@@ -27,6 +28,7 @@ qt_add_executable(pane-settings-daemon
     src/InputClient.cpp
     src/CompositorShellClient.cpp
     src/InputService.cpp
+    src/VirtualKeyboardCatalog.cpp
     src/ShellService.cpp
     src/LockService.cpp
     src/SessionClient.cpp
@@ -63,6 +65,7 @@ qt_add_executable(pane-settings-daemon
     include/pane/daemon/InputClient.hpp
     include/pane/daemon/CompositorShellClient.hpp
     include/pane/daemon/InputService.hpp
+    include/pane/daemon/VirtualKeyboardCatalog.hpp
     include/pane/daemon/ShellService.hpp
     include/pane/daemon/PowerClient.hpp
     include/pane/daemon/PowerService.hpp
@@ -109,7 +112,7 @@ if(NOT TARGET pane-lockscreen-auth)
     message(FATAL_ERROR "pane-settings-daemon needs the lockscreen/ directory (PANE_BUILD_LOCKSCREEN)")
 endif()
 target_link_libraries(pane-settings-daemon PRIVATE Qt6::Core Qt6::DBus Qt6::Network pane-lockscreen-auth
-    KF6::NetworkManagerQt KF6::BluezQt Qt6Keychain::Qt6Keychain PkgConfig::LIBPULSE PkgConfig::LIBUDEV)
+    KF6::NetworkManagerQt KF6::BluezQt Qt6Keychain::Qt6Keychain PkgConfig::LIBPULSE PkgConfig::LIBUDEV PkgConfig::GLIB)
 
 install(TARGETS pane-settings-daemon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
@@ -242,4 +245,13 @@ if(BUILD_TESTING)
     target_link_libraries(pane-connection-form-test PRIVATE Qt6::Test Qt6::Core Qt6::DBus Qt6::Network
         KF6::NetworkManagerQt)
     add_test(NAME pane-connection-form COMMAND pane-connection-form-test)
+
+    qt_add_executable(pane-virtual-keyboard-catalog-test
+        tests/VirtualKeyboardCatalogTest.cpp
+        src/VirtualKeyboardCatalog.cpp
+        include/pane/daemon/VirtualKeyboardCatalog.hpp
+    )
+    target_include_directories(pane-virtual-keyboard-catalog-test PRIVATE include)
+    target_link_libraries(pane-virtual-keyboard-catalog-test PRIVATE Qt6::Test Qt6::Core PkgConfig::GLIB)
+    add_test(NAME pane-virtual-keyboard-catalog COMMAND pane-virtual-keyboard-catalog-test)
 endif()

@@ -1,6 +1,7 @@
 #include "pane/shell/ShellApplication.hpp"
 #include "pane/shell/ApplicationModel.hpp"
 #include "pane/shell/BarScreens.hpp"
+#include "pane/shell/DesktopScreens.hpp"
 #include "pane/shell/CompositorEvents.hpp"
 #include "pane/shell/WindowModel.hpp"
 #include "pane/shell/SessionController.hpp"
@@ -12,6 +13,7 @@
 #include "pane/shell/BrightnessControl.hpp"
 #include "pane/shell/NetworkControl.hpp"
 #include "pane/shell/NotificationServer.hpp"
+#include "pane/shell/OskControl.hpp"
 #include "pane/shell/RotationControl.hpp"
 #include "pane/shell/SettingsLauncher.hpp"
 #include <QDBusConnection>
@@ -42,9 +44,11 @@ int ShellApplication::run(int argc, char** argv) {
     SessionController session;
     ShellSettings shellSettings;
     BarScreens barScreens{&shellSettings};
+    DesktopScreens desktopScreens;
     CompositorEvents compositorEvents;
     NetworkControl network;
     BluetoothControl bluetooth;
+    OskControl osk;
     RotationControl rotation;
     BrightnessControl brightness;
     AudioControl audio;
@@ -60,8 +64,10 @@ int ShellApplication::run(int argc, char** argv) {
         {QStringLiteral("session"), QVariant::fromValue(&session)},
         {QStringLiteral("shellSettings"), QVariant::fromValue(&shellSettings)},
         {QStringLiteral("barScreens"), QVariant::fromValue(&barScreens)},
+        {QStringLiteral("desktopScreens"), QVariant::fromValue(&desktopScreens)},
         {QStringLiteral("network"), QVariant::fromValue(&network)},
         {QStringLiteral("bluetooth"), QVariant::fromValue(&bluetooth)},
+        {QStringLiteral("osk"), QVariant::fromValue(&osk)},
         {QStringLiteral("rotation"), QVariant::fromValue(&rotation)},
         {QStringLiteral("brightness"), QVariant::fromValue(&brightness)},
         {QStringLiteral("audio"), QVariant::fromValue(&audio)},

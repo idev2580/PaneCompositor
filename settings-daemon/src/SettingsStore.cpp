@@ -79,6 +79,27 @@ QVariantMap inputsToMap(const QJsonObject& object) {
 		map.insert(QStringLiteral("tap_to_click"),
 			object.value(QStringLiteral("tap_to_click")).toBool());
 	}
+	if (object.value(QStringLiteral("virtual_keyboard")).isString()) {
+		map.insert(QStringLiteral("virtual_keyboard"),
+			object.value(QStringLiteral("virtual_keyboard")).toString());
+	}
+	if (object.value(QStringLiteral("osk_mode")).isString()) {
+		map.insert(QStringLiteral("osk_mode"),
+			object.value(QStringLiteral("osk_mode")).toString());
+	}
+	if (object.value(QStringLiteral("key_remaps")).isObject()) {
+		const QJsonObject remapsObj =
+			object.value(QStringLiteral("key_remaps")).toObject();
+		QVariantMap remaps;
+		for (auto it = remapsObj.constBegin(); it != remapsObj.constEnd();
+			++it) {
+			if (it.value().isString() && !it.key().isEmpty() &&
+				!it.value().toString().isEmpty()) {
+				remaps.insert(it.key(), it.value().toString());
+			}
+		}
+		map.insert(QStringLiteral("key_remaps"), remaps);
+	}
 	return map;
 }
 
@@ -99,6 +120,22 @@ QVariantMap shellToMap(const QJsonObject& object) {
 	if (object.contains(QStringLiteral("main_color"))) {
 		map.insert(QStringLiteral("main_color"),
 			object.value(QStringLiteral("main_color")).toString());
+	}
+	if (object.value(QStringLiteral("wallpaper_type")).isString()) {
+		map.insert(QStringLiteral("wallpaper_type"),
+			object.value(QStringLiteral("wallpaper_type")).toString());
+	}
+	if (object.value(QStringLiteral("wallpaper_path")).isString()) {
+		map.insert(QStringLiteral("wallpaper_path"),
+			object.value(QStringLiteral("wallpaper_path")).toString());
+	}
+	if (object.value(QStringLiteral("wallpaper_color")).isString()) {
+		map.insert(QStringLiteral("wallpaper_color"),
+			object.value(QStringLiteral("wallpaper_color")).toString());
+	}
+	if (object.value(QStringLiteral("wallpaper_fit")).isString()) {
+		map.insert(QStringLiteral("wallpaper_fit"),
+			object.value(QStringLiteral("wallpaper_fit")).toString());
 	}
 	return map;
 }

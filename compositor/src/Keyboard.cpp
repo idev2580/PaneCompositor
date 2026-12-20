@@ -1,5 +1,6 @@
 #include "pane/Keyboard.hpp"
 
+#include "pane/InputMethodRelay.hpp"
 #include "pane/PowerManager.hpp"
 #include "pane/Server.hpp"
 #include "pane/ShortcutKey.hpp"
@@ -9,6 +10,26 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace pane {
+namespace {
+
+const char* mediaKeyActionForKeysym(std::uint32_t keysym) noexcept {
+	switch (keysym) {
+	case XKB_KEY_XF86AudioRaiseVolume:
+		return "volume_up";
+	case XKB_KEY_XF86AudioLowerVolume:
+		return "volume_down";
+	case XKB_KEY_XF86AudioMute:
+		return "volume_mute";
+	case XKB_KEY_XF86MonBrightnessUp:
+		return "brightness_up";
+	case XKB_KEY_XF86MonBrightnessDown:
+		return "brightness_down";
+	default:
+		return nullptr;
+	}
+}
+
+} // namespace
 
 static_assert(ShortcutModifier::shift == WLR_MODIFIER_SHIFT);
 static_assert(ShortcutModifier::ctrl == WLR_MODIFIER_CTRL);
@@ -29,28 +50,41 @@ std::unique_ptr<Keyboard> Keyboard::create(Server& server,
 }
 
 bool Keyboard::initialize() {
-	xkb_context* context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	if (!context) {
-		return false;
-	}
-	xkb_keymap* keymap = xkb_keymap_new_from_names(context, nullptr,
-		XKB_KEYMAP_COMPILE_NO_FLAGS);
-	xkb_context_unref(context);
-	if (!keymap) {
-		return false;
-	}
-	const bool keymapSet = wlr_keyboard_set_keymap(keyboard_, keymap);
-	xkb_keymap_unref(keymap);
-	if (!keymapSet) {
-		return false;
+	isVirtual_ = wlr_input_device_get_virtual_keyboard(device_) != nullptr;
+	if (!isVirtual_ || !keyboard_->keymap) {
+		xkb_keymap* keymap = server_.buildKeyboardKeymap();
+		if (!keymap) {
+			return false;
+		}
+		const bool keymapSet = wlr_keyboard_set_keymap(keyboard_, keymap);
+		xkb_keymap_unref(keymap);
+		if (!keymapSet) {
+			return false;
+		}
 	}
 	wlr_keyboard_set_repeat_info(keyboard_, 25, 600);
 	modifiersListener_.connect(keyboard_->events.modifiers);
 	keyListener_.connect(keyboard_->events.key);
 	destroyListener_.connect(device_->events.destroy);
-	wlr_seat_set_keyboard(server_.seat(), keyboard_);
-	wlr_log(WLR_INFO, "Configured keyboard %s",
+	if (!isVirtual_) {
+		wlr_seat_set_keyboard(server_.seat(), keyboard_);
+	}
+	wlr_log(WLR_INFO, "Configured %skeyboard %s",
+		isVirtual_ ? "virtual " : "",
 		device_->name ? device_->name : "(unnamed)");
+	return true;
+}
+
+bool Keyboard::applyKeymap(xkb_keymap* keymap) {
+	if (isVirtual_ || !keyboard_ || !keymap) {
+		return false;
+	}
+	if (!wlr_keyboard_set_keymap(keyboard_, keymap)) {
+		return false;
+	}
+	if (wlr_seat_get_keyboard(server_.seat()) == keyboard_) {
+		wlr_seat_set_keyboard(server_.seat(), keyboard_);
+	}
 	return true;
 }
 
@@ -104,12 +138,20 @@ bool Keyboard::handlePress(std::uint32_t keycode) {
 			return true;
 		}
 	}
-	if (server_.sessionLocked()) return false;
 	const std::uint32_t keysym = baseKeysym(keycode);
 	// wlroots updates the modifier state after emitting the key event, so
 	// this is the state before the key went down.
 	const std::uint32_t held =
 		wlr_keyboard_get_modifiers(keyboard_) & shortcutModifierMask;
+	if (server_.sessionLocked()) {
+		if (held == 0U) {
+			if (const char* action = mediaKeyActionForKeysym(keysym)) {
+				server_.emitMediaKey(action);
+				return true;
+			}
+		}
+		return false;
+	}
 	const std::uint32_t modifier = ShortcutKey::modifierForKeysym(keysym);
 	if (modifier != 0U) {
 		shortcuts.handleModifierPress(
@@ -137,6 +179,14 @@ void Keyboard::handleModifiers(wl_listener* listener, void* data) {
 		// on (PowerManager::setScreenOff -> resendKeyboardModifiers).
 		return;
 	}
+	// Modifiers from physical keyboards and external OSK virtual keyboards go
+	// to the active input method grab; only the IME client's own virtual
+	// keyboard bypasses the grab so the IME never feeds back into itself.
+	if (auto* relay = keyboard.server_.inputMethodRelay();
+			relay && !relay->isOwnVirtualKeyboard(keyboard.device_) &&
+			relay->forwardModifiers(keyboard.keyboard_)) {
+		return;
+	}
 	wlr_seat_set_keyboard(keyboard.server_.seat(), keyboard.keyboard_);
 	wlr_seat_keyboard_notify_modifiers(keyboard.server_.seat(),
 		&keyboard.keyboard_->modifiers);
@@ -153,6 +203,14 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 			event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
 			keyboard.suppressedKeys_[event->keycode]) {
 		keyboard.suppressedKeys_[event->keycode] = false;
+		handled = true;
+	} else if (event->keycode <= KEY_MAX &&
+			event->state == WL_KEYBOARD_KEY_STATE_RELEASED &&
+			keyboard.grabbedKeys_[event->keycode]) {
+		keyboard.grabbedKeys_[event->keycode] = false;
+		if (auto* relay = keyboard.server_.inputMethodRelay()) {
+			relay->forwardKey(keyboard.keyboard_, *event);
+		}
 		handled = true;
 	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
 			event->keycode == KEY_POWER &&
@@ -172,6 +230,15 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 		handled = keyboard.handlePress(event->keycode);
 		if (handled && event->keycode <= KEY_MAX) {
 			keyboard.suppressedKeys_[event->keycode] = true;
+		} else if (!handled) {
+			if (auto* relay = keyboard.server_.inputMethodRelay();
+					relay && !relay->isOwnVirtualKeyboard(keyboard.device_) &&
+					relay->forwardKey(keyboard.keyboard_, *event)) {
+				handled = true;
+				if (event->keycode <= KEY_MAX) {
+					keyboard.grabbedKeys_[event->keycode] = true;
+				}
+			}
 		}
 	}
 	if (!handled) {

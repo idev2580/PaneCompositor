@@ -13,6 +13,7 @@ option(PANE_BUILD_SETTINGS_DAEMON "Build the Pane settings daemon" ON)
 option(PANE_BUILD_SETTINGS_APPLICATION "Build the Pane settings application" ON)
 option(PANE_BUILD_POLKIT_AGENT "Build the Pane polkit authentication agent" ON)
 option(PANE_BUILD_LOCKSCREEN "Build the Pane lock screen" ON)
+option(PANE_BUILD_OSK "Build the Pane on-screen keyboard" ON)
 
 if(PANE_BUILD_COMPOSITOR)
     add_subdirectory(compositor)
@@ -36,4 +37,8 @@ endif()
 
 if(PANE_BUILD_POLKIT_AGENT)
     add_subdirectory(polkit-agent)
+endif()
+
+if(PANE_BUILD_OSK)
+    add_subdirectory(osk)
 endif()

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 
 struct sd_bus;
 struct sd_bus_message;
@@ -34,6 +35,12 @@ public:
 	InputDbus& operator=(const InputDbus&) = delete;
 
 	void emitTapToClickChanged();
+	void emitVirtualKeyboardChanged();
+	void emitOskModeChanged();
+	void emitOskVisibleChanged(bool visible);
+	void emitHasPhysicalKeyboardChanged(bool present);
+	void emitKeyRemapsChanged();
+	void emitMediaKey(const std::string& action);
 
 private:
 	explicit InputDbus(Server& server) noexcept;
@@ -47,6 +54,22 @@ private:
 	static int methodGetTapToClick(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 	static int methodSetTapToClick(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodGetVirtualKeyboard(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodSetVirtualKeyboard(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodGetOskMode(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodSetOskMode(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodGetOskVisible(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodGetHasPhysicalKeyboard(sd_bus_message* message,
+		void* userdata, sd_bus_error* retError);
+	static int methodGetKeyRemaps(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodSetKeyRemaps(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 
 	Server& server_;

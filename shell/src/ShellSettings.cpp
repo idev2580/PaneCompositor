@@ -21,6 +21,24 @@ bool isValidColorScheme(const QString& scheme) {
 bool isValidMainColor(const QString& color) {
     return color == QStringLiteral("purple") || color == QStringLiteral("blue");
 }
+bool isValidWallpaperType(const QString& type) {
+    return type == QStringLiteral("color") || type == QStringLiteral("image");
+}
+bool isValidWallpaperColor(const QString& color) {
+    if (color.size() != 7 || color[0] != QLatin1Char('#')) return false;
+    for (qsizetype i = 1; i < color.size(); ++i) {
+        const ushort code = color[i].unicode();
+        const bool hex = (code >= '0' && code <= '9') || (code >= 'a' && code <= 'f') ||
+            (code >= 'A' && code <= 'F');
+        if (!hex) return false;
+    }
+    return true;
+}
+bool isValidWallpaperFit(const QString& fit) {
+    return fit == QStringLiteral("cover") || fit == QStringLiteral("contain") ||
+        fit == QStringLiteral("stretch") || fit == QStringLiteral("center") ||
+        fit == QStringLiteral("tile");
+}
 }
 ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
     iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
@@ -38,6 +56,9 @@ ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
     QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
         QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
         QStringLiteral("MainColorChanged"), this, SLOT(onDaemonChanged()));
+    QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+        QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+        QStringLiteral("WallpaperChanged"), this, SLOT(onDaemonChanged()));
     connect(QDBusConnection::sessionBus().interface(),
         &QDBusConnectionInterface::serviceOwnerChanged, this,
         &ShellSettings::onServiceOwnerChanged);
@@ -50,9 +71,15 @@ ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
             qCritical("Settings daemon (org.pane.Settings.Shell) unreachable; shell bars disabled until it answers");
     });
 }
+QUrl ShellSettings::wallpaperSource() const {
+    return wallpaperPath_.isEmpty() ? QUrl{} : QUrl::fromLocalFile(wallpaperPath_);
+}
 void ShellSettings::refresh() {
     const bool answered = queryDaemon();
-    if (answered) queryColorScheme();
+    if (answered) {
+        queryColorScheme();
+        queryWallpaper();
+    }
     setAvailable(answered);
 }
 // Kept apart from the bar values: colours the daemon cannot give leave
@@ -72,6 +99,33 @@ void ShellSettings::queryColorScheme() {
         mainColor_ = color.value();
         Q_EMIT mainColorChanged();
     }
+}
+void ShellSettings::queryWallpaper() {
+    bool changed = false;
+    const QDBusReply<QString> type = iface_->call(QStringLiteral("GetWallpaperType"));
+    if (type.isValid() && isValidWallpaperType(type.value()) && wallpaperType_ != type.value()) {
+        wallpaperType_ = type.value();
+        changed = true;
+    }
+    const QDBusReply<QString> path = iface_->call(QStringLiteral("GetWallpaperPath"));
+    if (path.isValid() && wallpaperPath_ != path.value()) {
+        wallpaperPath_ = path.value();
+        changed = true;
+    }
+    const QDBusReply<QString> color = iface_->call(QStringLiteral("GetWallpaperColor"));
+    if (color.isValid() && isValidWallpaperColor(color.value())) {
+        const QString normalized = color.value().toLower();
+        if (wallpaperColor_ != normalized) {
+            wallpaperColor_ = normalized;
+            changed = true;
+        }
+    }
+    const QDBusReply<QString> fit = iface_->call(QStringLiteral("GetWallpaperFit"));
+    if (fit.isValid() && isValidWallpaperFit(fit.value()) && wallpaperFit_ != fit.value()) {
+        wallpaperFit_ = fit.value();
+        changed = true;
+    }
+    if (changed) Q_EMIT wallpaperChanged();
 }
 void ShellSettings::onDaemonChanged() {
     refresh();

@@ -5,9 +5,12 @@
 #include "pane/DisplayDbus.hpp"
 #include "pane/InputDbus.hpp"
 #include "pane/InputManager.hpp"
+#include "pane/InputMethodProcess.hpp"
+#include "pane/InputMethodRelay.hpp"
 #include "pane/Keyboard.hpp"
 #include "pane/LayerSurface.hpp"
 #include "pane/LockscreenProcess.hpp"
+#include "pane/OskProcess.hpp"
 #include "pane/Output.hpp"
 #include "pane/Pointer.hpp"
 #include "pane/Popup.hpp"
@@ -29,6 +32,8 @@
 #include "pane/Touch.hpp"
 #include "pane/TouchMapper.hpp"
 #include "pane/Wlroots.hpp"
+
+#include <xkbcommon/xkbcommon.h>
 
 #include <algorithm>
 #include <csignal>
@@ -151,6 +156,12 @@ bool Server::initialize() {
 	powerManager_ = std::make_unique<PowerManager>(*this);
 	sleepLock_ = SleepLock::create(*this);
 	testInput_ = TestInput::create(*this);
+	inputMethodRelay_ = InputMethodRelay::create(*this, testInput_ == nullptr);
+	inputMethodProcess_ = InputMethodProcess::create(*this);
+	oskProcess_ = OskProcess::create(*this);
+	if (!inputMethodRelay_ || !inputMethodProcess_ || !oskProcess_) {
+		return false;
+	}
 	updateSeatCapabilities();
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
@@ -217,6 +228,8 @@ Server::~Server() {
 	powerDbus_.reset();
 	inputDbus_.reset();
 	polkitAgent_.reset();
+	oskProcess_.reset();
+	inputMethodProcess_.reset();
 	settingsDaemon_.reset();
 	shellProcess_.reset();
 	if (lockscreenProcess_) {
@@ -226,6 +239,7 @@ Server::~Server() {
 	if (display_) {
 		wl_display_destroy_clients(display_);
 	}
+	inputMethodRelay_.reset();
 	testInput_.reset();
 	screenOffLock_.reset();
 	lockscreenProcess_.reset();
@@ -393,6 +407,9 @@ bool Server::run() {
 		wlr_log(WLR_ERROR,
 			"Failed to start the Pane Polkit Agent; actions that need "
 			"authentication will be refused");
+	}
+	if (oskProcess_ && !oskProcess_->start()) {
+		wlr_log(WLR_INFO, "Continuing without the Pane OSK");
 	}
 	wlr_log(WLR_INFO, "PaneCompositor is running on WAYLAND_DISPLAY=%s",
 		socket);
@@ -595,7 +612,8 @@ void Server::focusNext(View* current) {
 	}
 	bool afterCurrent = current == nullptr;
 	for (const auto& view : views_) {
-		if (afterCurrent && view.get() != current && view->mapped()) {
+		if (afterCurrent && view.get() != current && view->mapped() &&
+				!view->minimized()) {
 			view->focus(view->surface());
 			return;
 		}
@@ -607,14 +625,29 @@ void Server::focusNext(View* current) {
 		if (view.get() == current) {
 			break;
 		}
-		if (view->mapped()) {
+		if (view->mapped() && !view->minimized()) {
 			view->focus(view->surface());
 			return;
 		}
 	}
-	if (!exclusiveKeyboardSurface()) {
-		wlr_seat_keyboard_notify_clear_focus(seat_);
+	clearFocus();
+}
+
+void Server::clearFocus() {
+	if (sessionLocked()) {
+		focusSurface(sessionLock_->focusSurface());
+		return;
 	}
+	if (wlr_surface* exclusive = exclusiveKeyboardSurface()) {
+		focusSurface(exclusive);
+		return;
+	}
+	if (View* previousView = viewForSurface(
+			seat_->keyboard_state.focused_surface);
+		previousView && previousView->mapped()) {
+		previousView->setActive(false);
+	}
+	wlr_seat_keyboard_notify_clear_focus(seat_);
 }
 
 bool Server::centerWindow(std::string_view appId, std::string_view title) {
@@ -751,6 +784,112 @@ void Server::emitTapToClickChanged() {
 	}
 }
 
+const std::string& Server::virtualKeyboard() const noexcept {
+	static const std::string empty;
+	return inputMethodProcess_ ? inputMethodProcess_->desktopFile() : empty;
+}
+
+bool Server::setVirtualKeyboard(const std::string& desktopPath) {
+	if (!inputMethodProcess_) {
+		return false;
+	}
+	if (!inputMethodProcess_->setDesktopFile(desktopPath)) {
+		return false;
+	}
+	emitVirtualKeyboardChanged();
+	return true;
+}
+
+void Server::emitVirtualKeyboardChanged() {
+	if (inputDbus_) {
+		inputDbus_->emitVirtualKeyboardChanged();
+	}
+}
+
+void Server::setOskMode(OskMode mode) {
+	if (oskMode_ != mode) {
+		oskMode_ = mode;
+		if (inputDbus_) {
+			inputDbus_->emitOskModeChanged();
+		}
+	}
+	updateOskVisibility();
+}
+
+bool Server::hasPhysicalKeyboard() const noexcept {
+	for (const auto& keyboard : keyboards_) {
+		if (!keyboard->isVirtual()) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void Server::updateOskVisibility() {
+	const bool textActive =
+		inputMethodRelay_ && inputMethodRelay_->textInputActive();
+	const bool next =
+		shouldShowOsk(oskMode_, hasPhysicalKeyboard(), textActive);
+	if (oskVisible_ == next) {
+		return;
+	}
+	oskVisible_ = next;
+	if (inputDbus_) {
+		inputDbus_->emitOskVisibleChanged(oskVisible_);
+	}
+}
+
+xkb_keymap* Server::buildKeyboardKeymap() const {
+	if (xkb_keymap* keymap = KeymapBuilder::build(keyRemaps_)) {
+		return keymap;
+	}
+	wlr_log(WLR_ERROR, "Falling back to default XKB keymap");
+	return KeymapBuilder::build({});
+}
+
+bool Server::setKeyRemaps(const KeymapBuilder::RemapMap& remaps) {
+	xkb_keymap* keymap = KeymapBuilder::build(remaps);
+	if (!keymap) {
+		wlr_log(WLR_ERROR, "Rejected invalid key remapping configuration");
+		return false;
+	}
+	keyRemaps_ = remaps;
+	for (const auto& keyboard : keyboards_) {
+		if (!keyboard->isVirtual()) {
+			keyboard->applyKeymap(keymap);
+		}
+	}
+	xkb_keymap_unref(keymap);
+	if (inputMethodRelay_) {
+		inputMethodRelay_->refreshGrabKeyboard();
+	}
+	if (inputDbus_) {
+		inputDbus_->emitKeyRemapsChanged();
+	}
+	return true;
+}
+
+void Server::emitMediaKey(const std::string& action) {
+	if (inputDbus_) {
+		inputDbus_->emitMediaKey(action);
+	}
+}
+
+wlr_keyboard* Server::physicalKeyboard() const noexcept {
+	wlr_keyboard* seatKeyboard = wlr_seat_get_keyboard(seat_);
+	for (const auto& keyboard : keyboards_) {
+		if (!keyboard->isVirtual() && keyboard->wlrKeyboard() == seatKeyboard) {
+			return seatKeyboard;
+		}
+	}
+	for (const auto& keyboard : keyboards_) {
+		if (!keyboard->isVirtual() && keyboard->wlrKeyboard()) {
+			return keyboard->wlrKeyboard();
+		}
+	}
+	return nullptr;
+}
+
 void Server::emitShortcutCaptured(const std::string& key) {
 	if (displayDbus_) {
 		displayDbus_->emitShortcutCaptured(key);
@@ -883,8 +1022,16 @@ bool Server::soleTouchPoint(std::int32_t& seatId, wlr_seat_client*& client,
 }
 
 void Server::removeKeyboard(Keyboard& keyboard) {
+	const bool hadPhysical = hasPhysicalKeyboard();
 	eraseOwned(keyboards_, keyboard);
 	updateSeatCapabilities();
+	const bool nowPhysical = hasPhysicalKeyboard();
+	if (nowPhysical != hadPhysical) {
+		if (inputDbus_) {
+			inputDbus_->emitHasPhysicalKeyboardChanged(nowPhysical);
+		}
+		updateOskVisibility();
+	}
 }
 void Server::removeSwitch(Switch& device) {
 	const bool wasLid = device.isLid();
@@ -974,10 +1121,19 @@ void Server::handleNewInput(wl_listener* listener, void* data) {
 void Server::addInputDevice(wlr_input_device* device) {
 	Server& server = *this;
 	if (device->type == WLR_INPUT_DEVICE_KEYBOARD) {
+		const bool hadPhysical = hasPhysicalKeyboard();
 		auto keyboard = Keyboard::create(server, device);
 		if (keyboard) {
 			server.keyboards_.push_back(std::move(keyboard));
 			server.updateSeatCapabilities();
+			const bool nowPhysical = hasPhysicalKeyboard();
+			if (nowPhysical != hadPhysical) {
+				if (server.inputDbus_) {
+					server.inputDbus_->emitHasPhysicalKeyboardChanged(
+						nowPhysical);
+				}
+				server.updateOskVisibility();
+			}
 		} else {
 			wlr_log(WLR_ERROR, "Failed to configure keyboard %s",
 				device->name ? device->name : "(unnamed)");
@@ -1129,15 +1285,16 @@ void Server::restoreFocusAfterUnlock(wlr_surface* previous) {
 		focusSurface(exclusive);
 		return;
 	}
-	if (View* view = viewForSurface(previous); view && view->mapped()) {
+	if (View* view = viewForSurface(previous);
+		view && view->mapped() && !view->minimized()) {
 		view->focus(view->surface());
 		return;
 	}
-	if (previous) {
+	if (previous && !viewForSurface(previous)) {
 		focusSurface(previous);
 		return;
 	}
-	focusNext(nullptr);
+	clearFocus();
 }
 
 void Server::lockAfterScreenOff(bool& enabled,

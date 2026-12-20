@@ -8,8 +8,10 @@ QtObject {
     required property var session
     required property var shellSettings
     required property var barScreens
+    required property var desktopScreens
     required property var network
     required property var bluetooth
+    required property var osk
     required property var rotation
     required property var brightness
     required property var audio
@@ -41,6 +43,19 @@ QtObject {
     property Connections targetWatcher: Connections {
         target: shell.barScreens
         function onTargetsChanged() { shell.tasks.hide() }
+    }
+    // One wallpaper window per connected output on LayerBackground.
+    property var desktopBackground: backgrounds.count > 0 ? backgrounds.objectAt(0) : null
+    property Instantiator backgrounds: Instantiator {
+        model: shell.desktopScreens.targets
+        delegate: DesktopBackground {
+            required property var modelData
+            wallpaperType: shell.shellSettings.wallpaperType
+            wallpaperSource: shell.shellSettings.wallpaperSource
+            wallpaperColor: shell.shellSettings.wallpaperColor
+            wallpaperFit: shell.shellSettings.wallpaperFit
+        }
+        onObjectAdded: function(index, object) { shell.desktopScreens.configureBackground(object, model[index].screen) }
     }
     // One bar per target screen; kept for tests and single-bar callers.
     property var topBar: bars.count > 0 ? bars.objectAt(0) : null
@@ -81,6 +96,7 @@ QtObject {
         barHeight: shell.barHeight
         network: shell.network
         bluetooth: shell.bluetooth
+        osk: shell.osk
         rotation: shell.rotation
         brightness: shell.brightness
         audio: shell.audio

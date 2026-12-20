@@ -1,0 +1,4 @@
+module PaneOsk
+singleton Theme 1.0 Theme.qml
+KeyButton 1.0 KeyButton.qml
+OskWindow 1.0 OskWindow.qml

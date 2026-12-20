@@ -28,6 +28,10 @@ void ShellServiceTest::defaults() {
 	QCOMPARE(service.GetBarMonitors(), QStringLiteral("primary"));
 	QCOMPARE(service.GetColorScheme(), QStringLiteral("dark"));
 	QCOMPARE(service.GetMainColor(), QStringLiteral("purple"));
+	QCOMPARE(service.GetWallpaperType(), QStringLiteral("color"));
+	QCOMPARE(service.GetWallpaperPath(), QString{});
+	QCOMPARE(service.GetWallpaperColor(), QStringLiteral("#17122b"));
+	QCOMPARE(service.GetWallpaperFit(), QStringLiteral("cover"));
 }
 
 void ShellServiceTest::roundTrip() {
@@ -53,6 +57,18 @@ void ShellServiceTest::roundTrip() {
 	QCOMPARE(schemeChanged.count(), 1);
 	QVERIFY(service.SetMainColor(QStringLiteral("blue")));
 	QCOMPARE(colorChanged.count(), 1);
+	QSignalSpy wallpaperChanged{&service, &ShellService::WallpaperChanged};
+	QVERIFY(service.SetWallpaperType(QStringLiteral("image")));
+	QVERIFY(service.SetWallpaperPath(QStringLiteral("/tmp/wallpaper.png")));
+	QVERIFY(service.SetWallpaperColor(QStringLiteral("#1122AA")));
+	QVERIFY(service.SetWallpaperFit(QStringLiteral("contain")));
+	QCOMPARE(wallpaperChanged.count(), 4);
+	// Same values again emit nothing.
+	QVERIFY(service.SetWallpaperType(QStringLiteral("image")));
+	QVERIFY(service.SetWallpaperPath(QStringLiteral("/tmp/wallpaper.png")));
+	QVERIFY(service.SetWallpaperColor(QStringLiteral("#1122aa")));
+	QVERIFY(service.SetWallpaperFit(QStringLiteral("contain")));
+	QCOMPARE(wallpaperChanged.count(), 4);
 
 	SettingsStore reloaded{path};
 	QVERIFY(reloaded.load());
@@ -71,6 +87,11 @@ void ShellServiceTest::roundTrip() {
 	ShellService reloadedService{&reloaded};
 	QCOMPARE(reloadedService.GetColorScheme(), QStringLiteral("light"));
 	QCOMPARE(reloadedService.GetMainColor(), QStringLiteral("blue"));
+	QCOMPARE(reloadedService.GetWallpaperType(), QStringLiteral("image"));
+	QCOMPARE(reloadedService.GetWallpaperPath(),
+		QStringLiteral("/tmp/wallpaper.png"));
+	QCOMPARE(reloadedService.GetWallpaperColor(), QStringLiteral("#1122aa"));
+	QCOMPARE(reloadedService.GetWallpaperFit(), QStringLiteral("contain"));
 }
 
 void ShellServiceTest::rejectsInvalid() {
@@ -82,10 +103,18 @@ void ShellServiceTest::rejectsInvalid() {
 	QVERIFY(!service.SetBarMonitors(QStringLiteral("secondary")));
 	QVERIFY(!service.SetColorScheme(QStringLiteral("purple")));
 	QVERIFY(!service.SetMainColor(QStringLiteral("dark")));
+	QVERIFY(!service.SetWallpaperType(QStringLiteral("video")));
+	QVERIFY(!service.SetWallpaperColor(QStringLiteral("red")));
+	QVERIFY(!service.SetWallpaperColor(QStringLiteral("#12345")));
+	QVERIFY(!service.SetWallpaperColor(QStringLiteral("#12345g")));
+	QVERIFY(!service.SetWallpaperFit(QStringLiteral("zoom")));
 	QCOMPARE(service.GetMainColor(), QStringLiteral("purple"));
 	QCOMPARE(service.GetBarPosition(), QStringLiteral("top"));
 	QCOMPARE(service.GetBarMonitors(), QStringLiteral("primary"));
 	QCOMPARE(service.GetColorScheme(), QStringLiteral("dark"));
+	QCOMPARE(service.GetWallpaperType(), QStringLiteral("color"));
+	QCOMPARE(service.GetWallpaperColor(), QStringLiteral("#17122b"));
+	QCOMPARE(service.GetWallpaperFit(), QStringLiteral("cover"));
 	QVERIFY(store.shellConfig().isEmpty());
 	// A hand-edited unknown value reads as the default.
 	store.updateShellConfig(
@@ -94,6 +123,14 @@ void ShellServiceTest::rejectsInvalid() {
 	store.updateShellConfig(
 		QVariantMap{{QStringLiteral("main_color"), QStringLiteral("green")}});
 	QCOMPARE(service.GetMainColor(), QStringLiteral("purple"));
+	store.updateShellConfig(QVariantMap{
+		{QStringLiteral("wallpaper_type"), QStringLiteral("gradient")},
+		{QStringLiteral("wallpaper_color"), QStringLiteral("invalid")},
+		{QStringLiteral("wallpaper_fit"), QStringLiteral("bogus")},
+	});
+	QCOMPARE(service.GetWallpaperType(), QStringLiteral("color"));
+	QCOMPARE(service.GetWallpaperColor(), QStringLiteral("#17122b"));
+	QCOMPARE(service.GetWallpaperFit(), QStringLiteral("cover"));
 	// Setting the default over an unknown stored value replaces it and
 	// announces the change, although the value read back was already the
 	// default.
