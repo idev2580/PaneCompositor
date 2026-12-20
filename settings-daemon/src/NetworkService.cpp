@@ -722,3 +722,9 @@ QString NetworkService::GetConnectionSecret(const QString& uuid) {
 }
 
 } // namespace pane::daemon
+
+// Compiled here rather than in AUTOMOC's mocs_compilation.cpp: there a
+// moc of another header has already instantiated QList<QVariantMap>'s
+// metatype, and NetworkManagerQt's Q_DECLARE_METATYPE(NMVariantMapList)
+// would then redefine it.
+#include "moc_NetworkService.cpp"

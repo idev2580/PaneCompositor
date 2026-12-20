@@ -230,7 +230,7 @@ void WifiSecretAgent::CancelGetSecrets(
 
 void WifiSecretAgent::dropRequest(
 	const QString& connectionPath, const QString& settingName, const QString& explanation) {
-	for (int i = queue_.size() - 1; i >= 0; --i) {
+	for (qsizetype i = queue_.size() - 1; i >= 0; --i) {
 		if (queue_.at(i).connectionPath == connectionPath &&
 			queue_.at(i).settingName == settingName) {
 			sendError(AgentCanceled, explanation, queue_.at(i).message);
@@ -467,3 +467,9 @@ void WifiSecretAgent::storeInConnection(const QString& connectionPath, const Ent
 // declares metatypes (generictypes.h) that other moc output in that file
 // instantiates first.
 #include "pane/daemon/moc_WifiSecretAgent.cpp"
+
+// Compiled here rather than in AUTOMOC's mocs_compilation.cpp: there a
+// moc of another header has already instantiated QList<QVariantMap>'s
+// metatype, and NetworkManagerQt's Q_DECLARE_METATYPE(NMVariantMapList)
+// would then redefine it.
+#include "moc_WifiSecretAgent.cpp"
