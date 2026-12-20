@@ -1,7 +1,7 @@
 #pragma once
 
 #include "pane/SignalListener.hpp"
-#include "pane/MaximizeGesture.hpp"
+#include "pane/SnapGesture.hpp"
 #include "pane/Wlroots.hpp"
 #include "pane/XwaylandTitleBar.hpp"
 
@@ -68,6 +68,7 @@ public:
 		return touchDriver_;
 	}
 	void cancelInteractive() noexcept;
+	// Rechecks the drag's snap target after reservations or outputs change.
 	void refreshMaximizePreview();
 	[[nodiscard]] View* grabbedView() const noexcept { return grabbedView_; }
 
@@ -95,6 +96,7 @@ private:
 	bool initialize();
 	void processMotion(std::uint32_t timeMsec);
 	void updateMaximizePreview();
+	[[nodiscard]] SnapTarget snapZone(wlr_output* output) const;
 	void finishInteractive();
 	// Points the seat at an open X11 menu when a press lands outside every
 	// X11 window. True when it did.
@@ -112,7 +114,7 @@ private:
 	wlr_cursor* cursor_{};
 	std::unique_ptr<PointerGestures> gestures_;
 	std::unique_ptr<MaximizePreview> maximizePreview_;
-	MaximizeGesture maximizeGesture_;
+	SnapGesture snapGesture_;
 	std::uint32_t lastPressedButton_{};
 	std::uint32_t moveButton_{};
 	wlr_xcursor_manager* xcursorManager_{};
@@ -121,8 +123,13 @@ private:
 	View* grabbedView_{};
 	std::optional<std::int32_t> touchDriver_;
 	std::uint32_t lastRequestSerial_{};
+	// Edges the client asked to resize; resizeEdges_ may be narrowed.
+	std::uint32_t requestEdges_{};
+	// The resize moves a snapped window's shared edge.
+	bool resizingSnapped_{};
 	double grabX_{};
 	double grabY_{};
+	double grabStartX_{};
 	double grabStartY_{};
 	bool restorePending_{};
 	wlr_box grabGeometry_{};

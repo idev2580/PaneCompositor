@@ -1,6 +1,8 @@
 #pragma once
 
 #include <memory>
+#include <optional>
+#include "pane/SnapLayout.hpp"
 
 extern "C" {
 #include <wlr/util/box.h>
@@ -57,6 +59,11 @@ public:
 	// Hides (true) or re-shows (false) a mapped view without unmapping it,
 	// so taskbars keep listing minimized windows.
 	virtual void setMinimized(bool minimized) = 0;
+	virtual void snap(wlr_output*, SnapSide) {}
+	virtual std::optional<SnapSide> snapSide() const noexcept { return {}; }
+	virtual wlr_box snapArea(wlr_output*, SnapSide) const { return {}; }
+	virtual void resizeSnap(double) {}
+	virtual bool restoresOnDrag() const noexcept { return maximizeScheduled(); }
 	virtual void restoreForDrag(int x, int y) = 0;
 	virtual void moveForDrag(int x, int y) = 0;
 	// Moves the view to the center of its output work area, restoring it

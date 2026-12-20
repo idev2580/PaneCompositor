@@ -5,6 +5,7 @@
 #include "pane/PointerGestures.hpp"
 #include "pane/Shortcuts.hpp"
 #include "pane/MaximizePreview.hpp"
+#include "pane/SnapLayout.hpp"
 #include "pane/View.hpp"
 #include "pane/XwaylandManager.hpp"
 #include "pane/XwaylandView.hpp"
@@ -12,6 +13,7 @@
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include <linux/input-event-codes.h>
 
@@ -21,6 +23,19 @@ constexpr double restoreDragDistance = 8.0;
 // Height of the top-edge maximize trigger when no TopBar is reserved there;
 // matches the shell bar height.
 constexpr int topEdgeTrigger = 44;
+// Width of the left and right screen-edge bands that snap a dragged window
+// to that half. As wide as the top band so a finger can hit it.
+constexpr int sideEdgeTrigger = topEdgeTrigger;
+
+const char* snapTargetName(SnapTarget target) {
+	switch (target) {
+	case SnapTarget::Maximize: return "maximize";
+	case SnapTarget::LeftHalf: return "left half";
+	case SnapTarget::RightHalf: return "right half";
+	case SnapTarget::None: break;
+	}
+	return "none";
+}
 }
 
 Cursor::Cursor(Server& server) noexcept
@@ -187,14 +202,27 @@ bool Cursor::sendPressToXwaylandMenu() {
 
 void Cursor::processMotion(std::uint32_t timeMsec) {
 	if (mode_ == CursorMode::Move) {
+		if (restorePending_ && !grabbedView_->restoresOnDrag()) {
+			// The client left the maximized or snapped state on its own.
+			restorePending_ = false;
+		}
 		if (restorePending_) {
-			if (cursor_->y - grabStartY_ < restoreDragDistance) return;
+			// A maximized window restores on a downward drag; a snapped
+			// one on a drag in any direction.
+			const double dx = cursor_->x - grabStartX_;
+			const double dy = cursor_->y - grabStartY_;
+			const bool maximized = grabbedView_->maximizeScheduled();
+			if (maximized ? dy < restoreDragDistance
+					: std::hypot(dx, dy) < restoreDragDistance) {
+				return;
+			}
 			const auto normal = grabbedView_->normalGeometry();
 			const int width = grabbedView_->geometry().width;
 			const double horizontalAnchor = std::clamp(grabX_ / std::max(1, width), 0.0, 1.0);
 			grabX_ = horizontalAnchor * normal.width;
 			grabY_ = std::clamp(grabY_, 0.0, static_cast<double>(std::min(32, normal.height)));
 			restorePending_ = false;
+			snapGesture_.ignoreStartZone();
 			grabbedView_->restoreForDrag(static_cast<int>(cursor_->x - grabX_),
 				static_cast<int>(cursor_->y - grabY_));
 		}
@@ -207,6 +235,18 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 	if (mode_ == CursorMode::Resize) {
 		const double borderX = cursor_->x - grabX_;
 		const double borderY = cursor_->y - grabY_;
+		if (resizingSnapped_) {
+			if (!grabbedView_->snapSide()) {
+				// The window left its half mid-resize (e.g. centred or
+				// maximized); the half-based grab no longer applies.
+				cancelInteractive();
+				return;
+			}
+			// Only the inner edge of a snapped window moves (see
+			// beginInteractive); its partner follows.
+			grabbedView_->resizeSnap(borderX);
+			return;
+		}
 		int left = grabGeometry_.x;
 		int right = grabGeometry_.x + grabGeometry_.width;
 		int top = grabGeometry_.y;
@@ -272,14 +312,34 @@ bool Cursor::beginInteractive(View& view, CursorMode mode,
 	if (view.maximizeScheduled() && mode != CursorMode::Move) {
 		return false;
 	}
+	const std::uint32_t requestEdges = edges;
+	if (mode == CursorMode::Resize) {
+		if (const auto side = view.snapSide()) {
+			// A snapped window keeps its outer, top and bottom edges on
+			// the work area; only the edge it shares with the other half
+			// can move.
+			const std::uint32_t inner =
+				*side == SnapSide::Left ? WLR_EDGE_RIGHT : WLR_EDGE_LEFT;
+			if ((edges & inner) == 0U) {
+				wlr_log(WLR_DEBUG, "Resize of a snapped window's outer edge %u ignored",
+					edges);
+				return false;
+			}
+			edges = inner;
+		}
+	}
 	cancelInteractive();
 	grabbedView_ = &view;
 	mode_ = mode;
 	lastRequestSerial_ = serial;
+	requestEdges_ = requestEdges;
+	resizingSnapped_ = mode == CursorMode::Resize && view.snapSide().has_value();
 	const wlr_box geometry = view.geometry();
 	if (mode == CursorMode::Move) {
 		moveButton_ = lastPressedButton_;
-		restorePending_ = view.maximizeScheduled();
+		restorePending_ = view.restoresOnDrag();
+		snapGesture_.reset();
+		grabStartX_ = cursor_->x;
 		grabStartY_ = cursor_->y;
 		grabX_ = cursor_->x - view.sceneTree()->node.x;
 		grabY_ = cursor_->y - view.sceneTree()->node.y;
@@ -301,19 +361,29 @@ bool Cursor::beginInteractive(View& view, CursorMode mode,
 bool Cursor::beginTouchInteractive(View& view, CursorMode mode,
 		std::uint32_t edges, double lx, double ly, std::int32_t seatTouchId,
 		std::uint32_t serial) {
+	const double pointerX = cursor_->x;
+	const double pointerY = cursor_->y;
 	wlr_cursor_warp(cursor_, nullptr, lx, ly);
-	if (beginInteractive(view, mode, edges, serial)) {
-		touchDriver_ = seatTouchId;
-		return true;
+	if (!beginInteractive(view, mode, edges, serial)) {
+		wlr_cursor_warp(cursor_, nullptr, pointerX, pointerY);
+		return false;
 	}
-	return false;
+	touchDriver_ = seatTouchId;
+	// xdg_toplevel.move/resize: "the surface will lose the focus of the
+	// device used for the move". Cancel the client's touch sequence so it
+	// sees no further motion or a stray release on its title bar; Touch
+	// keeps the finger's mapping and drives the grab with it.
+	if (auto* point = wlr_seat_touch_get_point(server_.seat(), seatTouchId)) {
+		wlr_seat_touch_notify_cancel(server_.seat(), point->client);
+	}
+	return true;
 }
 
 bool Cursor::isActiveGrabFor(const View* view, CursorMode mode,
 		std::uint32_t edges, std::uint32_t serial) const noexcept {
 	return serial != 0 && grabbedView_ == view && mode_ == mode &&
 		serial == lastRequestSerial_ &&
-		(mode != CursorMode::Resize || resizeEdges_ == edges);
+		(mode != CursorMode::Resize || requestEdges_ == edges);
 }
 
 void Cursor::driveTouchGrab(double lx, double ly, std::uint32_t timeMsec) {
@@ -340,50 +410,75 @@ void Cursor::cancelTouchGrab() {
 
 void Cursor::cancelInteractive() noexcept {
 	if (maximizePreview_) maximizePreview_->hide();
-	maximizeGesture_.reset();
+	snapGesture_.reset();
 	moveButton_ = 0;
 	restorePending_ = false;
 	mode_ = CursorMode::Passthrough;
 	grabbedView_ = nullptr;
 	touchDriver_.reset();
 	resizeEdges_ = 0;
+	requestEdges_ = 0;
+	resizingSnapped_ = false;
+}
+
+SnapTarget Cursor::snapZone(wlr_output* output) const {
+	if (!output) return SnapTarget::None;
+	wlr_box full{};
+	wlr_output_layout_get_box(server_.outputLayout(), output, &full);
+	const wlr_box area = server_.placementArea(output);
+	const auto& node = grabbedView_->sceneTree()->node;
+	const auto& geometry = grabbedView_->geometry();
+	const bool overlapsOutput = node.x < full.x + full.width &&
+		node.x + geometry.width > full.x && node.y + geometry.height > full.y;
+	// The trigger is the reserved TopBar. When the bar is elsewhere (e.g.
+	// at the bottom), use a band of the same height at the top edge: a
+	// single top pixel is practically unreachable by touch.
+	const int triggerBottom = std::max(area.y, full.y + topEdgeTrigger);
+	if (overlapsOutput && node.y <= triggerBottom && cursor_->y <= triggerBottom) {
+		return SnapTarget::Maximize;
+	}
+	// A side edge shared with another output is a way across, not a target.
+	auto* layout = server_.outputLayout();
+	if (cursor_->x < full.x + sideEdgeTrigger &&
+			!wlr_output_layout_output_at(layout, full.x - 1.0, cursor_->y)) {
+		return SnapTarget::LeftHalf;
+	}
+	if (cursor_->x >= full.x + full.width - sideEdgeTrigger &&
+			!wlr_output_layout_output_at(layout, full.x + full.width, cursor_->y)) {
+		return SnapTarget::RightHalf;
+	}
+	return SnapTarget::None;
 }
 
 void Cursor::updateMaximizePreview() {
 	if (mode_ != CursorMode::Move || !grabbedView_) return;
 	if (restorePending_ || grabbedView_->restoring()) {
-		maximizeGesture_.reset();
+		snapGesture_.disarm();
 		maximizePreview_->hide();
 		return;
 	}
 	auto* output = wlr_output_layout_output_at(server_.outputLayout(), cursor_->x, cursor_->y);
-	wlr_box target{};
-	bool windowAtBoundary = false;
-	bool pointerAtBoundary = false;
-	if (output) {
-		wlr_box full{};
-		wlr_output_layout_get_box(server_.outputLayout(), output, &full);
-		target = server_.placementArea(output);
-		const auto& node = grabbedView_->sceneTree()->node;
-		const auto geometry = grabbedView_->geometry();
-		const bool overlapsOutput = node.x < full.x + full.width &&
-			node.x + geometry.width > full.x && node.y + geometry.height > full.y;
-		// The trigger is the reserved TopBar. When the bar is elsewhere (e.g.
-		// at the bottom), use a band of the same height at the top edge: a
-		// single top pixel is practically unreachable by touch.
-		const int triggerBottom = std::max(target.y, full.y + topEdgeTrigger);
-		windowAtBoundary = overlapsOutput && node.y <= triggerBottom;
-		pointerAtBoundary = cursor_->y <= triggerBottom;
+	const SnapTarget previous = snapGesture_.target();
+	snapGesture_.update(snapZone(output));
+	const SnapTarget target = snapGesture_.target();
+	if (target != previous) {
+		wlr_log(WLR_DEBUG, "Drag snap target: %s at (%.0f,%.0f)",
+			snapTargetName(target), cursor_->x, cursor_->y);
 	}
-	maximizeGesture_.update(windowAtBoundary, pointerAtBoundary);
-	if (maximizeGesture_.armed()) {
-		wlr_box from = grabbedView_->geometry();
-		from.x = grabbedView_->sceneTree()->node.x;
-		from.y = grabbedView_->sceneTree()->node.y;
-		maximizePreview_->show(from, target);
-	} else {
+	if (target == SnapTarget::None || !output) {
 		maximizePreview_->hide();
+		return;
 	}
+	wlr_box to = server_.placementArea(output);
+	if (target == SnapTarget::LeftHalf) {
+		to = grabbedView_->snapArea(output, SnapSide::Left);
+	} else if (target == SnapTarget::RightHalf) {
+		to = grabbedView_->snapArea(output, SnapSide::Right);
+	}
+	wlr_box from = grabbedView_->geometry();
+	from.x = grabbedView_->sceneTree()->node.x;
+	from.y = grabbedView_->sceneTree()->node.y;
+	maximizePreview_->show(from, to);
 }
 
 void Cursor::refreshMaximizePreview() {
@@ -395,9 +490,19 @@ void Cursor::finishInteractive() {
 	updateMaximizePreview();
 	View* view = grabbedView_;
 	auto* output = wlr_output_layout_output_at(server_.outputLayout(), cursor_->x, cursor_->y);
-	const bool maximize = mode_ == CursorMode::Move && maximizeGesture_.armed() && output;
+	const SnapTarget target = mode_ == CursorMode::Move && output ?
+		snapGesture_.target() : SnapTarget::None;
 	cancelInteractive();
-	if (maximize && view) view->maximize(output);
+	if (!view) return;
+	if (target != SnapTarget::None) {
+		wlr_log(WLR_DEBUG, "Drag released on snap target: %s", snapTargetName(target));
+	}
+	switch (target) {
+	case SnapTarget::Maximize: view->maximize(output); break;
+	case SnapTarget::LeftHalf: view->snap(output, SnapSide::Left); break;
+	case SnapTarget::RightHalf: view->snap(output, SnapSide::Right); break;
+	case SnapTarget::None: break;
+	}
 }
 
 void Cursor::handleMotion(wl_listener* listener, void* data) {

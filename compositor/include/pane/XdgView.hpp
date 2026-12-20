@@ -52,6 +52,20 @@ public:
 	void maximize(wlr_output* output) override;
 	void setMaximized(bool maximized) override;
 	void setMinimized(bool minimized) override;
+	void snap(wlr_output* output, SnapSide side);
+	// The side the view is configured on, or none.
+	[[nodiscard]] std::optional<SnapSide> snapSide() const noexcept {
+		return configuredSnap_;
+	}
+	// The box snap(output, side) would give the view now.
+	[[nodiscard]] wlr_box snapArea(wlr_output* output, SnapSide side) const;
+	// Moves the inner edge of a snapped view, and its partner's, to layout
+	// x `edgeX`, keeping each window at least its minimum width.
+	void resizeSnap(double edgeX);
+	// True while a drag must first restore the view's normal size.
+	[[nodiscard]] bool restoresOnDrag() const noexcept {
+		return mapped_ && !fullscreen_ && (maximized_ || configuredSnap_);
+	}
 	void restoreForDrag(int x, int y) override;
 	void moveForDrag(int x, int y) override;
 	void centerOnOutput() override;
@@ -74,6 +88,19 @@ private:
 	void configureLayout(bool force = true, wlr_output* preferredOutput = nullptr);
 	void applyPosition();
 
+	[[nodiscard]] bool managedLayout() const noexcept {
+		return maximized_ || fullscreen_ || configuredSnap_;
+	}
+	[[nodiscard]] wlr_output* layoutOutput() const;
+	// The left part's share of the width for this view on `side`: the
+	// partner's own share when it holds the left part.
+	[[nodiscard]] double snapLeftFraction(SnapSide side) const noexcept;
+	[[nodiscard]] XdgView* findSnapPartner(wlr_output* output, SnapSide side) const;
+	[[nodiscard]] int minimumWidth() const noexcept;
+	void setTiledEdges(std::optional<SnapSide> side);
+	void anchorSnapped();
+	void unpairSnap() noexcept;
+
 	static void handleMap(wl_listener* listener, void* data);
 	static void handleUnmap(wl_listener* listener, void* data);
 	static void handleCommit(wl_listener* listener, void* data);
@@ -91,6 +118,16 @@ private:
 	bool maximized_{};
 	bool fullscreen_{};
 	bool minimized_{};
+	// Snap side asked for; maximize and fullscreen take precedence.
+	std::optional<SnapSide> snap_;
+	// Snap side last sent to the client.
+	std::optional<SnapSide> configuredSnap_;
+	// This view's share of the work-area width while snapped.
+	double snapFraction_{0.5};
+	XdgView* snapPartner_{};
+	// Set while resizeSnap reconfigures the view that is being resized, so
+	// the configure does not end that resize grab.
+	bool keepGrab_{};
 	std::optional<wlr_box> restoreGeometry_;
 	std::optional<wlr_box> configuredArea_;
 	std::optional<wlr_box> pendingGeometry_;
