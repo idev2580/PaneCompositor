@@ -1185,9 +1185,10 @@ TestCase {
         verify(gear !== null && gear.visible)
         compare(gear.text, "")
         const opened = settingsApp.opened
-        // clicked() rather than a synthesized press: in the full run a popup
-        // left open by an earlier test in this window takes the first press
-        // (2026-12-20, mini PC ctest). The real press is checked on screen.
+        // clicked() rather than a synthesized press: in the full run (not
+        // alone) the press did not reach the button, probably state left by
+        // an earlier test (2026-12-20, mini PC ctest). The real press was
+        // checked on screen with injected input.
         gear.clicked()
         compare(settingsApp.opened, opened + 1)
         tryCompare(shell.controls, "visible", false)
