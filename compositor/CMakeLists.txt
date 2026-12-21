@@ -380,6 +380,17 @@ if(BUILD_TESTING)
                 $<TARGET_FILE:pane-compositor>)
     endif()
 
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(DBUS_RUN_SESSION AND Python3_Interpreter_FOUND)
+        execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import dbus, gi"
+            RESULT_VARIABLE PANE_PYTHON_DBUS ERROR_QUIET)
+        if(PANE_PYTHON_DBUS EQUAL 0)
+            add_test(NAME pane-remote-launcher
+                COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/RemoteLauncherTest.py"
+                    $<TARGET_FILE:pane-compositor>)
+        endif()
+    endif()
+
     add_executable(pane-eis-input-bridge-test
         tests/EisInputBridgeTest.cpp src/RemoteInputPolicy.cpp)
     target_compile_features(pane-eis-input-bridge-test PRIVATE cxx_std_20)

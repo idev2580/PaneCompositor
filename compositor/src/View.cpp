@@ -29,6 +29,17 @@ wlr_box View::logicalBounds() const noexcept {
 		size.height};
 }
 
+void View::notifyBoundsChanged(Server& server) {
+	if (!mapped()) return;
+	const auto box = logicalBounds();
+	if (box.x == reportedBounds_.x && box.y == reportedBounds_.y &&
+			box.width == reportedBounds_.width && box.height == reportedBounds_.height) {
+		return;
+	}
+	reportedBounds_ = box;
+	server.emitWindowsChanged();
+}
+
 std::string View::outputName() const {
 	wlr_output* output = layoutOutput();
 	return (output && output->name) ? std::string{output->name} : std::string{};

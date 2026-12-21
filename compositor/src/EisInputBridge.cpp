@@ -3,6 +3,7 @@
 #include "pane/EisInputBridge.hpp"
 
 #include "pane/Cursor.hpp"
+#include "pane/Keyboard.hpp"
 #include "pane/Output.hpp"
 #include "pane/PowerManager.hpp"
 #include "pane/SceneSurfaceOrigin.hpp"
@@ -34,6 +35,7 @@ const wlr_keyboard_impl eisKeyboardImpl{
 EisInputBridge::EisInputBridge(Server& server) : server_{server} {}
 
 EisInputBridge::~EisInputBridge() {
+	keyboardHandler_.reset();
 	if (keyboardInitialized_) {
 		wlr_keyboard_finish(&keyboard_);
 		keyboardInitialized_ = false;
@@ -53,6 +55,7 @@ bool EisInputBridge::initialize() {
 		return false;
 	}
 	wlr_keyboard_set_repeat_info(&keyboard_, 25, 600);
+	keyboardHandler_ = Keyboard::attachRemote(server_, keyboard_);
 	return true;
 }
 
@@ -156,21 +159,21 @@ void EisInputBridge::keyboardKey(
 	if (!keyboardInitialized_ || server_.sessionLocked()) {
 		return;
 	}
-	if (pressed && server_.powerManager().wakeOnInput()) {
+	if (keycode > KEY_MAX) {
 		return;
 	}
-	server_.powerManager().noteActivity();
+	if (!loggedKeyboardInput_) {
+		wlr_log(WLR_INFO, "First remote keyboard event received");
+		loggedKeyboardInput_ = true;
+	}
 	wlr_keyboard_key_event event{};
 	event.time_msec = timeMsec;
 	event.keycode = keycode;
 	event.update_state = true;
 	event.state =
 		pressed ? WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED;
+	// Keyboard handles shortcuts, input method grabs and seat delivery once.
 	wlr_keyboard_notify_key(&keyboard_, &event);
-	wlr_seat_set_keyboard(server_.seat(), &keyboard_);
-	wlr_seat_keyboard_notify_key(
-		server_.seat(), timeMsec, keycode, event.state);
-	wlr_seat_keyboard_notify_modifiers(server_.seat(), &keyboard_.modifiers);
 }
 
 void EisInputBridge::keyboardKeysym(

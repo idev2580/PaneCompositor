@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/portal/WaylandCaptureClient.hpp"
+#include "pane/portal/CaptureTransform.hpp"
 
 #include "ext-foreign-toplevel-list-v1-client-protocol.h"
 #include "ext-image-capture-source-v1-client-protocol.h"
@@ -99,6 +100,8 @@ struct WaylandCaptureClient::ActiveCapture {
 	WaylandCaptureClient* owner{};
 	std::uint64_t id{};
 	bool oneShot{};
+	bool firstFrame{true};
+	std::uint32_t transform{WL_OUTPUT_TRANSFORM_NORMAL};
 	ext_image_capture_source_v1* source{};
 	ext_image_copy_capture_session_v1* session{};
 	ext_image_copy_capture_frame_v1* frame{};
@@ -147,8 +150,10 @@ struct WaylandCaptureClient::ActiveCapture {
 			return;
 		}
 		static const ext_image_copy_capture_frame_v1_listener frameListener{
-			.transform = [](void*, ext_image_copy_capture_frame_v1*,
-							 std::uint32_t) {},
+			.transform = [](void* data, ext_image_copy_capture_frame_v1*,
+							 std::uint32_t value) {
+				static_cast<ActiveCapture*>(data)->transform = value;
+			},
 			.damage = [](void*, ext_image_copy_capture_frame_v1*, std::int32_t,
 						  std::int32_t, std::int32_t, std::int32_t) {},
 			.presentation_time = [](void*, ext_image_copy_capture_frame_v1*,
@@ -216,9 +221,22 @@ struct WaylandCaptureClient::ActiveCapture {
 		if (self->onFrame && self->buffer.data) {
 			const bool hasAlpha =
 				self->buffer.format == WL_SHM_FORMAT_ARGB8888;
-			self->onFrame(static_cast<const std::uint8_t*>(self->buffer.data),
-				self->buffer.width, self->buffer.height, self->buffer.stride,
-				hasAlpha);
+			const auto& buffer = self->buffer;
+			const auto* pixels = static_cast<const std::uint8_t*>(buffer.data);
+			if (self->firstFrame) {
+				qInfo() << "First capture frame" << self->id << buffer.width
+						<< buffer.height << "transform" << self->transform;
+				self->firstFrame = false;
+			}
+			if (self->transform == WL_OUTPUT_TRANSFORM_NORMAL) {
+				self->onFrame(pixels, buffer.width, buffer.height, buffer.stride, hasAlpha);
+			} else {
+				const QImage raw(pixels, buffer.width, buffer.height, buffer.stride,
+					hasAlpha ? QImage::Format_ARGB32 : QImage::Format_RGB32);
+				const QImage oriented = orientCapture(raw, self->transform);
+				self->onFrame(oriented.constBits(), oriented.width(), oriented.height(),
+					static_cast<std::uint32_t>(oriented.bytesPerLine()), hasAlpha);
+			}
 		}
 		if (self->oneShot) {
 			const std::uint64_t id = self->id;
@@ -236,6 +254,7 @@ struct WaylandCaptureClient::ActiveCapture {
 		if (self->frame == f) {
 			self->frame = nullptr;
 		}
+		qWarning() << "Capture frame failed" << self->id << "reason" << reason;
 		if (reason ==
 			EXT_IMAGE_COPY_CAPTURE_FRAME_V1_FAILURE_REASON_BUFFER_CONSTRAINTS) {
 			self->buffer.reset();
@@ -524,6 +543,14 @@ bool WaylandCaptureClient::captureOnce(const QString& sourceKind,
 	if (const auto it = captures_.find(id); it != captures_.end()) {
 		it->second->oneShot = true;
 	}
+	// A powered-down output may never deliver a frame or a failure event.
+	QTimer::singleShot(5000, this, [this, id, finished, onDone]() {
+		if (*finished) return;
+		*finished = true;
+		qWarning() << "Screenshot timed out waiting for frame" << id;
+		stopStream(id);
+		if (onDone) onDone(QImage{});
+	});
 	return true;
 }
 

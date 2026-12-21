@@ -272,6 +272,7 @@ void XdgView::setPosition(int x, int y) {
 		}
 	}
 	wlr_scene_node_set_position(&sceneTree_->node, x, y);
+	notifyBoundsChanged(server_);
 }
 
 void XdgView::applyPosition() {

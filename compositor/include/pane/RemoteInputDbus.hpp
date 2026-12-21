@@ -61,6 +61,8 @@ private:
 	static int methodNotifyTouchUp(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 
+	[[nodiscard]] bool fromPortal(sd_bus_message* message) const;
+	std::string portalSender_;
 	sd_bus* bus_{};
 	Server& server_;
 	sd_bus_slot* slot_{};

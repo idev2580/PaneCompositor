@@ -11,6 +11,7 @@
 #include <QDBusConnection>
 #include <QDBusReply>
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QImage>
 #include <QStandardPaths>
@@ -40,9 +41,11 @@ QVariantList buildMonitorChoices(const WaylandCaptureClient& capture) {
 	return monitors;
 }
 
-QVariantList buildWindowChoices(const WaylandCaptureClient& capture) {
+QVariantList buildWindowChoices(const WaylandCaptureClient& capture,
+	const QString& activeWindow) {
 	QVariantList windows;
 	for (const ToplevelDescriptor& top : capture.toplevels()) {
+		if (!activeWindow.isEmpty() && top.identifier != activeWindow) continue;
 		QVariantMap item;
 		item.insert(QStringLiteral("id"), top.identifier);
 		item.insert(QStringLiteral("appId"), top.appId);
@@ -86,14 +89,17 @@ QString ScreenshotPortal::saveScreenshotImage(const QImage& image) {
 
 void ScreenshotPortal::captureAndReply(const QDBusMessage& message,
 	const QString& sourceKind, const QString& target) {
+	qInfo() << "Screenshot capture requested:" << sourceKind;
 	if (sessions_.captureClient().connected()) {
 		const bool started = sessions_.captureClient().captureOnce(
 			sourceKind, target, false, [message](const QImage& image) {
 				const QString saved = saveScreenshotImage(image);
 				if (saved.isEmpty()) {
+					qWarning() << "Screenshot capture or PNG save failed";
 					sendPortalReply(message, PortalResponse::Failed, {});
 					return;
 				}
+				qInfo() << "Screenshot PNG saved:" << image.size();
 				QVariantMap res;
 				res.insert(
 					QStringLiteral("uri"), QUrl::fromLocalFile(saved).toString());
@@ -102,6 +108,12 @@ void ScreenshotPortal::captureAndReply(const QDBusMessage& message,
 		if (started) {
 			return;
 		}
+	}
+	// Never substitute a whole display for a selected window.
+	if (sourceKind == QStringLiteral("window") || !target.isEmpty()) {
+		qWarning() << "Selected screenshot source unavailable";
+		sendPortalReply(message, PortalResponse::Failed, {});
+		return;
 	}
 	// Fallback to compositor's built-in TakeFullScreen D-Bus method.
 	QDBusMessage call = QDBusMessage::createMethodCall(
@@ -133,36 +145,40 @@ uint ScreenshotPortal::Screenshot(const QDBusObjectPath& handle,
 	const std::uint32_t targetMode =
 		options.value(QStringLiteral("target"), 0U).toUInt();
 
-	if (!interactive && targetMode != 2U) {
-		if (targetMode == 8U) {
-			// Active window: query compositor's stacked window list for top active.
-			QDBusMessage winCall = QDBusMessage::createMethodCall(
-				QStringLiteral("org.pane.Compositor"),
-				QStringLiteral("/org/pane/Compositor/Windows"),
-				QStringLiteral("org.pane.Compositor.Windows"),
-				QStringLiteral("ListWindows"));
-			const QDBusMessage winReply =
-				QDBusConnection::sessionBus().call(winCall);
-			if (winReply.type() == QDBusMessage::ReplyMessage &&
-					!winReply.arguments().isEmpty()) {
-				const auto arg =
-					winReply.arguments().at(0).value<QDBusArgument>();
-				VariantMapList wins;
-				arg >> wins;
-				for (const QVariantMap& w : wins) {
-					if (w.value(QStringLiteral("active")).toBool()) {
-						const QString ident =
-							w.value(QStringLiteral("identifier")).toString();
-						if (!ident.isEmpty()) {
-							captureAndReply(
-								message, QStringLiteral("window"), ident);
-							return PortalResponse::Success;
-						}
-					}
+	QString activeWindow;
+	if (targetMode == 8U) {
+		// Active window: query compositor's stacked window list for top active.
+		QDBusMessage winCall = QDBusMessage::createMethodCall(
+			QStringLiteral("org.pane.Compositor"),
+			QStringLiteral("/org/pane/Compositor/Windows"),
+			QStringLiteral("org.pane.Compositor.Windows"),
+			QStringLiteral("ListWindows"));
+		const QDBusMessage winReply =
+			QDBusConnection::sessionBus().call(winCall);
+		if (winReply.type() == QDBusMessage::ReplyMessage &&
+				!winReply.arguments().isEmpty()) {
+			const auto arg =
+				winReply.arguments().at(0).value<QDBusArgument>();
+			VariantMapList wins;
+			arg >> wins;
+			for (const QVariantMap& w : wins) {
+				if (w.value(QStringLiteral("active")).toBool()) {
+					const QString ident =
+						w.value(QStringLiteral("identifier")).toString();
+					activeWindow = ident;
+					break;
 				}
 			}
 		}
-		captureAndReply(message, QStringLiteral("monitor"), QString{});
+		if (activeWindow.isEmpty()) {
+			qWarning() << "Active window unavailable for screenshot";
+			sendPortalReply(message, PortalResponse::Failed, {});
+			return PortalResponse::Failed;
+		}
+	}
+	if (!interactive && targetMode != 2U) {
+		captureAndReply(message, activeWindow.isEmpty()
+			? QStringLiteral("monitor") : QStringLiteral("window"), activeWindow);
 		return PortalResponse::Success;
 	}
 
@@ -173,9 +189,9 @@ uint ScreenshotPortal::Screenshot(const QDBusObjectPath& handle,
 	prompt.appId = appId;
 	prompt.askScreenCast = true;
 	prompt.allowMonitors = (targetMode == 0U || targetMode == 1U);
-	prompt.allowWindows = (targetMode == 0U || targetMode == 2U);
+	prompt.allowWindows = (targetMode == 0U || targetMode == 2U || targetMode == 8U);
 	prompt.monitors = buildMonitorChoices(sessions_.captureClient());
-	prompt.windows = buildWindowChoices(sessions_.captureClient());
+	prompt.windows = buildWindowChoices(sessions_.captureClient(), activeWindow);
 	if (!consent_.startPrompt(prompt,
 			[this, message, request](const ConsentResult& res) {
 				request->deleteLater();

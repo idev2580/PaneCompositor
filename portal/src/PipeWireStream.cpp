@@ -81,7 +81,7 @@ const spa_pod* buildBuffersPod(spa_pod_builder* builder, std::uint32_t width,
 	spa_pod_builder_int(builder, static_cast<std::int32_t>(stride));
 
 	spa_pod_builder_prop(builder, SPA_PARAM_BUFFERS_dataType, 0);
-	spa_pod_builder_int(builder, (1 << SPA_DATA_MemPtr));
+	spa_pod_builder_int(builder, (1 << SPA_DATA_MemFd));
 
 	return static_cast<const spa_pod*>(spa_pod_builder_pop(builder, &objFrame));
 }
@@ -116,6 +116,13 @@ bool PipeWireStream::initialize(const std::string& label) {
 				static_cast<int>(newState), error);
 		};
 		ev.param_changed = &PipeWireStream::onParamChanged;
+		ev.process = [](void* data) {
+			auto& self = *static_cast<PipeWireStream*>(data);
+			if (!self.pendingFrame_.empty() && self.streaming_ &&
+					self.queueFrameLocked(self.pendingFrame_.data(), self.pendingStride_)) {
+				self.pendingFrame_.clear();
+			}
+		};
 		return ev;
 	}();
 
@@ -142,7 +149,7 @@ bool PipeWireStream::initialize(const std::string& label) {
 		buildVideoFormatPod(&builder, width_, height_, hasAlpha_),
 	};
 
-	const int flags = PW_STREAM_FLAG_DRIVER | PW_STREAM_FLAG_ALLOC_BUFFERS;
+	const int flags = PW_STREAM_FLAG_DRIVER | PW_STREAM_FLAG_MAP_BUFFERS;
 	const int rc = pw_stream_connect(stream_, PW_DIRECTION_OUTPUT, PW_ID_ANY,
 		static_cast<pw_stream_flags>(flags), params, 1);
 	if (rc < 0) {
@@ -209,39 +216,47 @@ void PipeWireStream::pushFrame(const std::uint8_t* pixels, std::uint32_t width,
 	}
 	pw_thread_loop* loop = context_.threadLoop();
 	pw_thread_loop_lock(loop);
-	if (width != width_ || height != height_ || hasAlpha != hasAlpha_) {
+	const bool changed = width != width_ || height != height_ || hasAlpha != hasAlpha_;
+	if (changed) {
 		width_ = width;
 		height_ = height;
 		hasAlpha_ = hasAlpha;
 		updateFormatParamsLocked();
-		pw_thread_loop_unlock(loop);
-		return;
 	}
-	if (!streaming_) {
-		pw_thread_loop_unlock(loop);
-		return;
+	// Capture can finish before the consumer attaches. A static desktop
+	// may not produce another frame until the next damage event.
+	if (changed || !streaming_ || !queueFrameLocked(pixels, stride)) {
+		pendingStride_ = stride;
+		pendingFrame_.assign(pixels, pixels + static_cast<std::size_t>(height) * stride);
+	} else {
+		pendingFrame_.clear();
 	}
+	if (streaming_) pw_stream_trigger_process(stream_);
+	pw_thread_loop_unlock(loop);
+}
+
+bool PipeWireStream::queueFrameLocked(const std::uint8_t* pixels, std::uint32_t stride) {
 	pw_buffer* pwBuf = pw_stream_dequeue_buffer(stream_);
-	if (!pwBuf || !pwBuf->buffer || pwBuf->buffer->n_datas == 0U) {
-		pw_thread_loop_unlock(loop);
-		return;
+	if (!pwBuf) return false;
+	if (!pwBuf->buffer || pwBuf->buffer->n_datas == 0U) {
+		pw_stream_return_buffer(stream_, pwBuf);
+		return false;
 	}
 	spa_data& dst = pwBuf->buffer->datas[0];
 	const std::uint32_t dstStride = width_ * 4U;
-	const std::uint32_t copyStride = std::min(stride, dstStride);
-	const std::uint32_t requiredSize = dstStride * height_;
-	if (dst.data && dst.maxsize >= requiredSize) {
-		auto* out = static_cast<std::uint8_t*>(dst.data);
-		for (std::uint32_t row = 0; row < height_; ++row) {
-			std::memcpy(
-				out + row * dstStride, pixels + row * stride, copyStride);
-		}
-		dst.chunk->offset = 0;
-		dst.chunk->stride = static_cast<std::int32_t>(dstStride);
-		dst.chunk->size = requiredSize;
+	const std::size_t size = static_cast<std::size_t>(dstStride) * height_;
+	if (!dst.data || !dst.chunk || dst.maxsize < size || stride < dstStride) {
+		pw_stream_return_buffer(stream_, pwBuf);
+		return false;
 	}
-	pw_stream_queue_buffer(stream_, pwBuf);
-	pw_thread_loop_unlock(loop);
+	auto* out = static_cast<std::uint8_t*>(dst.data);
+	for (std::uint32_t row = 0; row < height_; ++row) {
+		std::memcpy(out + row * dstStride, pixels + row * stride, dstStride);
+	}
+	dst.chunk->offset = 0;
+	dst.chunk->stride = static_cast<std::int32_t>(dstStride);
+	dst.chunk->size = static_cast<std::uint32_t>(size);
+	return pw_stream_queue_buffer(stream_, pwBuf) >= 0;
 }
 
 void PipeWireStream::onStateChanged(
@@ -254,6 +269,9 @@ void PipeWireStream::onStateChanged(
 	}
 	self->streaming_ = (state == PW_STREAM_STATE_STREAMING);
 	if (self->stream_) {
+		if (self->streaming_ && !self->pendingFrame_.empty()) {
+			pw_stream_trigger_process(self->stream_);
+		}
 		const std::uint32_t id = pw_stream_get_node_id(self->stream_);
 		if (id != PW_ID_ANY && id != 0U) {
 			self->nodeId_ = id;

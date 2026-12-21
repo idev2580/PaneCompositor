@@ -106,6 +106,7 @@ public:
 	[[nodiscard]] virtual wlr_scene_tree* sceneTree() const noexcept = 0;
 
 protected:
+	void notifyBoundsChanged(Server& server);
 	View() noexcept;
 	virtual Server& snapServer() const = 0;
 	virtual wlr_output* layoutOutput() const = 0;
@@ -124,6 +125,7 @@ protected:
 private:
 	static void handleCaptureSourceDestroy(wl_listener* listener, void* data);
 
+	wlr_box reportedBounds_{};
 	std::uint64_t id_{};
 	wlr_ext_image_capture_source_v1* captureSource_{};
 	SignalListener captureSourceDestroyListener_;

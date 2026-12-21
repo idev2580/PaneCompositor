@@ -11,6 +11,7 @@
 
 #include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDebug>
 
 #include <unistd.h>
 
@@ -154,6 +155,8 @@ uint RemoteDesktopPortal::Start(const QDBusObjectPath& handle,
 			sendReply(message, PortalResponse::Failed, {});
 			return;
 		}
+		qInfo() << "RemoteDesktop started: devices" << live->grantedDevices
+				<< "screencast" << withCast;
 		sessions_.notifySessionStarted(*live);
 		QVariantMap out;
 		out.insert(QStringLiteral("devices"), live->grantedDevices);
@@ -247,6 +250,7 @@ QDBusUnixFileDescriptor RemoteDesktopPortal::ConnectToEIS(
 			QStringLiteral("No EIS connection available for session")));
 		return {};
 	}
+	qInfo() << "RemoteDesktop handing EIS connection to client";
 	QDBusUnixFileDescriptor fd{session->pendingEisFd};
 	::close(session->pendingEisFd);
 	session->pendingEisFd = -1;

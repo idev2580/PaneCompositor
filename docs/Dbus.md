@@ -94,11 +94,12 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | `MoveResizeWindow(t id, i x, i y, i width, i height) → b` | 창 논리 좌표 이동 및 크기 요청 |
 | `CloseWindow(t id) → b` | 창 닫기 요청 |
 | `CenterWindow(app_id, title) → b` | 창 중앙 이동 요청 |
-| `WindowsChanged()` | 창 생성·소멸·제목/앱ID/활성 변경 알림 |
+| `WindowsChanged()` | 창 생성·소멸·위치·크기·제목/앱ID/활성 변경 알림 |
 
 ### RemoteInput (`org.pane.Compositor.RemoteInput`)
 
 `pane-portal`의 `RemoteDesktop` 백엔드가 컴포지터의 `libeis` Emulated Input Server 세션을 열고 제어하기 위한 인터페이스.
+세션을 열 때 Pane 포털의 D-Bus 이름 소유자를 확인하고, 입력과 종료 요청도 해당 연결에서만 받는다.
 
 | 메서드/시그널 | 방향 |
 |---|---|

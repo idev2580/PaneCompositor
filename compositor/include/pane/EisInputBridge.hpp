@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string_view>
 
 extern "C" {
@@ -16,6 +17,7 @@ struct xkb_keymap;
 
 namespace pane {
 
+class Keyboard;
 class Server;
 
 // Injects emulated pointer, keyboard, and touch events into PaneCompositor's
@@ -72,6 +74,8 @@ private:
 	Server& server_;
 	wlr_keyboard keyboard_{};
 	bool keyboardInitialized_{};
+	std::unique_ptr<Keyboard> keyboardHandler_;
+	bool loggedKeyboardInput_{};
 	std::map<std::uint32_t, std::int32_t> touchPoints_;
 };
 

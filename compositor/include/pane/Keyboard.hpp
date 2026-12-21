@@ -21,6 +21,8 @@ class Keyboard final {
 public:
 	static std::unique_ptr<Keyboard> create(Server& server,
 		wlr_input_device* device);
+	// The bridge owns the device and supplies its keymap and lifetime.
+	static std::unique_ptr<Keyboard> attachRemote(Server& server, wlr_keyboard& device);
 	~Keyboard() = default;
 
 	Keyboard(const Keyboard&) = delete;
@@ -56,6 +58,7 @@ private:
 	wlr_input_device* device_{};
 	wlr_keyboard* keyboard_{};
 	bool isVirtual_{false};
+	bool remote_{};
 	std::array<bool, KEY_MAX + 1> suppressedKeys_{};
 	std::array<bool, KEY_MAX + 1> grabbedKeys_{};
 	SignalListener modifiersListener_;

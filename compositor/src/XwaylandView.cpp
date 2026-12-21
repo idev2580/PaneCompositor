@@ -330,6 +330,7 @@ void XwaylandView::setPosition(int x, int y) {
 		}
 	}
 	wlr_scene_node_set_position(&sceneTree_->node, x, y);
+	notifyBoundsChanged(server_);
 	if (xsurface_) {
 		wlr_xwayland_surface_configure(xsurface_,
 			clampPosition(manager_.toX(x)),
@@ -794,6 +795,7 @@ void XwaylandView::handleCommit(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<XwaylandView>(listener);
 	view.updateTitleBar();
+	view.notifyBoundsChanged(view.server_);
 	if (view.restoring() && view.xsurface_->surface &&
 			view.xsurface_->surface->current.width == view.xsurface_->width &&
 			view.xsurface_->surface->current.height == view.xsurface_->height) {

@@ -51,6 +51,15 @@ std::unique_ptr<Keyboard> Keyboard::create(Server& server,
 	return keyboard->initialize() ? std::move(keyboard) : nullptr;
 }
 
+std::unique_ptr<Keyboard> Keyboard::attachRemote(Server& server, wlr_keyboard& device) {
+	auto keyboard = std::unique_ptr<Keyboard>{new Keyboard{server, &device.base}};
+	keyboard->remote_ = true;
+	keyboard->isVirtual_ = true;
+	keyboard->modifiersListener_.connect(device.events.modifiers);
+	keyboard->keyListener_.connect(device.events.key);
+	return keyboard;
+}
+
 bool Keyboard::initialize() {
 	isVirtual_ = wlr_input_device_get_virtual_keyboard(device_) != nullptr;
 	if (!isVirtual_ || !keyboard_->keymap) {
@@ -135,7 +144,7 @@ bool Keyboard::handlePress(std::uint32_t keycode) {
 	const int count = xkb_state_key_get_syms(keyboard_->xkb_state,
 		keycode + 8, &symbols);
 	for (int index = 0; index < count; ++index) {
-		if (handleVtSwitch(symbols[index])) {
+		if (!remote_ && handleVtSwitch(symbols[index])) {
 			shortcuts.cancelModifierOnly();
 			return true;
 		}
@@ -215,7 +224,7 @@ void Keyboard::handleKey(wl_listener* listener, void* data) {
 		}
 		handled = true;
 	} else if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
-			event->keycode == KEY_POWER &&
+			!keyboard.remote_ && event->keycode == KEY_POWER &&
 			keyboard.server_.powerManager().handlePowerKey()) {
 		// Matched by evdev code, not keysym: the power key is KEY_POWER
 		// whatever the keymap says.

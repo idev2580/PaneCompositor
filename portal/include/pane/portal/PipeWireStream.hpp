@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <spa/utils/hook.h>
 
@@ -39,6 +40,7 @@ private:
 		std::uint32_t height, bool hasAlpha) noexcept;
 	bool initialize(const std::string& label);
 	void updateFormatParamsLocked();
+	bool queueFrameLocked(const std::uint8_t* pixels, std::uint32_t stride);
 
 	static void onStateChanged(
 		void* data, int oldState, int newState, const char* error);
@@ -53,6 +55,8 @@ private:
 	std::uint32_t height_{};
 	bool hasAlpha_{true};
 	bool streaming_{false};
+	std::vector<std::uint8_t> pendingFrame_;
+	std::uint32_t pendingStride_{};
 };
 
 } // namespace pane::portal

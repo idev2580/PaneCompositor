@@ -10,6 +10,7 @@
 #include <systemd/sd-bus.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -87,9 +88,28 @@ void RemoteInputDbus::emitSessionClosed(const std::string& sessionId) {
 	}
 }
 
+bool RemoteInputDbus::fromPortal(sd_bus_message* message) const {
+	const char* sender = sd_bus_message_get_sender(message);
+	return sender && portalSender_ == sender;
+}
+
 int RemoteInputDbus::methodOpenEisSession(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	// Resolve the backend once per session, not on every key or pointer event.
+	sd_bus_creds* creds = nullptr;
+	const char* sender = sd_bus_message_get_sender(message);
+	const char* owner = nullptr;
+	const bool authorized = sender && sd_bus_get_name_creds(self.bus_,
+		"org.freedesktop.impl.portal.desktop.pane", SD_BUS_CREDS_UNIQUE_NAME,
+		&creds) >= 0 && sd_bus_creds_get_unique_name(creds, &owner) >= 0 &&
+		std::strcmp(sender, owner) == 0;
+	sd_bus_creds_unref(creds);
+	if (!authorized) {
+		return sd_bus_error_setf(retError, SD_BUS_ERROR_ACCESS_DENIED,
+			"Remote input requires the Pane portal");
+	}
+	self.portalSender_ = sender;
 	std::uint32_t devices = 0;
 	if (sd_bus_message_read(message, "u", &devices) < 0) {
 		return sd_bus_error_setf(
@@ -116,6 +136,7 @@ int RemoteInputDbus::methodOpenEisSession(sd_bus_message* message,
 int RemoteInputDbus::methodCloseEisSession(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	if (sd_bus_message_read(message, "s", &sessionId) < 0 || !sessionId) {
 		return sd_bus_error_setf(
@@ -129,6 +150,7 @@ int RemoteInputDbus::methodCloseEisSession(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyPointerMotion(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	double dx = 0.0;
 	double dy = 0.0;
@@ -149,6 +171,7 @@ int RemoteInputDbus::methodNotifyPointerMotion(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyPointerMotionAbsolute(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	const char* output{};
 	double x = 0.0;
@@ -171,6 +194,7 @@ int RemoteInputDbus::methodNotifyPointerMotionAbsolute(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyPointerButton(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	std::int32_t button = 0;
 	std::uint32_t state = 0;
@@ -192,6 +216,7 @@ int RemoteInputDbus::methodNotifyPointerButton(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyPointerAxis(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	double dx = 0.0;
 	double dy = 0.0;
@@ -212,6 +237,7 @@ int RemoteInputDbus::methodNotifyPointerAxis(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyPointerAxisDiscrete(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	std::uint32_t axis = 0;
 	std::int32_t steps = 0;
@@ -236,6 +262,7 @@ int RemoteInputDbus::methodNotifyPointerAxisDiscrete(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyKeyboardKeycode(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	std::int32_t keycode = 0;
 	std::uint32_t state = 0;
@@ -256,6 +283,7 @@ int RemoteInputDbus::methodNotifyKeyboardKeycode(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyKeyboardKeysym(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	std::int32_t keysym = 0;
 	std::uint32_t state = 0;
@@ -276,6 +304,7 @@ int RemoteInputDbus::methodNotifyKeyboardKeysym(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyTouchDown(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	const char* output{};
 	std::uint32_t slot = 0;
@@ -300,6 +329,7 @@ int RemoteInputDbus::methodNotifyTouchDown(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyTouchMotion(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	const char* output{};
 	std::uint32_t slot = 0;
@@ -324,6 +354,7 @@ int RemoteInputDbus::methodNotifyTouchMotion(sd_bus_message* message,
 int RemoteInputDbus::methodNotifyTouchUp(sd_bus_message* message,
 	void* userdata, sd_bus_error* retError) {
 	auto& self = *static_cast<RemoteInputDbus*>(userdata);
+	if (!self.fromPortal(message)) return -EACCES;
 	const char* sessionId{};
 	std::uint32_t slot = 0;
 	if (sd_bus_message_read(message, "su", &sessionId, &slot) < 0 ||
