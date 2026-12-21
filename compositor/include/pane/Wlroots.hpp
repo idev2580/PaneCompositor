@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
 // wlroots is a C library and its public headers don't provide C++ linkage

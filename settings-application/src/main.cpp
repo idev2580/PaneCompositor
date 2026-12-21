@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/settings/DaemonObject.hpp"
 #include "pane/settings/DisplaySettingsClient.hpp"
 #include "pane/settings/InputSettingsClient.hpp"

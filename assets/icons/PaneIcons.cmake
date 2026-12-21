@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 idev2580
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Button icons shared by the shell and the settings application, served at
 # qrc:/pane/icons/<name>.svg. Material Symbols (Google, Apache License 2.0,
 # see LICENSE), outlined style, 24 px, files named as in Material Symbols.

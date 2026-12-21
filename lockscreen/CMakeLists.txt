@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 idev2580
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 cmake_minimum_required(VERSION 3.24)
 # C: the wayland-scanner protocol code (qt_generate_wayland_protocol_client_sources).
 project(PaneLockscreen VERSION 0.1.0 LANGUAGES C CXX)

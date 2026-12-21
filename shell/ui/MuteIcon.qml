@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
 
 // Speaker with a cross, shown in the top bar while the default output is

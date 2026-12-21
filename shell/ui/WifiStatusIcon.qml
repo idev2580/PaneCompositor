@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
 
 // Wi-Fi status drawn as a fan of three arcs and a dot, so it does not

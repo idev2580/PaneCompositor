@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
 
 // A tap anywhere on the strip opposite the bar closes the launcher.

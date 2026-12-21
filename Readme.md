@@ -185,3 +185,11 @@ For shell and scripting, the compositor should contain below features and expose
 Kind of generalized concept of "App pair" in iPadOS.
 
 By grouping some windows as one app, minimize/restore them at once.
+
+## License
+
+PaneCompositor is licensed under the **MIT + NO CLAUDE License (MITNC-1.0)** (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`). See [`LICENSE`](LICENSE) for the full text.
+
+Third-party assets and Wayland protocol definitions keep their own licenses:
+- `assets/icons/`: Apache-2.0 (`assets/icons/LICENSE`)
+- `shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml` and `osk/protocols/virtual-keyboard-unstable-v1.xml`: permissive notices embedded in each XML file.

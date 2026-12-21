@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
 
 // Gear for the quick controls' settings button (docs/design/ControlPanel.md

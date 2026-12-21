@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Guards the wlroots contract Touch.cpp relies on: cursor-level touch
 // signals carry the originating device and output-transform-adjusted
 // coordinates, and absolute_to_layout_coords() scales those into the

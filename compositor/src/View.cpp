@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/View.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"

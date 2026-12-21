@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 idev2580
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // pane-lockscreen: the PaneCompositor lock screen
 // (docs/design/LockScreen.md). Started by the compositor with its Wayland
 // connection in WAYLAND_SOCKET; locks with ext-session-lock-v1, shows a
