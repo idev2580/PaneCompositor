@@ -22,6 +22,8 @@ public:
     QVariantList targets() const { return targets_; }
     // Mode sizes are unrotated: 90/270-degree transforms swap the axes.
     static bool effectivePortrait(int width, int height, unsigned transform);
+    // Logical bar width from physical mode dimensions, transform and output scale.
+    static int effectiveLogicalWidth(int width, int height, unsigned transform, double scale);
     // Compositor primary matched by connector name wins; Qt primary is
     // the fallback. The result is always valid for non-empty names.
     static int primaryIndex(const QStringList& screenNames, const QString& compositorPrimary, int qtPrimary);
@@ -38,6 +40,7 @@ private:
         int width{};
         int height{};
         unsigned transform{};
+        double scale{1.0};
         bool known{};
     };
     OutputInfo outputInfo(const QString& name);

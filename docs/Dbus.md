@@ -27,6 +27,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Power` | `org.pane.Settings.Power` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Lock` | `org.pane.Settings.Lock` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shortcuts` | `org.pane.Settings.Shortcuts` |
+| 데몬 | `org.freedesktop.impl.portal.desktop.pane` | `/org/freedesktop/portal/desktop` | `org.freedesktop.impl.portal.Settings` |
 
 ## 컴포지터 제공 API
 
@@ -72,6 +73,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | `GetLidCloseAction() → s` / `SetLidCloseAction(s) → b` | 조회/적용 (`system`, `screen_off`, `ignore`) |
 | `GetScreenOff() → b` / `SetScreenOff(b) → b` | 전원 버튼식 화면 꺼짐 조회/모든 화면 끄기·켜기 (`false`: logind 잠금을 못 잡아 끄지 않음) |
 | `GetScreenOffTimeout() → u` / `SetScreenOffTimeout(u) → b` | 화면 자동끄기: 입력 없이 지난 초, 0 = 안 함 |
+| `GetAutoSuspendTimeout() → u` / `SetAutoSuspendTimeout(u) → b` | 자동 절전: 모든 화면이 꺼진 뒤 입력 없이 지난 초, 0 = 안 함 (실제 seat 세션에서 `logind.Suspend(false)` 비동기 호출) |
 | `ScreenOffChanged(b)` | 전원 버튼, 자동끄기나 `SetScreenOff`로 모든 화면이 꺼지거나 켜짐 (덮개로 내장 화면만 꺼진 것은 제외) |
 
 `Set*Action`은 지원하지 않는 값이면 `InvalidArgs` 오류, 값은 받았지만 logind 잠금을 못 잡았으면 `false`
@@ -151,6 +153,9 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 
 ### Settings.Display — [화면 설정 API 일람](DisplaySettings.md) 참조
 
+- `GetOutput(s)`에는 EDID 물리 크기(`phys_width`, `phys_height`)와 계산된 `dpi`, `recommended_scale`이 포함된다.
+- `GetAutoHiDpi() → b` / `SetAutoHiDpi(b) → b` / `AutoHiDpiChanged()`: 수동 배율이 저장되지 않은 모니터에 EDID 권장 배율을 자동 적용할지 설정한다(기본 `true`).
+
 | 소비자 | 용도 |
 |---|---|
 | 설정 앱 `displayClient` | Display 설정 UI 읽기/쓰기 |
@@ -203,11 +208,26 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | `GetPowerButtonAction() → s` / `SetPowerButtonAction(s) → b` | 조회/저장 후 컴포지터에 적용 (`true` = 저장됨, 적용 실패는 로그만, 지원 안 하는 값은 `false`) |
 | `GetLidCloseAction() → s` / `SetLidCloseAction(s) → b` | 조회/저장 후 컴포지터에 적용 (`true` = 저장됨, 적용 실패는 로그만) |
 | `GetScreenOffTimeout() → u` / `SetScreenOffTimeout(u) → b` | 화면 자동끄기 초(0 = 안 함, 최대 86400) 조회/저장 후 적용 (범위 밖이면 `false`) |
-| `PowerButtonActionChanged()` / `LidCloseActionChanged()` / `ScreenOffTimeoutChanged()` | 변경 알림 |
+| `GetAutoSuspendTimeout() → u` / `SetAutoSuspendTimeout(u) → b` | 화면 꺼진 뒤 자동 절전 초(0 = 안 함, 최대 86400) 조회/저장 후 적용 |
+| `GetShowBatteryPercentage() → b` / `SetShowBatteryPercentage(b) → b` | 상단바 배터리 퍼센트 표시 여부 조회/저장 (기본 `true`) |
+| `PowerButtonActionChanged()` / `LidCloseActionChanged()` / `ScreenOffTimeoutChanged()` / `AutoSuspendTimeoutChanged()` / `ShowBatteryPercentageChanged()` | 변경 알림 |
 
 | 소비자 | 용도 |
 |---|---|
 | 설정 앱 `powerClient` | Power 설정 UI 읽기/쓰기 |
+| 셸 `BatteryControl` | 상단바 배터리 퍼센트 표시 옵션 구독 |
+
+### Portal.Settings (`org.freedesktop.impl.portal.Settings`)
+
+서비스 `org.freedesktop.impl.portal.desktop.pane`, 경로 `/org/freedesktop/portal/desktop`.
+`xdg-desktop-portal`이 `pane-portals.conf`를 통해 조회한다([구현 노트](design/PortalSddmSuspendHiDpi.md)).
+
+| 메서드/시그널/속성 | 방향 | 값 |
+|---|---|---|
+| `version` (property, `u`) | 읽기 | `1` |
+| `ReadAll(as) → a{sa{sv}}` | 조회 | `org.freedesktop.appearance`의 `color-scheme`(`u`: `1`=dark, `2`=light), `accent-color`(`(ddd)` sRGB) |
+| `Read(ss) → v` | 단건 조회 | 없으면 `org.freedesktop.portal.Error.NotFound` |
+| `SettingChanged(ssv)` | 변경 알림 | `ShellService` 색 구성·메인 색 변경 시 발행 |
 ### Settings.Lock (`org.pane.Settings.Lock`)
 
 저장 위치는 `display-settings.json`의 `"lock": {"lock_after_screen_off": true, "lock_delay": 0}`.

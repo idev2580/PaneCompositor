@@ -114,6 +114,8 @@ bool appendInfo(sd_bus_message* reply, const DisplayInfo& info) {
 		appendStringEntry(reply, "serial", info.serial) &&
 		appendIntEntry(reply, "width", info.width) &&
 		appendIntEntry(reply, "height", info.height) &&
+		appendIntEntry(reply, "phys_width", info.physWidth) &&
+		appendIntEntry(reply, "phys_height", info.physHeight) &&
 		appendIntEntry(reply, "refresh", info.refresh) &&
 		appendDoubleEntry(reply, "scale", info.scale) &&
 		appendUintEntry(reply, "transform", info.transform) &&

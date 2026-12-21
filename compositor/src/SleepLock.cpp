@@ -77,6 +77,10 @@ void SleepLock::stopWatching() noexcept {
 SleepLock::~SleepLock() {
 	releaseInhibitor();
 	stopWatching();
+	if (suspendSlot_) {
+		sd_bus_slot_unref(suspendSlot_);
+		suspendSlot_ = nullptr;
+	}
 	if (inhibitSlot_) {
 		sd_bus_slot_unref(inhibitSlot_);
 		inhibitSlot_ = nullptr;
@@ -117,6 +121,42 @@ void SleepLock::lockShown() {
 		wlr_log(WLR_INFO, "Lock shown; letting the system sleep");
 		releaseInhibitor();
 	}
+}
+
+bool SleepLock::suspend() {
+	if (!bus_ || !ioSource_) {
+		wlr_log(WLR_ERROR, "Cannot suspend: system bus unavailable");
+		return false;
+	}
+	if (suspendSlot_) {
+		return true;
+	}
+	// interactive=false: unattended auto-suspend must not block waiting for a
+	// polkit prompt while screens are dark (org.freedesktop.login1(5)).
+	const int result = sd_bus_call_method_async(bus_, &suspendSlot_,
+		loginService, loginPath, loginManager, "Suspend",
+		&SleepLock::handleSuspendReply, this, "b", 0);
+	if (result < 0) {
+		wlr_log(WLR_ERROR, "Cannot ask logind to suspend (%s)",
+			std::strerror(-result));
+		return false;
+	}
+	dispatch();
+	return true;
+}
+
+int SleepLock::handleSuspendReply(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	static_cast<void>(retError);
+	auto& self = *static_cast<SleepLock*>(userdata);
+	sd_bus_slot_unref(self.suspendSlot_);
+	self.suspendSlot_ = nullptr;
+	if (sd_bus_message_is_method_error(message, nullptr)) {
+		const sd_bus_error* error = sd_bus_message_get_error(message);
+		wlr_log(WLR_ERROR, "logind refused suspend: %s",
+			error && error->message ? error->message : "unknown error");
+	}
+	return 0;
 }
 
 int SleepLock::handleInhibitReply(sd_bus_message* message, void* userdata,

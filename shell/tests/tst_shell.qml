@@ -174,6 +174,7 @@ TestCase {
         id: battery
         property bool present: false
         property real percentage: 0
+        property bool showPercentage: true
     }
     QtObject {
         id: notifications
@@ -547,8 +548,19 @@ TestCase {
         compare(bt.shownDots, 2)
         battery.present = true
         battery.percentage = 57.4
+        battery.showPercentage = true
         verify(findChild(bar, "batteryIcon").visible)
         compare(findChild(bar, "batteryIcon").percentage, 57.4)
+        const pctLabel = findChild(bar, "batteryPercentageLabel")
+        verify(pctLabel !== null)
+        verify(pctLabel.visible)
+        compare(pctLabel.text, "57%")
+        battery.showPercentage = false
+        verify(!pctLabel.visible)
+        battery.showPercentage = true
+        const controlsBtn = findChild(bar, "controlsButton")
+        const notifIndicator = findChild(controlsBtn, "notificationIndicator")
+        verify(notifIndicator !== null)
         const circle = findChild(bar, "notificationCircle")
         compare(circle.color, Qt.rgba(0, 0, 0, 0))
         verify(!findChild(bar, "notificationCount").visible)
@@ -733,7 +745,7 @@ TestCase {
                 compare(bt.width, otherWidth)
                 compare(bt.height, height)
                 verify(height < 100)
-                for (const key of ["wifi", "bluetooth"]) {
+                for (const key of ["wifi", "bluetooth", "osk"]) {
                     const arrow = findChild(shell.controls, key + "PageButton")
                     const toggle = findChild(shell.controls, key + "Toggle")
                     compare(arrow.height, toggle.height)
@@ -741,6 +753,11 @@ TestCase {
                     const icon = findChild(toggle, key + "ToggleIcon")
                     verify(Math.abs(icon.mapToItem(toggle, icon.width / 2, 0).x - toggle.width / 2) <= 1)
                 }
+                const oskToggle = findChild(shell.controls, "oskToggle")
+                const autoRotate = findChild(shell.controls, "autoRotateToggle")
+                compare(autoRotate.height, oskToggle.height)
+                compare(autoRotate.mapToItem(shell.controls.contentItem, 0, 0).y,
+                        oskToggle.mapToItem(shell.controls.contentItem, 0, 0).y)
             }
         } finally {
             network.activeState = "disconnected"

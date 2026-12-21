@@ -9,6 +9,8 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include <QWindow>
+#include <algorithm>
+#include <cmath>
 namespace pane::shell {
 namespace {
 constexpr const char* displayService = "org.pane.Compositor";
@@ -50,6 +52,12 @@ bool BarScreens::effectivePortrait(int width, int height, unsigned transform) {
     const int effectiveWidth = swapped ? height : width;
     const int effectiveHeight = swapped ? width : height;
     return effectiveHeight > effectiveWidth;
+}
+int BarScreens::effectiveLogicalWidth(int width, int height, unsigned transform, double scale) {
+    const bool swapped = (transform % 2) == 1;
+    const int physicalWidth = swapped ? height : width;
+    const double safeScale = scale > 0.0 ? scale : 1.0;
+    return std::max(1, static_cast<int>(std::lround(physicalWidth / safeScale)));
 }
 int BarScreens::primaryIndex(const QStringList& screenNames, const QString& compositorPrimary, int qtPrimary) {
     if (screenNames.isEmpty()) return -1;
@@ -106,8 +114,7 @@ void BarScreens::refresh() {
         int width = screen->geometry().width();
         if (info.known && info.width > 0 && info.height > 0) {
             portrait = effectivePortrait(info.width, info.height, info.transform);
-            const bool swapped = (info.transform % 2) == 1;
-            width = swapped ? info.height : info.width;
+            width = effectiveLogicalWidth(info.width, info.height, info.transform, info.scale);
         }
         next.push_back(QVariantMap{{"screen", QVariant::fromValue(screen)},
             {"name", screen->name()}, {"portrait", portrait}, {"width", width}});
@@ -127,8 +134,9 @@ BarScreens::OutputInfo BarScreens::outputInfo(const QString& name) {
     const QDBusReply<QVariantMap> reply = display_->call(QStringLiteral("GetOutput"), name);
     if (!reply.isValid()) return {};
     const QVariantMap info = reply.value();
+    const double scale = info.value("scale", 1.0).toDouble();
     return {info.value("width").toInt(), info.value("height").toInt(),
-        info.value("transform").toUInt(), true};
+        info.value("transform").toUInt(), scale > 0.0 ? scale : 1.0, true};
 }
 QString BarScreens::compositorPrimary() {
     const QDBusReply<QString> reply = display_->call(QStringLiteral("GetPrimary"));

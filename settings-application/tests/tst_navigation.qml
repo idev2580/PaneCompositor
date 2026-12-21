@@ -88,6 +88,7 @@ TestCase {
         property bool available: true
         property var touchDevices: []
         property bool xwaylandScaleApps: false
+        property bool autoHiDpi: true
         property var lastConfig: ({})
         property string lastPrimary: ""
         property int refreshCount: 0
@@ -121,6 +122,10 @@ TestCase {
         }
         function setXwaylandScaleApps(enabled) {
             xwaylandScaleApps = enabled
+            return true
+        }
+        function setAutoHiDpi(enabled) {
+            autoHiDpi = enabled
             return true
         }
     }
@@ -332,6 +337,8 @@ TestCase {
         property string powerButtonAction: "system"
         property string lidCloseAction: "system"
         property int screenOffTimeout: 0
+        property int autoSuspendTimeout: 0
+        property bool showBatteryPercentage: true
         property bool available: true
 
         function refresh() {
@@ -346,6 +353,14 @@ TestCase {
         }
         function setScreenOffTimeout(seconds) {
             screenOffTimeout = seconds
+            return true
+        }
+        function setAutoSuspendTimeout(seconds) {
+            autoSuspendTimeout = seconds
+            return true
+        }
+        function setShowBatteryPercentage(show) {
+            showBatteryPercentage = show
             return true
         }
     }
@@ -487,6 +502,7 @@ TestCase {
         fakeClient.available = true
         fakeClient.touchDevices = []
         fakeClient.xwaylandScaleApps = false
+        fakeClient.autoHiDpi = true
         fakeClient.refreshCount = 0
         fakeInputClient.tapToClick = true
         fakeInputClient.virtualKeyboard = ""
@@ -504,6 +520,8 @@ TestCase {
         fakePowerClient.powerButtonAction = "system"
         fakePowerClient.lidCloseAction = "system"
         fakePowerClient.screenOffTimeout = 0
+        fakePowerClient.autoSuspendTimeout = 0
+        fakePowerClient.showBatteryPercentage = true
         fakePowerClient.available = true
         appWin.currentCategory = ""
         appWin.rebuildPages()
@@ -567,6 +585,16 @@ TestCase {
         compare(combo.currentIndex, 0)
         fakeClient.xwaylandScaleApps = true
         compare(combo.currentIndex, 1)
+        const autoHiDpi = findChild(detailPage(), "autoHiDpiSwitch")
+        verify(autoHiDpi !== null)
+        verify(autoHiDpi.checked)
+        autoHiDpi.checked = false
+        autoHiDpi.clicked()
+        compare(fakeClient.autoHiDpi, false)
+        const preset150 = findChild(detailPage(), "scalePreset-150")
+        verify(preset150 !== null)
+        preset150.clicked()
+        compare(fakeClient.lastConfig.scale, 1.5)
     }
 
     function test_selectInputsWide() {
@@ -779,6 +807,18 @@ TestCase {
         timeout.currentIndex = 3
         timeout.activated(timeout.currentIndex)
         tryCompare(fakePowerClient, "screenOffTimeout", 300)
+        const autoSuspend = findChild(detailPage(), "autoSuspendTimeoutCombo")
+        verify(autoSuspend !== null)
+        compare(autoSuspend.currentValue, 0)
+        autoSuspend.currentIndex = 4
+        autoSuspend.activated(autoSuspend.currentIndex)
+        tryCompare(fakePowerClient, "autoSuspendTimeout", 600)
+        const batteryPct = findChild(detailPage(), "showBatteryPercentageSwitch")
+        verify(batteryPct !== null)
+        verify(batteryPct.checked)
+        batteryPct.checked = false
+        batteryPct.clicked()
+        tryCompare(fakePowerClient, "showBatteryPercentage", false)
         shoot("wide-power.png")
     }
 

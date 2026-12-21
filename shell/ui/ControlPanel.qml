@@ -110,6 +110,7 @@ PanelWindow {
                 columns: 2
                 uniformCellWidths: true
                 Layout.fillWidth: true
+                Layout.fillHeight: false
                 ConnectivityTile {
                     key: "wifi"
                     title: qsTr("Wi-Fi")
@@ -159,6 +160,7 @@ PanelWindow {
                     checked: panel.rotation.autoRotate
                     enabled: panel.rotation.available
                     Layout.fillWidth: true
+                    Layout.fillHeight: true
                     onToggled: {
                         panel.rotation.setAutoRotate(checked)
                         checked = Qt.binding(() => panel.rotation.autoRotate)

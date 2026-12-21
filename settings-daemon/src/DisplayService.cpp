@@ -3,7 +3,10 @@
 #include "pane/daemon/DisplayService.hpp"
 
 #include "pane/daemon/CompositorClient.hpp"
+#include "pane/daemon/HiDpiScale.hpp"
 #include "pane/daemon/MonitorId.hpp"
+
+#include <cmath>
 #include "pane/daemon/OutputKind.hpp"
 #include "pane/daemon/RotationOffset.hpp"
 #include "pane/daemon/SensorMonitor.hpp"
@@ -19,6 +22,7 @@ constexpr const char* transformKey = "transform";
 constexpr const char* rotationOffsetKey = "rotation_offset";
 constexpr const char* touchKey = "touch";
 constexpr const char* scaleAppsKey = "scale_apps";
+constexpr const char* autoHiDpiKey = "auto_scale";
 
 } // namespace
 
@@ -46,6 +50,14 @@ QVariantMap DisplayService::GetOutput(const QString& name) {
 	info.insert(QStringLiteral("touch_effective"), client_->outputTouch(name));
 	info.insert(QStringLiteral("monitor_id"), id);
 	info.insert(QStringLiteral("internal"), OutputKind::isInternalConnector(name));
+	const int width = info.value(QStringLiteral("width")).toInt();
+	const int height = info.value(QStringLiteral("height")).toInt();
+	const int physWidth = info.value(QStringLiteral("phys_width")).toInt();
+	const int physHeight = info.value(QStringLiteral("phys_height")).toInt();
+	info.insert(QStringLiteral("dpi"),
+		HiDpiScale::dpi(width, height, physWidth, physHeight));
+	info.insert(QStringLiteral("recommended_scale"),
+		HiDpiScale::recommendedScale(width, height, physWidth, physHeight));
 	return info;
 }
 
@@ -195,6 +207,41 @@ bool DisplayService::SetXwaylandScaleApps(bool enabled) {
 	// The compositor emits XwaylandScaleAppsChanged on a change, which the
 	// daemon forwards as its own signal.
 	return client_->setXwaylandScaleApps(enabled);
+}
+
+bool DisplayService::GetAutoHiDpi() {
+	return store_->hidpiConfig()
+		.value(QString::fromLatin1(autoHiDpiKey), true)
+		.toBool();
+}
+
+bool DisplayService::SetAutoHiDpi(bool enabled) {
+	store_->updateHiDpiConfig(
+		QVariantMap{{QString::fromLatin1(autoHiDpiKey), enabled}});
+	store_->save();
+	if (enabled) {
+		for (const QString& name : client_->outputs()) {
+			const QVariantMap info = client_->outputInfo(name);
+			const QString id = MonitorId::fromInfo(name, info);
+			if (store_->monitorConfig(id).contains(QStringLiteral("scale"))) {
+				continue;
+			}
+			const double rec = HiDpiScale::recommendedScale(
+				info.value(QStringLiteral("width")).toInt(),
+				info.value(QStringLiteral("height")).toInt(),
+				info.value(QStringLiteral("phys_width")).toInt(),
+				info.value(QStringLiteral("phys_height")).toInt());
+			const double current =
+				info.value(QStringLiteral("scale"), 1.0).toDouble();
+			if (std::abs(rec - current) > 0.01) {
+				client_->applyOutput(
+					name, QVariantMap{{QStringLiteral("scale"), rec}});
+				emit OutputChanged(name);
+			}
+		}
+	}
+	emit AutoHiDpiChanged();
+	return true;
 }
 
 } // namespace pane::daemon

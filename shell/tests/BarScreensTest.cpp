@@ -18,6 +18,7 @@ class BarScreensTest : public QObject {
 private Q_SLOTS:
     void effectivePortrait_data();
     void effectivePortrait();
+    void effectiveLogicalWidth();
     void primaryIndex();
     void shellEmptyWithoutDaemon();
     void noTargetsWithoutDaemon();
@@ -49,6 +50,16 @@ void BarScreensTest::effectivePortrait() {
     QFETCH(unsigned, transform);
     QFETCH(bool, portrait);
     QCOMPARE(BarScreens::effectivePortrait(width, height, transform), portrait);
+}
+
+void BarScreensTest::effectiveLogicalWidth() {
+    QCOMPARE(BarScreens::effectiveLogicalWidth(1920, 1080, 0u, 1.0), 1920);
+    QCOMPARE(BarScreens::effectiveLogicalWidth(3840, 2160, 0u, 2.0), 1920);
+    QCOMPARE(BarScreens::effectiveLogicalWidth(2880, 1800, 0u, 1.5), 1920);
+    QCOMPARE(BarScreens::effectiveLogicalWidth(2880, 1800, 1u, 1.5), 1200);
+    QCOMPARE(BarScreens::effectiveLogicalWidth(2560, 1600, 0u, 1.25), 2048);
+    // Invalid scale falls back safely to 1.0.
+    QCOMPARE(BarScreens::effectiveLogicalWidth(1920, 1080, 0u, 0.0), 1920);
 }
 
 void BarScreensTest::primaryIndex() {

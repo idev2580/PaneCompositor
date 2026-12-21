@@ -32,6 +32,14 @@ PowerSettingsClient::PowerSettingsClient(QObject* parent) : QObject{parent} {
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("ScreenOffTimeoutChanged"), this,
 		SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("AutoSuspendTimeoutChanged"), this,
+		SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("ShowBatteryPercentageChanged"), this,
+		SLOT(onDaemonChanged()));
 	connect(QDBusConnection::sessionBus().interface(),
 		&QDBusConnectionInterface::serviceOwnerChanged, this,
 		&PowerSettingsClient::onServiceOwnerChanged);
@@ -66,6 +74,22 @@ bool PowerSettingsClient::setScreenOffTimeout(uint seconds) {
 	return ok;
 }
 
+bool PowerSettingsClient::setAutoSuspendTimeout(uint seconds) {
+	const QDBusReply<bool> reply = iface_->call(
+		QStringLiteral("SetAutoSuspendTimeout"), QVariant::fromValue(seconds));
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
+bool PowerSettingsClient::setShowBatteryPercentage(bool show) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetShowBatteryPercentage"), show);
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
 void PowerSettingsClient::onDaemonChanged() {
 	refresh();
 }
@@ -86,12 +110,24 @@ bool PowerSettingsClient::queryDaemon() {
 		iface_->call(QStringLiteral("GetLidCloseAction"));
 	const QDBusReply<uint> timeout =
 		iface_->call(QStringLiteral("GetScreenOffTimeout"));
+	const QDBusReply<uint> autoSuspend =
+		iface_->call(QStringLiteral("GetAutoSuspendTimeout"));
+	const QDBusReply<bool> showBattery =
+		iface_->call(QStringLiteral("GetShowBatteryPercentage"));
 	if (!button.isValid() || !lid.isValid() || !timeout.isValid()) {
 		return false;
 	}
 	if (screenOffTimeout_ != timeout.value()) {
 		screenOffTimeout_ = timeout.value();
 		emit screenOffTimeoutChanged();
+	}
+	if (autoSuspend.isValid() && autoSuspendTimeout_ != autoSuspend.value()) {
+		autoSuspendTimeout_ = autoSuspend.value();
+		emit autoSuspendTimeoutChanged();
+	}
+	if (showBattery.isValid() && showBatteryPercentage_ != showBattery.value()) {
+		showBatteryPercentage_ = showBattery.value();
+		emit showBatteryPercentageChanged();
 	}
 	if (powerButtonAction_ != button.value()) {
 		powerButtonAction_ = button.value();

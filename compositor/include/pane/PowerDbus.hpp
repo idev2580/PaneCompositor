@@ -59,6 +59,10 @@ private:
 		void* userdata, sd_bus_error* retError);
 	static int methodSetScreenOffTimeout(sd_bus_message* message,
 		void* userdata, sd_bus_error* retError);
+	static int methodGetAutoSuspendTimeout(sd_bus_message* message,
+		void* userdata, sd_bus_error* retError);
+	static int methodSetAutoSuspendTimeout(sd_bus_message* message,
+		void* userdata, sd_bus_error* retError);
 
 	Server& server_;
 	sd_bus* bus_{};

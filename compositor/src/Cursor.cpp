@@ -112,6 +112,16 @@ void Cursor::attach(wlr_input_device* device) {
 	wlr_cursor_attach_input_device(cursor_, device);
 }
 
+void Cursor::loadScale(float scale) {
+	if (!xcursorManager_ || scale <= 0.0F) {
+		return;
+	}
+	if (!wlr_xcursor_manager_load(xcursorManager_, scale)) {
+		wlr_log(WLR_ERROR, "Failed to load xcursor theme for scale %.2f",
+			static_cast<double>(scale));
+	}
+}
+
 void Cursor::mapInputToOutput(wlr_input_device* device, wlr_output* output) {
 	wlr_cursor_map_input_to_output(cursor_, device, output);
 }
