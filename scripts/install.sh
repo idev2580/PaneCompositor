@@ -17,6 +17,7 @@ EXPLICIT_PREFIX=0
 BUILD_DIR="${REPO_ROOT}/build"
 PAM_DIR="/etc/pam.d"
 WAYLAND_SESSIONS_DIR="/usr/local/share/wayland-sessions"
+APPLICATIONS_DIR="/usr/local/share/applications"
 PORTAL_DATA_DIR="/usr/local/share/xdg-desktop-portal"
 DBUS_SERVICES_DIR="/usr/local/share/dbus-1/services"
 DESTDIR_PREFIX="${DESTDIR:-}"
@@ -154,6 +155,8 @@ ${SUDO} install -m 0755 "${TMPDIR}/pane-session" "${DESTDIR_PREFIX}${BINDIR}/pan
 
 ${SUDO} install -Dm 0644 "${TMPDIR}/pane-compositor.desktop" \
     "${DESTDIR_PREFIX}${WAYLAND_SESSIONS_DIR}/pane-compositor.desktop"
+${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/pane-mimeapps.list" \
+    "${DESTDIR_PREFIX}${APPLICATIONS_DIR}/pane-mimeapps.list"
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/xdg-desktop-portal/pane-portals.conf" \
     "${DESTDIR_PREFIX}${PORTAL_DATA_DIR}/pane-portals.conf"
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/xdg-desktop-portal/portals/pane.portal" \
@@ -167,6 +170,7 @@ echo ""
 echo "PaneCompositor has been installed to ${DESTDIR_PREFIX}${PREFIX} and registered with SDDM."
 echo "  Session file: ${DESTDIR_PREFIX}${WAYLAND_SESSIONS_DIR}/pane-compositor.desktop"
 echo "  Session exec: ${BINDIR}/pane-session"
+echo "  Default apps: ${DESTDIR_PREFIX}${APPLICATIONS_DIR}/pane-mimeapps.list"
 echo "  Portal conf:  ${DESTDIR_PREFIX}${PORTAL_DATA_DIR}/pane-portals.conf"
 echo "  Portal desc:  ${DESTDIR_PREFIX}${PORTAL_DATA_DIR}/portals/pane.portal"
 echo "  PAM service:  ${DESTDIR_PREFIX}${PAM_DIR}/pane-lockscreen"

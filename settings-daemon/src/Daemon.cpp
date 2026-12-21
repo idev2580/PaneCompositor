@@ -8,6 +8,7 @@
 #include "pane/daemon/BrightnessService.hpp"
 #include "pane/daemon/CompositorClient.hpp"
 #include "pane/daemon/DisplayService.hpp"
+#include "pane/daemon/DefaultApplicationsService.hpp"
 #include "pane/daemon/HiDpiScale.hpp"
 
 #include <cmath>
@@ -126,6 +127,7 @@ bool Daemon::start() {
 	}
 	const QList<QPair<const char*, QObject*>> controls{
 		{networkPath, networkService_},
+		{"/org/pane/Settings/DefaultApplications", new DefaultApplicationsService{this}},
 		{bluetoothPath, bluetoothService_},
 		{brightnessPath, brightnessService_},
 		{audioPath, audioService_},

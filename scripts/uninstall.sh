@@ -75,9 +75,10 @@ do
     remove_path "/usr/local/bin/${bin}"
 done
 
-# 3. Remove SDDM Wayland session registration.
+# 3. Remove SDDM Wayland session registration and Pane's default applications list.
 remove_path "/usr/local/share/wayland-sessions/pane-compositor.desktop"
 remove_path "/usr/share/wayland-sessions/pane-compositor.desktop"
+remove_path "/usr/local/share/applications/pane-mimeapps.list"
 
 # 4. Remove xdg-desktop-portal and D-Bus service files.
 remove_path "/usr/local/share/xdg-desktop-portal/pane-portals.conf"

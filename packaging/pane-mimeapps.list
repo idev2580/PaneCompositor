@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+
+[Default Applications]
+inode/directory=org.kde.dolphin.desktop;org.gnome.Nautilus.desktop;
+text/plain=org.kde.kate.desktop;org.kde.kwrite.desktop;org.gnome.TextEditor.desktop;
+application/pdf=okularApplication_pdf.desktop;org.kde.okular.desktop;org.gnome.Papers.desktop;org.gnome.Evince.desktop;
+
+image/avif=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/bmp=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/gif=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/heif=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/jpeg=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/jxl=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/png=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/svg+xml=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/tiff=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+image/webp=org.kde.gwenview.desktop;org.gnome.Loupe.desktop;org.gnome.eog.desktop;
+
+text/html=firefox.desktop;org.mozilla.firefox.desktop;chromium-browser.desktop;chromium.desktop;google-chrome.desktop;
+application/xhtml+xml=firefox.desktop;org.mozilla.firefox.desktop;chromium-browser.desktop;chromium.desktop;google-chrome.desktop;
+x-scheme-handler/http=firefox.desktop;org.mozilla.firefox.desktop;chromium-browser.desktop;chromium.desktop;google-chrome.desktop;
+x-scheme-handler/https=firefox.desktop;org.mozilla.firefox.desktop;chromium-browser.desktop;chromium.desktop;google-chrome.desktop;

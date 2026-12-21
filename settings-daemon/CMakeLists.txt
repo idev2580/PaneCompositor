@@ -19,6 +19,9 @@ qt_standard_project_setup(REQUIRES 6.8)
 qt_add_executable(pane-settings-daemon
     src/main.cpp
     src/Daemon.cpp
+    src/ApplicationCatalog.cpp
+    src/DefaultApplicationsService.cpp
+    include/pane/daemon/DefaultApplicationsService.hpp
     src/DisplayService.cpp
     src/HiDpiScale.cpp
     src/CompositorClient.cpp
@@ -127,6 +130,16 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+    qt_add_executable(pane-default-applications-test
+        tests/DefaultApplicationsTest.cpp
+        src/DefaultApplicationsService.cpp
+        src/ApplicationCatalog.cpp
+        include/pane/daemon/DefaultApplicationsService.hpp
+    )
+    target_include_directories(pane-default-applications-test PRIVATE include)
+    target_link_libraries(pane-default-applications-test PRIVATE Qt6::Test Qt6::DBus)
+    add_test(NAME pane-default-applications COMMAND dbus-run-session -- $<TARGET_FILE:pane-default-applications-test>)
+
     qt_add_executable(pane-settings-store-test
         tests/SettingsStoreTest.cpp
         src/SettingsStore.cpp

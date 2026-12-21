@@ -37,6 +37,7 @@ Kirigami.ScrollablePage {
         ListElement { categoryId: "bluetooth"; title: QT_TR_NOOP("Bluetooth"); group: QT_TR_NOOP("Network") }
         ListElement { categoryId: "shell"; title: QT_TR_NOOP("Shell"); group: QT_TR_NOOP("Shell Behavior") }
         ListElement { categoryId: "shortcuts"; title: QT_TR_NOOP("Shortcuts"); group: QT_TR_NOOP("Shell Behavior") }
+        ListElement { categoryId: "default-apps"; title: QT_TR_NOOP("Default Applications"); group: QT_TR_NOOP("Shell Behavior") }
         ListElement { categoryId: "lock"; title: QT_TR_NOOP("Lock Screen"); group: QT_TR_NOOP("Shell Behavior") }
         ListElement { categoryId: "power"; title: QT_TR_NOOP("Power"); group: QT_TR_NOOP("Power") }
     }

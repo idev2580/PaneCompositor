@@ -17,6 +17,7 @@ Kirigami.ApplicationWindow {
     required property var shortcutClient
     // DaemonObject instances for the Network, Bluetooth, Audio and
     // Brightness objects of the settings daemon.
+    required property var applicationsObject
     required property var networkObject
     required property var bluetoothObject
     required property var audioObject
@@ -163,6 +164,8 @@ Kirigami.ApplicationWindow {
             return inputsPage
         if (id === "shell")
             return shellPage
+        if (id === "default-apps")
+            return applicationsPage
         if (id === "shortcuts")
             return shortcutsPage
         if (id === "network")
@@ -250,6 +253,17 @@ Kirigami.ApplicationWindow {
             onBackClicked: root.pageStack.goBack()
             objectName: "shellPage"
             shellClient: root.shellClient
+        }
+    }
+
+    Component {
+        id: applicationsPage
+
+        DefaultApplicationsDetail {
+            objectName: "applicationsPage"
+            showBack: root.detailOpen
+            onBackClicked: root.pageStack.goBack()
+            service: root.applicationsObject
         }
     }
 

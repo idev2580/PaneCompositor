@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
 	parser.addHelpOption();
 	const QCommandLineOption pageOption{QStringLiteral("page"),
 		QStringLiteral("Category to open: display, inputs, network, bluetooth, "
-					   "sound, brightness or shell."),
+					   "sound, brightness, shell, default-apps, shortcuts, lock or power."),
 		QStringLiteral("category")};
 	const QCommandLineOption connectionOption{QStringLiteral("connection"),
 		QStringLiteral("Network page: saved connection to edit."), QStringLiteral("uuid")};
@@ -40,6 +40,7 @@ int main(int argc, char** argv) {
 	parser.process(app);
 
 	// Pages that call the daemon by method name (DaemonObject.hpp).
+	pane::settings::DaemonObject applications{QStringLiteral("DefaultApplications"), {}};
 	pane::settings::DaemonObject network{QStringLiteral("Network"),
 		{QStringLiteral("WifiAvailableChanged"), QStringLiteral("WifiEnabledChanged"),
 			QStringLiteral("NetworksChanged"), QStringLiteral("ScanningChanged"),
@@ -63,6 +64,7 @@ int main(int argc, char** argv) {
 			{QStringLiteral("shellClient"), QVariant::fromValue(&shellClient)},
 			{QStringLiteral("shortcutClient"),
 				QVariant::fromValue(&shortcutClient)},
+			{QStringLiteral("applicationsObject"), QVariant::fromValue(&applications)},
 			{QStringLiteral("networkObject"), QVariant::fromValue(&network)},
 			{QStringLiteral("bluetoothObject"), QVariant::fromValue(&bluetooth)},
 			{QStringLiteral("audioObject"), QVariant::fromValue(&audio)},

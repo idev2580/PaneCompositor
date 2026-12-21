@@ -396,6 +396,22 @@ TestCase {
         }
     }
 
+    FakeDaemon {
+        id: fakeApps
+        replies: ({
+            GetApplications: {
+                "first.desktop": { name: "First", types: ["text/plain"] },
+                "second.desktop": { name: "Second", types: ["text/plain", "image/png"] }
+            },
+            GetDefaults: args => {
+                const result = {}
+                for (const type of args[0]) result[type] = "first.desktop"
+                return result
+            },
+            SetDefault: args => ({ saved: args[1] === "second.desktop", defaults: { "text/plain": "second.desktop" } })
+        })
+    }
+
     Main {
         id: appWin
 
@@ -403,6 +419,7 @@ TestCase {
         inputClient: fakeInputClient
         shellClient: fakeShellClient
         shortcutClient: fakeShortcutClient
+        applicationsObject: fakeApps
         networkObject: fakeNetwork
         bluetoothObject: fakeBluetooth
         audioObject: fakeAudio
@@ -1140,11 +1157,34 @@ TestCase {
         verify(fakeBrightness.calls.indexOf("SetBrightness:eDP-1:0.8") >= 0)
     }
 
+    function test_defaultApplications() {
+        clickRow("default-apps")
+        const page = detailPage()
+        tryCompare(page, "busy", false)
+        const picker = findChild(page, "app-text/plain")
+        compare(picker.count, 2)
+        verify(picker.enabled)
+        compare(picker.currentText, "First")
+        picker.activated(1)
+        tryCompare(picker, "currentText", "Second")
+        tryCompare(page, "busy", false)
+        compare(page.error, "")
+        picker.activated(0)
+        tryCompare(page, "busy", false)
+        verify(page.error.length > 0)
+        compare(picker.currentText, "Second")
+        const types = findChild(page, "mimeTypePicker")
+        types.activated(0)
+        tryCompare(page, "busy", false)
+        compare(page.selectedType, "image/png")
+        compare(findChild(page, "single-image/png").count, 1)
+    }
+
     function test_sidebarGroupsEntriesUnderSectionHeaders() {
         const expectedGroups = [
             { header: "Input & Output", rows: ["display", "inputs", "sound", "brightness"] },
             { header: "Network", rows: ["network", "bluetooth"] },
-            { header: "Shell Behavior", rows: ["shell", "shortcuts", "lock"] },
+            { header: "Shell Behavior", rows: ["shell", "shortcuts", "default-apps", "lock"] },
             { header: "Power", rows: ["power"] }
         ]
         let lastY = -1

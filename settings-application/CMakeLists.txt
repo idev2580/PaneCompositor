@@ -38,6 +38,7 @@ qt_add_qml_module(pane-settings
               ui/MonitorCanvas.qml ui/MonitorForm.qml
               ui/InputsDetail.qml ui/ShellDetail.qml
               ui/ShortcutsDetail.qml
+              ui/DefaultApplicationsDetail.qml ui/ApplicationPicker.qml
               ui/NetworkDetail.qml ui/ConnectionEditor.qml ui/IpSettings.qml
               ui/BluetoothDetail.qml ui/SoundDetail.qml ui/SoundDeviceList.qml
               ui/BrightnessDetail.qml
