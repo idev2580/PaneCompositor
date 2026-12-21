@@ -75,6 +75,7 @@ class SessionLock;
 class SleepLock;
 class TestInput;
 class LayerSurface;
+class LauncherCapture;
 class Output;
 class Pointer;
 class Popup;
@@ -284,6 +285,7 @@ public:
 	void removeSwitch(Switch& device);
 	// Sets up a keyboard, pointer or touch device (backend or test input).
 	void addInputDevice(wlr_input_device* device);
+	LauncherCapture* launcherCapture() const noexcept;
 	void removeLayerSurface(LayerSurface& surface);
 
 	// Session lock (docs/design/LockScreen.md). lockSession() blanks every

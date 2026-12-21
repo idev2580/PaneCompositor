@@ -1,0 +1,72 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+"""Pane session adapter for the three Umbriel commands used by Computer Use."""
+import json
+import subprocess
+import sys
+
+
+def call(interface, method, *args):
+    result = subprocess.run(
+        ["busctl", "--user", "--json=short", "--timeout=2s", "call",
+         "org.pane.Compositor", "/org/pane/Compositor/" + interface,
+         "org.pane.Compositor." + interface, method, *args],
+        check=True, stdout=subprocess.PIPE, timeout=3)
+    return json.loads(result.stdout)["data"][0]
+
+
+def unpack(fields):
+    return {key: value["data"] for key, value in fields.items()}
+
+
+def outputs():
+    for name in call("Display", "GetOutputs"):
+        out = unpack(call("Display", "GetOutput", "s", name))
+        yield dict(name=name, enabled=out["enabled"], scale=out["scale"],
+                   position=dict(x=out["x"], y=out["y"]),
+                   logical_size=dict(width=out["logical_width"], height=out["logical_height"]))
+
+
+def targets():
+    for entry in call("Windows", "ListCaptureWindows"):
+        item = unpack(entry)
+        if item["identifier"]:
+            yield item
+
+
+def windows():
+    for item in targets():
+        yield dict(id=item["identifier"], app_id=item["app_id"], title=item["title"],
+                   pid=item["pid"], x=item["x"], y=item["y"], w=item["width"],
+                   h=item["height"], active=item["active"], minimized=item["minimized"],
+                   visible=not item["minimized"])
+
+
+def focus(identifier):
+    for item in targets():
+        if item["identifier"] != identifier:
+            continue
+        # The launcher owns keyboard focus while open and has no View id.
+        if "id" not in item:
+            return item["active"]
+        return call("Windows", "ActivateWindow", "t", str(item["id"]))
+    return False
+
+
+def main(args):
+    if args == ["windows", "--json"]:
+        print(json.dumps(list(windows())))
+    elif args == ["outputs", "--json"]:
+        print(json.dumps(list(outputs())))
+    elif len(args) == 3 and args[:2] == ["msg", "window-focus"]:
+        if not focus(args[2]):
+            sys.exit("Pane: cannot focus the requested window")
+    else:
+        sys.exit("Usage: umbriel {windows --json|outputs --json|msg window-focus ID}")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as error:
+        sys.exit(f"Pane: {error}")

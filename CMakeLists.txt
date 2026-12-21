@@ -85,6 +85,8 @@ if(PANE_INSTALL_SESSION)
     install(FILES packaging/pane-session.target DESTINATION "/usr/local/lib/systemd/user")
     install(PROGRAMS "${CMAKE_CURRENT_BINARY_DIR}/packaging/pane-session"
         DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(PROGRAMS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/umbriel"
+        DESTINATION "${CMAKE_INSTALL_BINDIR}/pane-compat")
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/packaging/pane-compositor.desktop"
         DESTINATION "${PANE_WAYLAND_SESSIONS_DIR}")
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/xdg-desktop-portal/pane-portals.conf"

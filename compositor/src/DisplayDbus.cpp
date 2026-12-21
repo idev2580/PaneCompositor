@@ -113,6 +113,8 @@ bool appendInfo(sd_bus_message* reply, const DisplayInfo& info) {
 		appendStringEntry(reply, "make", info.make) &&
 		appendStringEntry(reply, "model", info.model) &&
 		appendStringEntry(reply, "serial", info.serial) &&
+		appendIntEntry(reply, "logical_width", info.logicalWidth) &&
+		appendIntEntry(reply, "logical_height", info.logicalHeight) &&
 		appendIntEntry(reply, "width", info.width) &&
 		appendIntEntry(reply, "height", info.height) &&
 		appendIntEntry(reply, "phys_width", info.physWidth) &&
@@ -420,7 +422,7 @@ int DisplayDbus::methodGetOutputs(sd_bus_message* message, void* userdata,
 	if (sd_bus_send(nullptr, reply.get(), nullptr) < 0) {
 		return -EIO;
 	}
-	return 0;
+	return 1;
 }
 
 int DisplayDbus::methodGetOutput(sd_bus_message* message, void* userdata,
@@ -447,7 +449,7 @@ int DisplayDbus::methodGetOutput(sd_bus_message* message, void* userdata,
 	if (sd_bus_send(nullptr, reply.get(), nullptr) < 0) {
 		return -EIO;
 	}
-	return 0;
+	return 1;
 }
 
 int DisplayDbus::methodGetModes(sd_bus_message* message, void* userdata,

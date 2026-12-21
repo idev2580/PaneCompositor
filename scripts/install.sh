@@ -154,6 +154,7 @@ for bin in "${REQUIRED_BINS[@]}"; do
     ${SUDO} install -m 0755 "${BUILD_DIR}/${bin}" "${DESTDIR_PREFIX}${BINDIR}/${bin}"
 done
 ${SUDO} install -m 0755 "${TMPDIR}/pane-session" "${DESTDIR_PREFIX}${BINDIR}/pane-session"
+${SUDO} install -Dm 0755 "${REPO_ROOT}/packaging/umbriel" "${DESTDIR_PREFIX}${BINDIR}/pane-compat/umbriel"
 
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/pane-session.target" \
     "${DESTDIR_PREFIX}/usr/local/lib/systemd/user/pane-session.target"

@@ -11,6 +11,8 @@ case ":${PATH:-}:" in
     *) export PATH="${PANE_BINDIR}:${PATH:-/usr/local/bin:/usr/bin:/bin}" ;;
 esac
 
+export PATH="${PANE_BINDIR}/pane-compat:$PATH"
+
 case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
     *":/usr/local/share:"*)
         export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"

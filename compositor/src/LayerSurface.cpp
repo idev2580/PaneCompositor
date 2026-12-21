@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/LayerSurface.hpp"
 
+#include "pane/LauncherCapture.hpp"
 #include "pane/Server.hpp"
+#include <string_view>
 #include "pane/Wlroots.hpp"
 
 namespace pane {
@@ -121,6 +123,17 @@ void LayerSurface::handleMap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& surface = SignalListener::owner<LayerSurface>(listener);
 	surface.mapped_ = true;
+	auto* layer = surface.layerSurface_;
+	if (layer->namespace_ && std::string_view{layer->namespace_} == "pane-launcher-panel" &&
+			surface.server_.extForeignToplevelList()) {
+		pid_t pid{};
+		wl_client_get_credentials(wl_resource_get_client(layer->resource), &pid, nullptr, nullptr);
+		if (surface.server_.isShellProcess(pid)) {
+			surface.launcher_ = std::make_unique<LauncherCapture>(surface.server_,
+				*surface.sceneLayerSurface_->tree, *layer->surface, pid);
+			surface.server_.emitWindowsChanged();
+		}
+	}
 	surface.server_.refreshViewLayouts();
 	if (surface.layerSurface_->current.keyboard_interactive !=
 			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
@@ -132,6 +145,10 @@ void LayerSurface::handleUnmap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& surface = SignalListener::owner<LayerSurface>(listener);
 	surface.mapped_ = false;
+	if (surface.launcher_) {
+		surface.launcher_.reset();
+		surface.server_.emitWindowsChanged();
+	}
 	surface.server_.refreshViewLayouts();
 	if (surface.owns(
 			surface.server_.seat()->keyboard_state.focused_surface)) {

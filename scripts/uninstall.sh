@@ -71,6 +71,7 @@ for bin in \
     pane-polkit-agent \
     pane-portal \
     pane-osk \
+    pane-compat/umbriel \
     pane-session
 do
     remove_path "/usr/local/bin/${bin}"

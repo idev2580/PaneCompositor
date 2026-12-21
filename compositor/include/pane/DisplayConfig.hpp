@@ -23,6 +23,8 @@ struct DisplayMode {
 // make/model/serial come from the backend (EDID on DRM) and identify the
 // physical monitor; they may be empty when the backend does not know them.
 struct DisplayInfo {
+	std::int32_t logicalWidth{};
+	std::int32_t logicalHeight{};
 	std::string name;
 	std::string description;
 	std::string make;

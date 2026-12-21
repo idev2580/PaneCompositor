@@ -1160,6 +1160,14 @@ void Server::removeSwitch(Switch& device) {
 		powerManager_->handleLidSwitch(false);
 	}
 }
+LauncherCapture* Server::launcherCapture() const noexcept {
+	if (sessionLocked()) return nullptr;
+	for (const auto& layer : layerSurfaces_) {
+		if (layer->mapped() && layer->launcher()) return layer->launcher();
+	}
+	return nullptr;
+}
+
 void Server::removeLayerSurface(LayerSurface& surface) {
 	eraseOwned(layerSurfaces_, surface);
 }

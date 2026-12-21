@@ -90,11 +90,18 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 메서드/시그널 | 방향 |
 |---|---|
 | `ListWindows() → aa{sv}` | 스택 순서(최상단 우선) 창 목록 (`id`, `identifier`, `app_id`, `title`, `pid`, `x`, `y`, `width`, `height`, `output`, `active`, `minimized`, `maximized`, `fullscreen`) |
+| `ListCaptureWindows() → aa{sv}` | 일반 창과 열린 Apps 메뉴의 캡처 정보. Apps 메뉴에는 일반 창의 숫자 ID가 없으며 닫으면 `identifier`가 만료된다. 잠금 중에는 거부한다. |
 | `ActivateWindow(t id) → b` | 창 최소화 해제 및 포커스/최상단 올리기 |
 | `MoveResizeWindow(t id, i x, i y, i width, i height) → b` | 창 논리 좌표 이동 및 크기 요청 |
 | `CloseWindow(t id) → b` | 창 닫기 요청 |
 | `CenterWindow(app_id, title) → b` | 창 중앙 이동 요청 |
 | `WindowsChanged()` | 창 생성·소멸·위치·크기·제목/앱ID/활성 변경 알림 |
+
+### Computer Use 창 조회
+
+Pane 세션에서만 검색 경로에 추가하는 `pane-compat/umbriel`은 Python 3과 systemd의 `busctl`을 사용한다. `windows --json`은 `ListCaptureWindows`의 Wayland 식별자를 반환하고 `outputs --json`은 `GetOutput`의 `logical_width`, `logical_height`, 위치와 배율을 전달한다. `msg window-focus ID`는 최신 목록에서 식별자를 확인한 뒤 일반 창에 `ActivateWindow`를 호출한다. Apps 메뉴는 이미 키보드 포커스를 가지고 있을 때만 성공한다.
+
+`grim -T ID`로 각 대상을 직접 캡처할 수 있다. Computer Use가 화면을 캡처해 자르는 경우에는 클라이언트가 논리 좌표를 캡처 픽셀로 변환한다. 전체 Umbriel 명령이나 소켓은 제공하지 않는다.
 
 ### RemoteInput (`org.pane.Compositor.RemoteInput`)
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/ToplevelCapture.hpp"
 
+#include "pane/LauncherCapture.hpp"
 #include "pane/Server.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
@@ -41,8 +42,15 @@ void ToplevelCapture::handleNewRequest(wl_listener* listener, void* data) {
 	auto* request = static_cast<
 		wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request*>(
 		data);
-	if (!request || !request->toplevel_handle ||
-			!request->toplevel_handle->data) {
+	if (!request || !request->toplevel_handle || self.server_.sessionLocked()) return;
+	if (!request->toplevel_handle->data) {
+		auto* launcher = self.server_.launcherCapture();
+		if (launcher && launcher->handle() == request->toplevel_handle) {
+			if (auto* source = launcher->source()) {
+				wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(
+					request, source);
+			}
+		}
 		return;
 	}
 	auto* view = static_cast<View*>(request->toplevel_handle->data);

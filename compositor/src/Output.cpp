@@ -178,6 +178,8 @@ DisplayInfo Output::info(bool primary) const {
 	}
 	wlr_box box{};
 	wlr_output_layout_get_box(server_.outputLayout(), wlrOutput_, &box);
+	result.logicalWidth = box.width;
+	result.logicalHeight = box.height;
 	result.x = box.x;
 	result.y = box.y;
 	return result;

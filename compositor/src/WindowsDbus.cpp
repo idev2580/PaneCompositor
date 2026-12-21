@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/WindowsDbus.hpp"
 
+#include "pane/LauncherCapture.hpp"
 #include "pane/Server.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
@@ -60,6 +61,26 @@ bool appendBoolEntry(sd_bus_message* reply, const char* key, bool value) {
 		sd_bus_message_close_container(reply) >= 0;
 }
 
+bool appendLauncher(sd_bus_message* reply, Server& server) {
+	auto* panel = server.launcherCapture();
+	if (!panel || !panel->handle()) return true;
+	int x{}, y{};
+	if (!wlr_scene_node_coords(&panel->tree().node, &x, &y)) return true;
+	const auto& size = panel->surface().current;
+	const bool active = server.seat()->keyboard_state.focused_surface == &panel->surface();
+	return sd_bus_message_open_container(reply, 'a', "{sv}") >= 0 &&
+		appendStringEntry(reply, "identifier", panel->handle()->identifier) &&
+		appendStringEntry(reply, "app_id", "pane-shell") &&
+		appendStringEntry(reply, "title", "Applications") &&
+		appendIntEntry(reply, "pid", panel->pid()) &&
+		appendIntEntry(reply, "x", x) && appendIntEntry(reply, "y", y) &&
+		appendIntEntry(reply, "width", size.width) &&
+		appendIntEntry(reply, "height", size.height) &&
+		appendBoolEntry(reply, "active", active) &&
+		appendBoolEntry(reply, "minimized", false) &&
+		sd_bus_message_close_container(reply) >= 0;
+}
+
 bool appendViewEntry(sd_bus_message* reply, const View& view) {
 	const wlr_box bounds = view.logicalBounds();
 	const char* appId = view.appId();
@@ -92,6 +113,8 @@ std::unique_ptr<WindowsDbus> WindowsDbus::attach(
 	sd_bus* bus, Server& server) {
 	static const sd_bus_vtable vtable[] = {
 		SD_BUS_VTABLE_START(0),
+		SD_BUS_METHOD("ListCaptureWindows", "", "aa{sv}", methodListWindows,
+			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("ListWindows", "", "aa{sv}", methodListWindows,
 			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("ActivateWindow", "t", "b", methodActivateWindow,
@@ -145,6 +168,10 @@ int WindowsDbus::methodListWindows(sd_bus_message* message, void* userdata,
 	if (sd_bus_message_open_container(reply.get(), 'a', "a{sv}") < 0) {
 		return -ENOMEM;
 	}
+	if (sd_bus_message_is_method_call(message, interfaceName, "ListCaptureWindows") > 0) {
+		if (self.server_.sessionLocked()) return -EACCES;
+		if (!appendLauncher(reply.get(), self.server_)) return -ENOMEM;
+	}
 	for (const View* view : self.server_.stackedViews()) {
 		if (!view || !view->mapped()) {
 			continue;
@@ -159,7 +186,7 @@ int WindowsDbus::methodListWindows(sd_bus_message* message, void* userdata,
 	if (sd_bus_send(nullptr, reply.get(), nullptr) < 0) {
 		return -EIO;
 	}
-	return 0;
+	return 1;
 }
 
 int WindowsDbus::methodActivateWindow(sd_bus_message* message, void* userdata,

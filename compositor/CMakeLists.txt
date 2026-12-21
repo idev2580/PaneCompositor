@@ -154,6 +154,7 @@ add_executable(pane-compositor
     src/KeymapBuilder.cpp
     src/Keyboard.cpp
     src/LayerSurface.cpp
+    src/LauncherCapture.cpp
     src/DisplayModes.cpp
     src/DisplayConfigWire.cpp
     src/ChildProcess.cpp

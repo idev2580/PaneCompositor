@@ -15,6 +15,7 @@ struct wlr_surface;
 namespace pane {
 
 class Server;
+class LauncherCapture;
 
 class LayerSurface final {
 public:
@@ -32,6 +33,7 @@ public:
 	// True between the map and unmap events. Kept here so that it is
 	// already false while the unmap handler moves keyboard focus away.
 	[[nodiscard]] bool mapped() const noexcept { return mapped_; }
+	LauncherCapture* launcher() const { return launcher_.get(); }
 	void configure();
 
 private:
@@ -60,6 +62,7 @@ private:
 	Server& server_;
 	wlr_layer_surface_v1* layerSurface_{};
 	wlr_scene_layer_surface_v1* sceneLayerSurface_{};
+	std::unique_ptr<LauncherCapture> launcher_;
 	bool mapped_{false};
 	// Inputs of the last configure already traced. Empty until the first
 	// configure, so the trace fires once at startup and then only on change.
