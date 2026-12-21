@@ -94,7 +94,7 @@
   - 모든 바이너리와 [pane-session.in](../../packaging/pane-session.in)을 `${CMAKE_INSTALL_BINDIR}`에 설치한다(모든 자식 프로세스가 `/proc/self/exe` 형제 바이너리를 우선 탐색하므로 `/opt/pane-compositor/bin` 배치가 그대로 동작한다).
   - SDDM 기본 `SessionDir`인 `/usr/local/share/wayland-sessions/pane-compositor.desktop`, 포털 파일 `/usr/local/share/xdg-desktop-portal/{pane-portals.conf,portals/pane.portal}`, D-Bus 서비스 `/usr/local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.pane.service`를 설치한다.
 - **스크립트**:
-  - [scripts/install.sh](../../scripts/install.sh): 기본 `/opt/pane-compositor`에 Release 빌드 및 설치(`/opt` 생성 불가 시 또는 `--usr-local` 지정 시 `/usr/local`), PAM은 `/etc/pam.d/pane-lockscreen`에 설치. 병렬 빌드 수는 OOM 방지를 위해 최대 8로 제한.
+  - [scripts/install.sh](../../scripts/install.sh): `cmake`나 컴파일러 없이 이미 빌드된 `build/pane-*` 바이너리 7개(`--build-dir` 지정 가능)와 `packaging/`·PAM 파일만 `install`/`sed`로 바로 복사·등록한다. 기본 경로는 `/opt/pane-compositor`(`/opt` 생성 불가 시 또는 `--usr-local` 지정 시 `/usr/local`), PAM은 `/etc/pam.d/pane-lockscreen`에 설치.
   - [scripts/uninstall.sh](../../scripts/uninstall.sh): `/opt/pane-compositor`, `/usr/local/bin/pane-*`, `/usr/local/share` 및 `/usr/share`의 SDDM·포털·D-Bus 등록 파일, `/etc/pam.d` 및 `/usr/lib/pam.d`의 `pane-lockscreen` PAM 파일을 모두 정리한다(`--dry-run` 지원).
 
 ---
