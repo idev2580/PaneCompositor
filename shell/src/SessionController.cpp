@@ -4,8 +4,6 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-#include <QDBusObjectPath>
 #include <QDir>
 #include <QFileInfo>
 #include <QUrl>
@@ -26,29 +24,24 @@ void SessionController::finish(const QString& error) {
 void SessionController::request(const QString& action) {
     if (busy_ || (action != "logout" && action != "suspend" && action != "reboot" && action != "poweroff")) return;
     busy_ = true; error_.clear(); Q_EMIT changed();
-    const QString method = action == "logout" ? QStringLiteral("GetSessionByPID")
+    const bool logout = action == "logout";
+    const QString method = logout ? QStringLiteral("Logout")
         : action == "suspend" ? QStringLiteral("Suspend")
         : action == "reboot" ? QStringLiteral("Reboot")
         : QStringLiteral("PowerOff");
-    auto message = QDBusMessage::createMethodCall("org.freedesktop.login1",
-        "/org/freedesktop/login1", "org.freedesktop.login1.Manager", method);
-    if (action == "logout") message << static_cast<uint>(getpid());
-    else message << true; // Allow the system's normal policy authentication UI.
-    auto* pending = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
-    connect(pending, &QDBusPendingCallWatcher::finished, this, [this, action](auto* watcher) {
+    auto message = logout
+        ? QDBusMessage::createMethodCall("org.pane.Compositor",
+            "/org/pane/Compositor/Session", "org.pane.Compositor.Session", method)
+        : QDBusMessage::createMethodCall("org.freedesktop.login1",
+            "/org/freedesktop/login1", "org.freedesktop.login1.Manager", method);
+    if (!logout) message << true; // Allow the system's normal policy authentication UI.
+    const auto bus = logout ? QDBusConnection::sessionBus() : QDBusConnection::systemBus();
+    auto* pending = new QDBusPendingCallWatcher(bus.asyncCall(message), this);
+    connect(pending, &QDBusPendingCallWatcher::finished, this, [this](auto* watcher) {
         const QDBusMessage reply = watcher->reply();
         watcher->deleteLater();
         if (reply.type() == QDBusMessage::ErrorMessage) { finish(reply.errorMessage()); return; }
-        if (action != "logout") { finish({}); return; }
-        const QDBusPendingReply<QDBusObjectPath> pathReply = *watcher;
-        if (pathReply.isError()) { finish(pathReply.error().message()); return; }
-        auto terminate = QDBusMessage::createMethodCall("org.freedesktop.login1",
-            pathReply.value().path(), "org.freedesktop.login1.Session", "Terminate");
-        auto* ending = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(terminate), this);
-        connect(ending, &QDBusPendingCallWatcher::finished, this, [this](auto* call) {
-            finish(call->isError() ? call->error().message() : QString{});
-            call->deleteLater();
-        });
+        finish({});
     });
 }
 }

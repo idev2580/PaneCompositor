@@ -82,6 +82,7 @@ if(PANE_INSTALL_SESSION)
         @ONLY
     )
 
+    install(FILES packaging/pane-session.target DESTINATION "/usr/local/lib/systemd/user")
     install(PROGRAMS "${CMAKE_CURRENT_BINARY_DIR}/packaging/pane-session"
         DESTINATION "${CMAKE_INSTALL_BINDIR}")
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/packaging/pane-compositor.desktop"

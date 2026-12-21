@@ -269,6 +269,7 @@ bool Server::createProtocolGlobals() {
 
 
 Server::~Server() {
+	wlr_log(WLR_INFO, "Stopping Pane clients and session processes");
 	terminate();
 	// Destroys the X11 windows while the views, seat and scene still exist.
 	xwayland_.reset();
@@ -318,6 +319,7 @@ Server::~Server() {
 	// removal) must not drive power actions any more; this also releases
 	// the logind locks and the idle timer.
 	if (powerManager_) powerManager_->shutdown();
+	wlr_log(WLR_INFO, "Releasing Wayland backend and seat");
 	if (backend_) {
 		wlr_backend_destroy(backend_);
 		backend_ = nullptr;
@@ -357,6 +359,7 @@ Server::~Server() {
 		wl_display_destroy(display_);
 		display_ = nullptr;
 	}
+	wlr_log(WLR_INFO, "Pane compositor shutdown complete");
 }
 
 bool Server::run() {
@@ -485,6 +488,10 @@ wlr_scene_tree* Server::layerTree(std::uint32_t layer) const noexcept {
 	default:
 		return topLayer_;
 	}
+}
+
+bool Server::isShellProcess(pid_t pid) const noexcept {
+	return pid > 0 && shellProcess_ && shellProcess_->processId() == pid;
 }
 
 void Server::terminate() noexcept {
@@ -1469,7 +1476,7 @@ void Server::cancelAllTouches() {
 }
 
 int Server::handleTerminateSignal(int signalNumber, void* data) {
-	static_cast<void>(signalNumber);
+	wlr_log(WLR_INFO, "Received signal %d, exiting Wayland event loop", signalNumber);
 	static_cast<Server*>(data)->terminate();
 	return 0;
 }

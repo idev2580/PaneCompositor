@@ -310,7 +310,7 @@ All components are enabled by default and can be toggled individually:
 | `PANE_BUILD_POLKIT_AGENT` | `ON` | `pane-polkit-agent` |
 | `PANE_BUILD_PORTAL` | `ON` | `pane-portal` |
 | `PANE_BUILD_OSK` | `ON` | `pane-osk` |
-| `PANE_INSTALL_SESSION` | `ON` | `pane-session`, SDDM `.desktop`, `xdg-desktop-portal` and D-Bus service files |
+| `PANE_INSTALL_SESSION` | `ON` | `pane-session`, `pane-session.target`, SDDM `.desktop`, `xdg-desktop-portal` and D-Bus service files |
 
 ---
 
@@ -358,6 +358,10 @@ account  include  system-auth
 ```
 
 ---
+
+## Graphical session
+
+The SDDM launcher keeps the compositor in the login session. Once the Wayland socket is ready, the compositor exports the session environment and starts `pane-session.target` from `/usr/local/lib/systemd/user/`. This activates `graphical-session.target` for portal requests. The launcher stops the Pane target when the compositor exits, including after a crash. To check a live session, run `systemctl --user is-active pane-session.target graphical-session.target`. The portal itself starts on demand.
 
 ## Uninstalling
 

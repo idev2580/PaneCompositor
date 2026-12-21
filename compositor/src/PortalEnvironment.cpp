@@ -10,6 +10,7 @@
 #include <spawn.h>
 #include <string>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <vector>
 
 extern char** environ;
@@ -37,7 +38,10 @@ bool runHelper(const std::vector<std::string>& args) {
 		return false;
 	}
 	int status = 0;
-	while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+	while (::waitpid(pid, &status, 0) < 0) {
+		if (errno != EINTR) {
+			return false;
+		}
 	}
 	return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
@@ -50,6 +54,10 @@ bool envTruthy(const char* name) {
 } // namespace
 
 void PortalEnvironment::configure(bool hasSession) {
+	const char* launcher = std::getenv("PANE_SESSION_LAUNCHER");
+	const bool managed = hasSession && launcher &&
+		std::to_string(::getppid()) == launcher;
+	::unsetenv("PANE_SESSION_LAUNCHER");
 	::setenv("XDG_SESSION_TYPE", "wayland", 1);
 	const char* desktop = std::getenv("XDG_CURRENT_DESKTOP");
 	if (hasSession || !desktop || *desktop == '\0') {
@@ -64,6 +72,10 @@ void PortalEnvironment::configure(bool hasSession) {
 		"XDG_CURRENT_DESKTOP",
 		"XDG_SESSION_TYPE",
 	};
+	if (managed) {
+		vars.insert(vars.end(), {"XDG_SESSION_DESKTOP", "QT_LINUX_ACCESSIBILITY_ALWAYS_ON",
+			"QT_ACCESSIBILITY", "ACCESSIBILITY_ENABLED", "GTK_A11Y"});
+	}
 	if (const char* display = std::getenv("DISPLAY"); display && *display) {
 		vars.emplace_back("DISPLAY");
 	}
@@ -73,24 +85,25 @@ void PortalEnvironment::configure(bool hasSession) {
 		"--systemd",
 	};
 	dbusCmd.insert(dbusCmd.end(), vars.begin(), vars.end());
-	if (runHelper(dbusCmd)) {
-		wlr_log(WLR_INFO,
-			"Updated D-Bus and systemd activation environment for portals");
-		return;
+	if (!runHelper(dbusCmd)) {
+		std::vector<std::string> systemdCmd = {
+			"systemctl", "--user", "import-environment",
+		};
+		systemdCmd.insert(systemdCmd.end(), vars.begin(), vars.end());
+		if (!runHelper(systemdCmd)) {
+			wlr_log(WLR_ERROR, "Failed to import the Pane session environment");
+			return;
+		}
 	}
-
-	std::vector<std::string> systemdCmd = {
-		"systemctl",
-		"--user",
-		"import-environment",
-	};
-	systemdCmd.insert(systemdCmd.end(), vars.begin(), vars.end());
-	if (runHelper(systemdCmd)) {
-		wlr_log(WLR_INFO,
-			"Updated systemd user environment for portals");
-	} else {
-		wlr_log(WLR_ERROR,
-			"Could not update activation environment for xdg-desktop-portal");
+	wlr_log(WLR_INFO, "Updated activation environment for portals");
+	if (managed) {
+		wlr_log(WLR_INFO, "Starting pane-session.target");
+		if (!runHelper({"systemctl", "--user", "start", "pane-session.target"})) {
+			wlr_log(WLR_ERROR, "Failed to start pane-session.target; "
+				"desktop portals may be unavailable");
+		} else {
+			wlr_log(WLR_INFO, "Pane graphical session active");
+		}
 	}
 }
 

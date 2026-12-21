@@ -86,6 +86,17 @@ bool EisInputBridge::outputCoordsToLayout(std::string_view outputName,
 	if (!outputName.empty()) {
 		if (const Output* found = server_.findOutput(outputName)) {
 			output = found->wlrOutput();
+		} else {
+			// Window streams use the ext-foreign-toplevel identifier.
+			// Resolve it on every event so moving the window keeps input aligned.
+			for (const View* view : server_.stackedViews()) {
+				if (view && view->mapped() && view->toplevelIdentifier() == outputName) {
+					const wlr_box box = view->logicalBounds();
+					return remote_input::resolveOutputPoint(
+						x, y, box.x, box.y, box.width, box.height, lx, ly);
+				}
+			}
+			return false;
 		}
 	}
 	if (!output) {

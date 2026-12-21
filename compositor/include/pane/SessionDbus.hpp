@@ -34,6 +34,8 @@ public:
 private:
 	SessionDbus(sd_bus* bus, Server& server) noexcept;
 
+	static int methodLogout(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
 	static int methodLock(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 	static int methodGetLocked(sd_bus_message* message, void* userdata,

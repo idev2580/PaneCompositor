@@ -93,9 +93,7 @@ ScreenCastStreamList PortalSession::streamInfoList() const {
 				? ScreenCastSourceType::Window
 				: ScreenCastSourceType::Monitor);
 		props.insert(QStringLiteral("size"),
-			QVariant::fromValue(PortalIntPair{
-				static_cast<std::int32_t>(binding.pipewire->width()),
-				static_cast<std::int32_t>(binding.pipewire->height())}));
+			QVariant::fromValue(binding.logicalSize));
 		if (binding.sourceKind != QStringLiteral("window")) {
 			for (const OutputDescriptor& out :
 				manager_.captureClient().outputs()) {
@@ -107,7 +105,7 @@ ScreenCastStreamList PortalSession::streamInfoList() const {
 				}
 			}
 		}
-		if (!binding.sourceTarget.isEmpty()) {
+		if (binding.sourceKind != QStringLiteral("window") && !binding.sourceTarget.isEmpty()) {
 			props.insert(QStringLiteral("mapping_id"), binding.sourceTarget);
 		}
 		info.properties = props;

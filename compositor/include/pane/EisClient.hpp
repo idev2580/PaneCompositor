@@ -44,7 +44,11 @@ public:
 	void releaseAllInputs();
 
 private:
-	void addOutputRegions(eis_device* device);
+	// EIS offsets are unsigned. Remember each device's layout origin.
+	struct Origin { int x{}; int y{}; };
+	Origin pointerOrigin_;
+	Origin touchOrigin_;
+	Origin addOutputRegions(eis_device* device);
 	void attachKeymap(eis_device* device);
 	void createRelativePointer();
 	void createAbsolutePointer();

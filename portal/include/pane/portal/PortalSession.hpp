@@ -33,6 +33,7 @@ public:
 		QString sourceKind;   // "monitor" or "window"
 		QString sourceTarget; // output name or toplevel identifier
 		QString sourceLabel;
+		PortalIntPair logicalSize{};
 		std::uint64_t captureId{};
 		std::unique_ptr<PipeWireStream> pipewire;
 	};

@@ -83,6 +83,8 @@ remove_path "/usr/local/share/wayland-sessions/pane-compositor.desktop"
 remove_path "/usr/share/wayland-sessions/pane-compositor.desktop"
 remove_path "/usr/local/share/applications/pane-mimeapps.list"
 
+remove_path "/usr/local/lib/systemd/user/pane-session.target"
+
 # 4. Remove xdg-desktop-portal and D-Bus service files.
 remove_path "/usr/local/share/xdg-desktop-portal/pane-portals.conf"
 remove_path "/usr/local/share/xdg-desktop-portal/portals/pane.portal"

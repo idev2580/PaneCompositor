@@ -26,12 +26,61 @@ export XDG_SESSION_DESKTOP=Pane
 export GDK_BACKEND="${GDK_BACKEND:-wayland}"
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
 export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
+export QT_LINUX_ACCESSIBILITY_ALWAYS_ON="${QT_LINUX_ACCESSIBILITY_ALWAYS_ON:-1}"
 export QT_ACCESSIBILITY="${QT_ACCESSIBILITY:-1}"
 export ACCESSIBILITY_ENABLED="${ACCESSIBILITY_ENABLED:-1}"
 export GTK_A11Y="${GTK_A11Y:-atspi}"
 
-if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
-    exec dbus-run-session -- "${PANE_BINDIR}/pane-compositor" "$@"
+# Prefer the login user's bus. A private bus cannot activate the user's
+# systemd services and is only appropriate on systems without a user bus.
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+        export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+    elif command -v dbus-run-session >/dev/null 2>&1; then
+        exec dbus-run-session -- "${PANE_BINDIR}/pane-compositor" "$@"
+    fi
 fi
 
-exec "${PANE_BINDIR}/pane-compositor" "$@"
+# Keep the compositor under the display manager's logind session. Only the
+# real session launcher owns the target, never a nested compositor.
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ] ||
+    [ "${WLR_BACKENDS:-}" = headless ]; then
+    exec "${PANE_BINDIR}/pane-compositor" "$@"
+fi
+if ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo "pane-session: systemd user manager unavailable" >&2
+    exec "${PANE_BINDIR}/pane-compositor" "$@"
+fi
+
+if systemctl --user is-active --quiet pane-session.target; then
+    echo "pane-session: another Pane session is already active" >&2
+    exit 1
+fi
+
+# The compositor starts the target after exporting its Wayland socket.
+# Wait here so even a compositor crash releases the target before SDDM resumes.
+PANE_SESSION_LAUNCHER=$$ "${PANE_BINDIR}/pane-compositor" "$@" &
+compositor=$!
+forward_termination() {
+    trap '' TERM INT HUP
+    kill -TERM "$compositor" 2>/dev/null || :
+}
+trap forward_termination TERM INT HUP
+status=0
+wait "$compositor" || status=$?
+if kill -0 "$compositor" 2>/dev/null; then
+    status=0
+    wait "$compositor" || status=$?
+fi
+echo "pane-session: compositor exited ($status), stopping pane-session.target" >&2
+systemctl --user stop pane-session.target || echo "pane-session: target stop failed" >&2
+# A text login can keep the user manager alive across graphical logins.
+# Only clean up if Pane still owns the activation environment.
+if systemctl --user show-environment | grep -qx 'XDG_CURRENT_DESKTOP=Pane'; then
+    systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE \
+        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP QT_LINUX_ACCESSIBILITY_ALWAYS_ON \
+        QT_ACCESSIBILITY ACCESSIBILITY_ENABLED GTK_A11Y ||
+        echo "pane-session: could not clear activation environment" >&2
+fi
+echo "pane-session: returning to display manager" >&2
+exit "$status"

@@ -124,27 +124,17 @@ void EisClient::destroyDevice(eis_device*& device) {
 	device = nullptr;
 }
 
-void EisClient::addOutputRegions(eis_device* device) {
-	int minX = 0;
-	int minY = 0;
-	bool hasAny = false;
+EisClient::Origin EisClient::addOutputRegions(eis_device* device) {
+	Origin origin;
 	for (wlr_output* output : server_.layoutOutputs()) {
 		if (!output || !output->enabled) {
 			continue;
 		}
 		wlr_box box{};
 		wlr_output_layout_get_box(server_.outputLayout(), output, &box);
-		if (!hasAny) {
-			minX = box.x;
-			minY = box.y;
-			hasAny = true;
-		} else {
-			minX = std::min(minX, box.x);
-			minY = std::min(minY, box.y);
-		}
+		origin.x = std::min(origin.x, box.x);
+		origin.y = std::min(origin.y, box.y);
 	}
-	const int shiftX = minX < 0 ? -minX : 0;
-	const int shiftY = minY < 0 ? -minY : 0;
 	for (wlr_output* output : server_.layoutOutputs()) {
 		if (!output || !output->enabled) {
 			continue;
@@ -159,8 +149,8 @@ void EisClient::addOutputRegions(eis_device* device) {
 			continue;
 		}
 		eis_region_set_offset(region,
-			static_cast<std::uint32_t>(box.x + shiftX),
-			static_cast<std::uint32_t>(box.y + shiftY));
+			static_cast<std::uint32_t>(box.x - origin.x),
+			static_cast<std::uint32_t>(box.y - origin.y));
 		eis_region_set_size(region, static_cast<std::uint32_t>(box.width),
 			static_cast<std::uint32_t>(box.height));
 		if (output->scale > 0.0F) {
@@ -173,6 +163,7 @@ void EisClient::addOutputRegions(eis_device* device) {
 		eis_region_add(region);
 		eis_region_unref(region);
 	}
+	return origin;
 }
 
 void EisClient::attachKeymap(eis_device* device) {
@@ -229,7 +220,7 @@ void EisClient::createAbsolutePointer() {
 	eis_device_configure_capability(dev, EIS_DEVICE_CAP_POINTER_ABSOLUTE);
 	eis_device_configure_capability(dev, EIS_DEVICE_CAP_BUTTON);
 	eis_device_configure_capability(dev, EIS_DEVICE_CAP_SCROLL);
-	addOutputRegions(dev);
+	pointerOrigin_ = addOutputRegions(dev);
 	eis_device_add(dev);
 	eis_device_resume(dev);
 	absolutePointer_ = dev;
@@ -271,7 +262,7 @@ void EisClient::createTouch() {
 	eis_device_configure_type(dev, EIS_DEVICE_TYPE_VIRTUAL);
 	eis_device_configure_name(dev, "pane-eis-touch");
 	eis_device_configure_capability(dev, EIS_DEVICE_CAP_TOUCH);
-	addOutputRegions(dev);
+	touchOrigin_ = addOutputRegions(dev);
 	eis_device_add(dev);
 	eis_device_resume(dev);
 	touch_ = dev;
@@ -346,8 +337,8 @@ void EisClient::handleEvent(eis_event* event) {
 	case EIS_EVENT_POINTER_MOTION_ABSOLUTE:
 		if ((allowedDevices_ & RemoteDeviceType::Pointer) != 0U) {
 			bridge_.pointerMotionAbsolute(
-				eis_event_pointer_get_absolute_x(event),
-				eis_event_pointer_get_absolute_y(event), timeMsec);
+				eis_event_pointer_get_absolute_x(event) + pointerOrigin_.x,
+				eis_event_pointer_get_absolute_y(event) + pointerOrigin_.y, timeMsec);
 			pendingPointerFrame_ = true;
 		}
 		break;
@@ -405,15 +396,16 @@ void EisClient::handleEvent(eis_event* event) {
 		if ((allowedDevices_ & RemoteDeviceType::Touch) != 0U) {
 			const std::uint32_t id = eis_event_touch_get_id(event);
 			activeTouches_.insert(id);
-			bridge_.touchDown(id, eis_event_touch_get_x(event),
-				eis_event_touch_get_y(event), timeMsec);
+			bridge_.touchDown(id, eis_event_touch_get_x(event) + touchOrigin_.x,
+				eis_event_touch_get_y(event) + touchOrigin_.y, timeMsec);
 			pendingTouchFrame_ = true;
 		}
 		break;
 	case EIS_EVENT_TOUCH_MOTION:
 		if ((allowedDevices_ & RemoteDeviceType::Touch) != 0U) {
 			bridge_.touchMotion(eis_event_touch_get_id(event),
-				eis_event_touch_get_x(event), eis_event_touch_get_y(event),
+				eis_event_touch_get_x(event) + touchOrigin_.x,
+				eis_event_touch_get_y(event) + touchOrigin_.y,
 				timeMsec);
 			pendingTouchFrame_ = true;
 		}

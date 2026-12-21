@@ -155,6 +155,8 @@ for bin in "${REQUIRED_BINS[@]}"; do
 done
 ${SUDO} install -m 0755 "${TMPDIR}/pane-session" "${DESTDIR_PREFIX}${BINDIR}/pane-session"
 
+${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/pane-session.target" \
+    "${DESTDIR_PREFIX}/usr/local/lib/systemd/user/pane-session.target"
 ${SUDO} install -Dm 0644 "${TMPDIR}/pane-compositor.desktop" \
     "${DESTDIR_PREFIX}${WAYLAND_SESSIONS_DIR}/pane-compositor.desktop"
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/pane-settings.desktop" \

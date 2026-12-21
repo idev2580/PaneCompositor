@@ -17,6 +17,25 @@ constexpr const char* compositorService = "org.pane.Compositor";
 constexpr const char* remoteInputPath = "/org/pane/Compositor/RemoteInput";
 constexpr const char* remoteInputInterface = "org.pane.Compositor.RemoteInput";
 
+PortalIntPair windowSize(const QString& identifier) {
+	const auto call = QDBusMessage::createMethodCall(
+		QString::fromLatin1(compositorService),
+		QStringLiteral("/org/pane/Compositor/Windows"),
+		QStringLiteral("org.pane.Compositor.Windows"), QStringLiteral("ListWindows"));
+	const QDBusReply<VariantMapList> reply = QDBusConnection::sessionBus().call(call);
+	if (!reply.isValid()) {
+		qWarning() << "ListWindows failed:" << reply.error().message();
+		return {};
+	}
+	for (const auto& window : reply.value()) {
+		if (window.value(QStringLiteral("identifier")).toString() == identifier) {
+			return {window.value(QStringLiteral("width")).toInt(),
+				window.value(QStringLiteral("height")).toInt()};
+		}
+	}
+	return {};
+}
+
 } // namespace
 
 SessionManager::SessionManager(QString tokenFilePath, QObject* parent)
@@ -64,23 +83,33 @@ bool SessionManager::startCaptureForSession(PortalSession& session,
 	if (!pipewire_.available() || !capture_.connected()) {
 		return false;
 	}
-	std::uint32_t initW = 1920U;
-	std::uint32_t initH = 1080U;
-	if (sourceKind != QStringLiteral("window")) {
+	// The portal describes logical geometry. The first PipeWire frame can
+	// have a different pixel size, especially on rotated or HiDPI displays.
+	PortalIntPair size{};
+	QString source = target;
+	if (sourceKind == QStringLiteral("window")) {
+		if (source.isEmpty()) {
+			return false;
+		}
+		size = windowSize(source);
+	} else {
 		for (const OutputDescriptor& out : capture_.outputs()) {
-			if (target.isEmpty() || out.name == target) {
-				if (out.width > 0 && out.height > 0) {
-					initW = static_cast<std::uint32_t>(out.width);
-					initH = static_cast<std::uint32_t>(out.height);
-				}
+			if (source.isEmpty() || out.name == source) {
+				source = out.name;
+				size = {out.width, out.height};
 				break;
 			}
 		}
 	}
+	if (size.first <= 0 || size.second <= 0) {
+		qWarning() << "No logical geometry for capture source" << source;
+		return false;
+	}
 	auto pwStream = PipeWireStream::create(pipewire_,
 		QStringLiteral("pane-cast-%1").arg(target.isEmpty() ? sourceKind : target)
 			.toStdString(),
-		initW, initH, true);
+		static_cast<std::uint32_t>(size.first),
+		static_cast<std::uint32_t>(size.second), true);
 	if (!pwStream) {
 		return false;
 	}
@@ -89,7 +118,7 @@ bool SessionManager::startCaptureForSession(PortalSession& session,
 		(session.requestedCursorMode & ScreenCastCursorMode::Embedded) != 0U;
 	const QString sessionPath = session.id();
 	const std::uint64_t captureId = capture_.startStream(
-		sourceKind, target, paintCursors,
+		sourceKind, source, paintCursors,
 		[rawPw](const std::uint8_t* pixels, std::uint32_t width,
 			std::uint32_t height, std::uint32_t stride, bool hasAlpha) {
 			rawPw->pushFrame(pixels, width, height, stride, hasAlpha);
@@ -104,7 +133,8 @@ bool SessionManager::startCaptureForSession(PortalSession& session,
 	}
 	PortalSession::StreamBinding binding;
 	binding.sourceKind = sourceKind;
-	binding.sourceTarget = target;
+	binding.sourceTarget = source;
+	binding.logicalSize = size;
 	binding.sourceLabel = label;
 	binding.captureId = captureId;
 	binding.pipewire = std::move(pwStream);

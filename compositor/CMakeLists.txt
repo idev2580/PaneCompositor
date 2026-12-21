@@ -371,6 +371,15 @@ if(BUILD_TESTING)
         PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER)
     add_test(NAME pane-security-context COMMAND pane-security-context-test)
 
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    find_program(BUSCTL busctl)
+    if(DBUS_RUN_SESSION AND BUSCTL)
+        add_test(NAME pane-session-logout
+            COMMAND "${DBUS_RUN_SESSION}" -- sh
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/SessionLogoutTest.sh"
+                $<TARGET_FILE:pane-compositor>)
+    endif()
+
     add_executable(pane-eis-input-bridge-test
         tests/EisInputBridgeTest.cpp src/RemoteInputPolicy.cpp)
     target_compile_features(pane-eis-input-bridge-test PRIVATE cxx_std_20)

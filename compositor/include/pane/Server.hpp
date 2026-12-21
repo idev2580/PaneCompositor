@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <sys/types.h>
 
 struct wlr_box;
 struct wl_client;
@@ -103,6 +104,7 @@ public:
 	Server& operator=(const Server&) = delete;
 
 	bool run();
+	[[nodiscard]] bool isShellProcess(pid_t pid) const noexcept;
 	void terminate() noexcept;
 
 	[[nodiscard]] wl_display* display() const noexcept { return display_; }

@@ -18,6 +18,7 @@ SessionDbus::SessionDbus(sd_bus* bus, Server& server) noexcept
 std::unique_ptr<SessionDbus> SessionDbus::attach(sd_bus* bus, Server& server) {
 	static const sd_bus_vtable vtable[] = {
 		SD_BUS_VTABLE_START(0),
+		SD_BUS_METHOD("Logout", "", "", methodLogout, SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("Lock", "", "b", methodLock, SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("GetLocked", "", "b", methodGetLocked,
 			SD_BUS_VTABLE_UNPRIVILEGED),
@@ -53,6 +54,27 @@ void SessionDbus::emitLockedChanged(bool locked) {
 			"b", locked ? 1 : 0) < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit LockedChanged");
 	}
+}
+
+int SessionDbus::methodLogout(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	auto& self = *static_cast<SessionDbus*>(userdata);
+	sd_bus_creds* credentials = nullptr;
+	pid_t pid = 0;
+	if (sd_bus_query_sender_creds(message, SD_BUS_CREDS_PID, &credentials) >= 0) {
+		sd_bus_creds_get_pid(credentials, &pid);
+		sd_bus_creds_unref(credentials);
+	}
+	if (!self.server_.isShellProcess(pid) || self.server_.sessionLocked()) {
+		return sd_bus_error_setf(retError, SD_BUS_ERROR_ACCESS_DENIED,
+			"Logout requires the Pane shell and an unlocked session");
+	}
+	// SDDM's helper shares our logind scope. Exit the Wayland loop and
+	// let the display manager close the session after teardown.
+	wlr_log(WLR_INFO, "Pane shell requested logout");
+	const int result = sd_bus_reply_method_return(message, "");
+	self.server_.terminate();
+	return result;
 }
 
 int SessionDbus::methodLock(sd_bus_message* message, void* userdata,
