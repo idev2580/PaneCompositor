@@ -14,6 +14,10 @@ QtObject {
     property bool dark: true
     // Main colour, "purple" or "blue"; Main.qml binds it to the setting.
     property string mainColor: "purple"
+    // When true (used by the settings application), backgrounds, surfaces
+    // and text stay neutral grey/white while the main colour is kept only
+    // for accents and highlights.
+    property bool neutralSurfaces: false
 
     readonly property var schemes: ({
         "dark-purple": {
@@ -41,22 +45,40 @@ QtObject {
             accentText: "#1d4ed8", tileBorder: "#30132a57", error: "#c8193c"
         }
     })
+    readonly property var neutralSurfacePalettes: ({
+        "dark": {
+            background: "#18191d", surface: "#24262b", surfaceHover: "#2e3138", surfacePressed: "#3a3d45",
+            border: "#26ffffff", text: "#f3f4f6", textSecondary: "#a6acb8", textDisabled: "#6e7480",
+            tileBorder: "#2effffff"
+        },
+        "light": {
+            background: "#f6f7f9", surface: "#e8eaee", surfaceHover: "#dcdfe5", surfacePressed: "#cfd3dc",
+            border: "#22000000", text: "#181a1f", textSecondary: "#555b66", textDisabled: "#868c98",
+            tileBorder: "#2c000000"
+        }
+    })
     readonly property var current: schemes[(dark ? "dark-" : "light-") + (mainColor === "blue" ? "blue" : "purple")]
+    readonly property var surfaceSource: neutralSurfaces ? neutralSurfacePalettes[dark ? "dark" : "light"] : current
 
-    // Bar, launcher and panel background (the launcher continues the bar).
-    readonly property color background: current.background
-    // Panels are slightly see-through over the windows below them.
-    readonly property color panelBackground: Qt.alpha(current.background, 0.96)
+    // Bar and opaque surface background.
+    readonly property color background: surfaceSource.background
+    // Floating panels (control panel, window list) are translucent over the
+    // windows below them.
+    readonly property color panelBackground: Qt.alpha(surfaceSource.background, 0.88)
+    // Launcher sheet lets the desktop/windows subtly show through.
+    readonly property color launcherBackground: Qt.alpha(surfaceSource.background, 0.88)
+    // Exit strip below/above the launcher sheet: darker translucent scrim.
+    readonly property color launcherExitBackground: Qt.alpha("#0f1115", 0.80)
     // Buttons, chips, list rows and other raised areas.
-    readonly property color surface: current.surface
-    readonly property color surfaceHover: current.surfaceHover
-    readonly property color surfacePressed: current.surfacePressed
+    readonly property color surface: surfaceSource.surface
+    readonly property color surfaceHover: surfaceSource.surfaceHover
+    readonly property color surfacePressed: surfaceSource.surfacePressed
     // Thin separators, such as the bar's edge line.
-    readonly property color border: current.border
-    readonly property color text: current.text
+    readonly property color border: surfaceSource.border
+    readonly property color text: surfaceSource.text
     // Second lines: descriptions, dates, window states.
-    readonly property color textSecondary: current.textSecondary
-    readonly property color textDisabled: current.textDisabled
+    readonly property color textSecondary: surfaceSource.textSecondary
+    readonly property color textDisabled: surfaceSource.textDisabled
     // Main colour: checked toggles, selected tabs, slider fill, app tiles.
     // White text on it is at least 4.5:1 in every scheme; hover and press
     // go darker so they keep that contrast.
@@ -68,12 +90,12 @@ QtObject {
     // Main colour drawn on the background: section headers, links,
     // running dots.
     readonly property color accentText: current.accentText
-    readonly property color tileBorder: current.tileBorder
+    readonly property color tileBorder: surfaceSource.tileBorder
     // Keyboard focus outline of tiles, chips and checked toggles. It must
     // show on the background, on surfaces and on the main colour (at least
     // 3:1), so it is the text colour; focused tiles keep the main colour
     // rather than its darker hover and press shades.
-    readonly property color focusRing: current.text
+    readonly property color focusRing: surfaceSource.text
     // Shadow under popups and the dimming behind the authentication dialog.
     readonly property color shadow: "#000000"
     readonly property color scrim: "#99000000"
