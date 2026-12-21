@@ -17,7 +17,6 @@
 #include "pane/daemon/InputService.hpp"
 #include "pane/daemon/MonitorId.hpp"
 #include "pane/daemon/NetworkService.hpp"
-#include "pane/daemon/PortalSettingsService.hpp"
 #include "pane/daemon/PowerClient.hpp"
 #include "pane/daemon/PowerService.hpp"
 #include "pane/daemon/RotationOffset.hpp"
@@ -83,7 +82,6 @@ Daemon::Daemon(QObject* parent) : QObject{parent} {
 	qInfo() << "Startup: new ShellService begin";
 	shellService_ = new ShellService{store_, this};
 	qInfo() << "Startup: new ShellService done";
-	portalSettingsService_ = new PortalSettingsService{shellService_, this};
 	powerClient_ = new PowerClient{this};
 	powerService_ = new PowerService{powerClient_, store_, this};
 	sessionClient_ = new SessionClient{this};
@@ -145,22 +143,6 @@ bool Daemon::start() {
 		}
 	}
 	qInfo() << "Startup: objects exported";
-	if (!bus.registerObject(
-			QString::fromLatin1(PortalSettingsService::objectPath),
-			portalSettingsService_,
-			QDBusConnection::ExportAllSlots |
-				QDBusConnection::ExportAllSignals |
-				QDBusConnection::ExportAllProperties)) {
-		qWarning() << "Failed to export portal settings object at"
-				   << PortalSettingsService::objectPath;
-	} else if (!bus.registerService(
-				   QString::fromLatin1(PortalSettingsService::serviceName))) {
-		qWarning() << "Could not own portal backend bus name"
-				   << PortalSettingsService::serviceName;
-	} else {
-		qInfo() << "Exported xdg-desktop-portal Settings backend on"
-				<< PortalSettingsService::serviceName;
-	}
 	// The name is owned only after every object exists: clients (and the
 	// compositor, which starts the shell once the name appears) never see
 	// the name without its objects.

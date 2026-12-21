@@ -102,6 +102,15 @@ public:
 	// Drops every pending title bar press on a window that goes away.
 	void forgetTitleBarView(const XwaylandView* view) noexcept;
 
+	// Programmatic pointer injection (used by EisInputBridge / RemoteInput).
+	void injectMotion(double dx, double dy, std::uint32_t timeMsec);
+	void injectMotionAbsolute(double lx, double ly, std::uint32_t timeMsec);
+	void injectButton(std::uint32_t button, bool pressed,
+		std::uint32_t timeMsec);
+	void injectAxis(bool horizontal, double delta, std::int32_t discrete,
+		std::uint32_t timeMsec);
+	void injectFrame();
+
 private:
 	Cursor(Server& server) noexcept;
 	bool initialize();

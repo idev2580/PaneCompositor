@@ -21,6 +21,7 @@ struct wlr_xdg_toplevel;
 namespace pane {
 
 class Server;
+class ExtForeignToplevel;
 class ForeignToplevel;
 class WindowRestoreAnimation;
 
@@ -34,6 +35,9 @@ public:
 	XdgView(const XdgView&) = delete;
 	XdgView& operator=(const XdgView&) = delete;
 
+	[[nodiscard]] pid_t clientPid() const noexcept override;
+	[[nodiscard]] bool active() const noexcept override { return active_; }
+	[[nodiscard]] std::string toplevelIdentifier() const override;
 	[[nodiscard]] wlr_surface* surface() const noexcept override;
 	[[nodiscard]] wlr_box geometry() const noexcept override;
 	[[nodiscard]] const char* title() const noexcept override;
@@ -101,6 +105,7 @@ private:
 	wlr_xdg_toplevel* toplevel_{};
 	wlr_scene_tree* sceneTree_{};
 	bool mapped_{};
+	bool active_{};
 	bool maximized_{};
 	bool fullscreen_{};
 	bool minimized_{};
@@ -109,6 +114,7 @@ private:
 	std::optional<wlr_box> pendingGeometry_;
 	std::uint32_t layoutSerial_{};
 	std::unique_ptr<ForeignToplevel> foreign_;
+	std::unique_ptr<ExtForeignToplevel> extForeign_;
 	std::unique_ptr<WindowRestoreAnimation> restoreAnimation_;
 	bool restoreFromDrag_{};
 	SignalListener mapListener_;

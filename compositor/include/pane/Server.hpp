@@ -24,6 +24,9 @@ struct wl_display;
 struct wl_global;
 struct wl_event_loop;
 struct wl_event_source;
+struct wlr_data_control_manager_v1;
+struct wlr_ext_data_control_manager_v1;
+struct wlr_ext_foreign_toplevel_list_v1;
 struct wlr_ext_image_copy_capture_manager_v1;
 struct wlr_ext_output_image_capture_source_manager_v1;
 struct wlr_foreign_toplevel_manager_v1;
@@ -58,6 +61,7 @@ namespace pane {
 class Cursor;
 struct DisplayConfig;
 class DisplayDbus;
+class EisServer;
 class InputDbus;
 class InputManager;
 class InputMethodProcess;
@@ -76,12 +80,16 @@ class Popup;
 class Shortcuts;
 class SettingsDaemonProcess;
 class PolkitAgentProcess;
+class PortalProcess;
 class ScreencopyAccess;
+class SecurityContext;
 class PowerDbus;
 class PowerManager;
 class Switch;
 class ShellProcess;
+class ToplevelCapture;
 class View;
+class VirtualPointerManager;
 class Touch;
 class XwaylandManager;
 class TouchMapper;
@@ -146,6 +154,9 @@ public:
 	[[nodiscard]] PowerManager& powerManager() const noexcept {
 		return *powerManager_;
 	}
+	[[nodiscard]] EisServer* eisServer() const noexcept {
+		return eisServer_.get();
+	}
 	// True on a real seat (DRM/libinput through a wlroots session),
 	// false for nested and headless backends.
 	[[nodiscard]] bool hasSession() const noexcept { return session_; }
@@ -182,6 +193,9 @@ public:
 	void setColorScheme(ColorScheme scheme) noexcept { colorScheme_ = scheme; }
 
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return foreignToplevelManager_; }
+	wlr_ext_foreign_toplevel_list_v1* extForeignToplevelList() const noexcept {
+		return extForeignToplevelList_;
+	}
 	[[nodiscard]] wlr_box placementArea(wlr_output* output = nullptr) const noexcept;
 	void refreshViewLayouts();
 	void updateSeatCapabilities() noexcept;
@@ -201,6 +215,12 @@ public:
 	// the center of its output. With several matches the focused one wins,
 	// otherwise the first. Returns false when nothing matched.
 	bool centerWindow(std::string_view appId, std::string_view title);
+	[[nodiscard]] View* findViewById(std::uint64_t id) const noexcept;
+	bool activateWindow(std::uint64_t id);
+	bool moveResizeWindow(std::uint64_t id, int x, int y, int width,
+		int height);
+	bool closeWindow(std::uint64_t id);
+	void emitWindowsChanged();
 	// Asks the shell to toggle its launcher panel (Super key). The shell
 	// subscribes to the compositor's ToggleLauncher signal.
 	void toggleLauncher();
@@ -343,6 +363,9 @@ private:
 	wlr_ext_image_copy_capture_manager_v1* extImageCopyCaptureManager_{};
 	wlr_ext_output_image_capture_source_manager_v1*
 		extOutputCaptureSourceManager_{};
+	wlr_ext_foreign_toplevel_list_v1* extForeignToplevelList_{};
+	wlr_ext_data_control_manager_v1* extDataControlManager_{};
+	wlr_data_control_manager_v1* wlrDataControlManager_{};
 	wlr_output_layout* outputLayout_{};
 	wlr_scene* scene_{};
 	wlr_scene_tree* backgroundLayer_{};
@@ -356,7 +379,11 @@ private:
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager_{};
 	// Destroyed after the display, so its global filter stays valid
 	// while the display destroys clients and globals.
+	std::unique_ptr<SecurityContext> securityContext_;
 	std::unique_ptr<ScreencopyAccess> screencopyAccess_;
+	std::unique_ptr<ToplevelCapture> toplevelCapture_;
+	std::unique_ptr<VirtualPointerManager> virtualPointerManager_;
+	std::unique_ptr<EisServer> eisServer_;
 	std::unique_ptr<Cursor> cursor_;
 	std::unique_ptr<TouchMapper> touchMapper_;
 	std::unique_ptr<InputManager> inputManager_;
@@ -366,6 +393,7 @@ private:
 	std::unique_ptr<ShellProcess> shellProcess_;
 	std::unique_ptr<SettingsDaemonProcess> settingsDaemon_;
 	std::unique_ptr<PolkitAgentProcess> polkitAgent_;
+	std::unique_ptr<PortalProcess> portalProcess_;
 	std::unique_ptr<DisplayDbus> displayDbus_;
 	std::unique_ptr<InputDbus> inputDbus_;
 	std::unique_ptr<XwaylandManager> xwayland_;

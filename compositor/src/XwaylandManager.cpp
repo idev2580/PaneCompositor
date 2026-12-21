@@ -84,8 +84,6 @@ bool XwaylandManager::initialize() {
 		wlr_log(WLR_ERROR, "Failed to set up Xwayland");
 		return false;
 	}
-	wl_display_set_global_filter(server_.display(),
-		&XwaylandManager::filterGlobal, this);
 	wlr_xwayland_set_seat(xwayland_, server_.seat());
 	newSurfaceListener_.connect(xwayland_->events.new_surface);
 	readyListener_.connect(xwayland_->events.ready);
@@ -111,7 +109,6 @@ XwaylandManager::~XwaylandManager() {
 	outputs_.reset();
 	outputsGlobal_ = nullptr;
 	if (xcursorManager_) wlr_xcursor_manager_destroy(xcursorManager_);
-	wl_display_set_global_filter(server_.display(), nullptr, nullptr);
 }
 
 const char* XwaylandManager::displayName() const noexcept {
@@ -355,6 +352,11 @@ void XwaylandManager::updateXftDpi() {
 		wlr_log(WLR_INFO, "Updated Xwayland Xft.dpi to %d", dpi);
 	}
 	xcb_disconnect(conn);
+}
+
+bool XwaylandManager::allowsGlobal(
+		const wl_client* client, const wl_global* global) const noexcept {
+	return filterGlobal(client, global, const_cast<XwaylandManager*>(this));
 }
 
 bool XwaylandManager::filterGlobal(const wl_client* client,

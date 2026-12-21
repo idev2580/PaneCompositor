@@ -5,6 +5,7 @@
 #include "pane/BusWait.hpp"
 #include "pane/Cursor.hpp"
 #include "pane/DisplayDbus.hpp"
+#include "pane/EisServer.hpp"
 #include "pane/InputDbus.hpp"
 #include "pane/InputManager.hpp"
 #include "pane/InputMethodProcess.hpp"
@@ -18,7 +19,11 @@
 #include "pane/Popup.hpp"
 #include "pane/PolkitAgentProcess.hpp"
 #include "pane/PortalEnvironment.hpp"
+#include "pane/PortalProcess.hpp"
 #include "pane/ScreencopyAccess.hpp"
+#include "pane/SecurityContext.hpp"
+#include "pane/ToplevelCapture.hpp"
+#include "pane/VirtualPointerManager.hpp"
 #include "pane/XdgView.hpp"
 #include "pane/XwaylandManager.hpp"
 #include "pane/Shortcuts.hpp"
@@ -99,9 +104,17 @@ bool Server::initialize() {
 	if (!allocator_ || !createProtocolGlobals()) {
 		return false;
 	}
+	securityContext_ = std::make_unique<SecurityContext>(display_);
+	if (!securityContext_->valid()) {
+		return false;
+	}
 	screencopyAccess_ = std::make_unique<ScreencopyAccess>(display_,
 		screencopyManager_, extImageCopyCaptureManager_,
 		extOutputCaptureSourceManager_);
+	toplevelCapture_ = ToplevelCapture::create(*this);
+	if (!toplevelCapture_) {
+		return false;
+	}
 
 	outputLayout_ = wlr_output_layout_create(display_);
 	scene_ = wlr_scene_create();
@@ -143,7 +156,8 @@ bool Server::initialize() {
 	cursor_ = Cursor::create(*this);
 	shellProcess_ = ShellProcess::create(*this);
 	polkitAgent_ = PolkitAgentProcess::create(*this);
-	if (!cursor_ || !shellProcess_ || !polkitAgent_) {
+	portalProcess_ = PortalProcess::create(*this);
+	if (!cursor_ || !shellProcess_ || !polkitAgent_ || !portalProcess_) {
 		return false;
 	}
 	// X11 applications are optional: without Xwayland the compositor runs
@@ -160,16 +174,35 @@ bool Server::initialize() {
 	powerManager_ = std::make_unique<PowerManager>(*this);
 	sleepLock_ = SleepLock::create(*this);
 	testInput_ = TestInput::create(*this);
-	inputMethodRelay_ = InputMethodRelay::create(*this, testInput_ == nullptr);
+	virtualPointerManager_ = VirtualPointerManager::create(*this);
+	inputMethodRelay_ = InputMethodRelay::create(*this, true);
 	inputMethodProcess_ = InputMethodProcess::create(*this);
 	oskProcess_ = OskProcess::create(*this);
-	if (!inputMethodRelay_ || !inputMethodProcess_ || !oskProcess_) {
+	if (!virtualPointerManager_ || !inputMethodRelay_ ||
+			!inputMethodProcess_ || !oskProcess_) {
 		return false;
 	}
+	// Register privileged globals blocked for wp_security_context_v1 sandboxes.
+	securityContext_->addPrivilegedGlobal(screencopyManager_->global);
+	securityContext_->addPrivilegedGlobal(extImageCopyCaptureManager_->global);
+	securityContext_->addPrivilegedGlobal(extOutputCaptureSourceManager_->global);
+	securityContext_->addPrivilegedGlobal(toplevelCapture_->global());
+	securityContext_->addPrivilegedGlobal(virtualPointerManager_->global());
+	securityContext_->addPrivilegedGlobal(
+		inputMethodRelay_->virtualKeyboardGlobal());
+	securityContext_->addPrivilegedGlobal(foreignToplevelManager_->global);
+	securityContext_->addPrivilegedGlobal(extForeignToplevelList_->global);
+	securityContext_->addPrivilegedGlobal(extDataControlManager_->global);
+	securityContext_->addPrivilegedGlobal(wlrDataControlManager_->global);
 	updateSeatCapabilities();
 	touchMapper_ = std::make_unique<TouchMapper>(*this);
 	inputManager_ = std::make_unique<InputManager>();
 	shortcuts_ = std::make_unique<Shortcuts>(*this);
+	eisServer_ = EisServer::create(*this);
+	if (!eisServer_) {
+		wlr_log(WLR_ERROR, "Failed to start libeis Emulated Input Server");
+		return false;
+	}
 	// The inputs name is owned before the display one: the settings
 	// daemon waits on the display service, which then implies inputs.
 	inputDbus_ = InputDbus::create(*this);
@@ -215,17 +248,23 @@ bool Server::createProtocolGlobals() {
 	dataDeviceManager_ = wlr_data_device_manager_create(display_);
 	xdgShell_ = wlr_xdg_shell_create(display_, 6);
 	layerShell_ = wlr_layer_shell_v1_create(display_, 5);
-	// wlr-screencopy-unstable-v1 and ext-image-copy-capture-v1: grim(1)
-	// and xdg-desktop-portal-wlr read outputs through them (ScreencopyAccess).
+	// wlr-screencopy-unstable-v1 and ext-image-copy-capture-v1: grim(1),
+	// wf-recorder, and pane-portal read outputs/toplevels through them.
 	screencopyManager_ = wlr_screencopy_manager_v1_create(display_);
 	extImageCopyCaptureManager_ =
 		wlr_ext_image_copy_capture_manager_v1_create(display_, 1);
 	extOutputCaptureSourceManager_ =
 		wlr_ext_output_image_capture_source_manager_v1_create(display_, 1);
+	extForeignToplevelList_ =
+		wlr_ext_foreign_toplevel_list_v1_create(display_, 1);
+	extDataControlManager_ =
+		wlr_ext_data_control_manager_v1_create(display_, 1);
+	wlrDataControlManager_ = wlr_data_control_manager_v1_create(display_);
 	return foreignToplevelManager_ && compositor_ && subcompositor_ &&
 		viewporter_ && dataDeviceManager_ && xdgShell_ && layerShell_ &&
 		screencopyManager_ && extImageCopyCaptureManager_ &&
-		extOutputCaptureSourceManager_;
+		extOutputCaptureSourceManager_ && extForeignToplevelList_ &&
+		extDataControlManager_ && wlrDataControlManager_;
 }
 
 
@@ -234,8 +273,10 @@ Server::~Server() {
 	// Destroys the X11 windows while the views, seat and scene still exist.
 	xwayland_.reset();
 	displayDbus_.reset();
+	eisServer_.reset();
 	powerDbus_.reset();
 	inputDbus_.reset();
+	portalProcess_.reset();
 	polkitAgent_.reset();
 	oskProcess_.reset();
 	inputMethodProcess_.reset();
@@ -249,6 +290,8 @@ Server::~Server() {
 		wl_display_destroy_clients(display_);
 	}
 	inputMethodRelay_.reset();
+	virtualPointerManager_.reset();
+	toplevelCapture_.reset();
 	testInput_.reset();
 	screenOffLock_.reset();
 	lockscreenProcess_.reset();
@@ -417,6 +460,9 @@ bool Server::run() {
 		wlr_log(WLR_ERROR,
 			"Failed to start the Pane Polkit Agent; actions that need "
 			"authentication will be refused");
+	}
+	if (portalProcess_ && !portalProcess_->start()) {
+		wlr_log(WLR_INFO, "Continuing without the Pane Portal backend");
 	}
 	if (oskProcess_ && !oskProcess_->start()) {
 		wlr_log(WLR_INFO, "Continuing without the Pane OSK");
@@ -691,6 +737,57 @@ bool Server::centerWindow(std::string_view appId, std::string_view title) {
 	}
 	target->centerOnOutput();
 	return true;
+}
+
+View* Server::findViewById(std::uint64_t id) const noexcept {
+	for (const auto& view : views_) {
+		if (view->id() == id) {
+			return view.get();
+		}
+	}
+	return nullptr;
+}
+
+bool Server::activateWindow(std::uint64_t id) {
+	View* target = findViewById(id);
+	if (!target || !target->mapped()) {
+		return false;
+	}
+	target->setMinimized(false);
+	target->focus(target->surface());
+	return true;
+}
+
+bool Server::moveResizeWindow(
+	std::uint64_t id, int x, int y, int width, int height) {
+	View* target = findViewById(id);
+	if (!target || !target->mapped()) {
+		return false;
+	}
+	if (target->maximizedState()) {
+		target->setMaximized(false);
+	}
+	target->setPosition(x, y);
+	if (width > 0 && height > 0) {
+		target->requestSize(width, height);
+	}
+	emitWindowsChanged();
+	return true;
+}
+
+bool Server::closeWindow(std::uint64_t id) {
+	View* target = findViewById(id);
+	if (!target || !target->mapped()) {
+		return false;
+	}
+	target->close();
+	return true;
+}
+
+void Server::emitWindowsChanged() {
+	if (displayDbus_) {
+		displayDbus_->emitWindowsChanged();
+	}
 }
 
 std::vector<std::string> Server::outputNames() const {
@@ -1210,8 +1307,12 @@ void Server::handleRequestSelection(wl_listener* listener, void* data) {
 bool Server::filterGlobal(const wl_client* client, const wl_global* global,
 	void* data) {
 	const auto& server = *static_cast<const Server*>(data);
-	return (!server.sessionLock_ || server.sessionLock_->allowsGlobal(client, global)) &&
-		(!server.screencopyAccess_ || server.testInput_ || server.screencopyAccess_->allowsGlobal(client, global));
+	return (!server.sessionLock_ ||
+			server.sessionLock_->allowsGlobal(client, global)) &&
+		(!server.xwayland_ ||
+			server.xwayland_->allowsGlobal(client, global)) &&
+		(!server.securityContext_ ||
+			server.securityContext_->allowsGlobal(client, global));
 }
 
 void Server::takeScreenshot() {

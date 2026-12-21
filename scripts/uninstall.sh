@@ -69,6 +69,7 @@ for bin in \
     pane-settings \
     pane-lockscreen \
     pane-polkit-agent \
+    pane-portal \
     pane-osk \
     pane-session
 do

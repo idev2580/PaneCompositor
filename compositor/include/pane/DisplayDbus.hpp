@@ -15,6 +15,7 @@ struct wl_event_source;
 namespace pane {
 
 class Server;
+class RemoteInputDbus;
 class ScreenshotDbus;
 class SessionDbus;
 class ShellDbus;
@@ -48,6 +49,7 @@ public:
 	void emitShortcutCaptured(const std::string& key);
 	void emitShortcutsChanged();
 	void emitLockedChanged(bool locked);
+	void emitWindowsChanged();
 
 private:
 	explicit DisplayDbus(Server& server) noexcept;
@@ -91,6 +93,7 @@ private:
 	std::unique_ptr<WindowsDbus> windowsDbus_;
 	std::unique_ptr<ShortcutDbus> shortcutDbus_;
 	std::unique_ptr<ScreenshotDbus> screenshotDbus_;
+	std::unique_ptr<RemoteInputDbus> remoteInputDbus_;
 };
 
 } // namespace pane

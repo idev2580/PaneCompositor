@@ -12,13 +12,14 @@ PaneCompositor separates desktop responsibilities into small, focused executable
 | --- | --- | --- |
 | `pane-compositor` | `compositor/` | wlroots 0.20 Wayland compositor (executor: outputs, windows, input, shortcuts, session lock, Xwayland, D-Bus control API) |
 | `pane-shell` | `shell/` | Qt Quick + LayerShellQt desktop shell (top/bottom bar, taskbar, wallpaper, application launcher, quick controls, notification center) |
-| `pane-settings-daemon` | `settings-daemon/` | D-Bus policy provider (`org.pane.Settings`) and `org.freedesktop.impl.portal.Settings` backend; persists settings and bridges hardware services |
+| `pane-settings-daemon` | `settings-daemon/` | D-Bus policy provider (`org.pane.Settings`); persists settings and bridges hardware services |
 | `pane-settings` | `settings-application/` | Kirigami 6 settings application (Display, Inputs, Sound, Brightness, Network, Bluetooth, Shell, Shortcuts, Lock Screen, Power) |
 | `pane-lockscreen` | `lockscreen/` | `ext-session-lock-v1` lock screen supporting PAM password and dedicated PIN unlock across all monitors |
 | `pane-polkit-agent` | `polkit-agent/` | Qt Quick PolicyKit authentication agent |
+| `pane-portal` | `portal/` | Unified `xdg-desktop-portal` backend (`Settings`, `Screenshot`, `ScreenCast` via `libpipewire`, `RemoteDesktop` via `libeis` with `restore_token` and Qt Quick consent UI) |
 | `pane-osk` | `osk/` | Standalone Wayland on-screen keyboard (`zwp_virtual_keyboard_v1`) compatible with Wayland input methods such as Fcitx 5 |
 
-All compositor-managed helper processes (`pane-shell`, `pane-settings-daemon`, `pane-polkit-agent`, `pane-lockscreen`, `pane-osk`) are started and reaped automatically by `pane-compositor`.
+All compositor-managed helper processes (`pane-shell`, `pane-settings-daemon`, `pane-polkit-agent`, `pane-portal`, `pane-lockscreen`, `pane-osk`) are started and reaped automatically by `pane-compositor`.
 
 ## Features
 
@@ -41,7 +42,7 @@ All compositor-managed helper processes (`pane-shell`, `pane-settings-daemon`, `
 - **Security, power & portals**
   - `ext-session-lock-v1` lock screen with PAM password and yescrypt-hashed PIN support, lock-on-screen-off delay, and pre-suspend locking via `systemd-logind`.
   - Screen auto-off, lid switch handling, power button actions, and automatic suspend after screen-off timeout.
-  - Full-screen screenshots (`grim`) and `xdg-desktop-portal` integration (`wlr`, `pane`, `kde`, `gtk`).
+  - Full-screen and window screenshots, monitor/window PipeWire screen recording & sharing, `libeis` remote desktop input (`ConnectToEIS`), `wp_security_context_v1` sandbox isolation, `ext-data-control-v1` / `wlr-data-control-v1` clipboard control, and integrated `pane-portal` (`Settings`, `Screenshot`, `ScreenCast`, `RemoteDesktop`) with `TopBar` active-session controls.
 - **D-Bus automation**
   - Compositor and settings daemon expose structured D-Bus interfaces (`org.pane.Compositor.*` and `org.pane.Settings.*`); see [`docs/Dbus.md`](docs/Dbus.md).
 

@@ -16,6 +16,7 @@
 #include "pane/shell/NetworkControl.hpp"
 #include "pane/shell/NotificationServer.hpp"
 #include "pane/shell/OskControl.hpp"
+#include "pane/shell/PortalStatusControl.hpp"
 #include "pane/shell/RotationControl.hpp"
 #include "pane/shell/SettingsLauncher.hpp"
 #include <QDBusConnection>
@@ -60,6 +61,7 @@ int ShellApplication::run(int argc, char** argv) {
     NotificationServer notifications;
     notifications.start(QDBusConnection::sessionBus());
     SettingsLauncher settingsApp;
+    PortalStatusControl portalStatus;
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("applications"), QVariant::fromValue(&applications)},
         {QStringLiteral("windows"), QVariant::fromValue(&windows)},
@@ -75,7 +77,8 @@ int ShellApplication::run(int argc, char** argv) {
         {QStringLiteral("audio"), QVariant::fromValue(&audio)},
         {QStringLiteral("battery"), QVariant::fromValue(&battery)},
         {QStringLiteral("notifications"), QVariant::fromValue(&notifications)},
-        {QStringLiteral("settingsApp"), QVariant::fromValue(&settingsApp)}});
+        {QStringLiteral("settingsApp"), QVariant::fromValue(&settingsApp)},
+        {QStringLiteral("portalStatus"), QVariant::fromValue(&portalStatus)}});
     engine.loadFromModule(QStringLiteral("PaneShell"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
     QObject* root = engine.rootObjects().first();
@@ -89,7 +92,8 @@ int ShellApplication::run(int argc, char** argv) {
     auto* launcher = windowFor("launcher");
     auto* controls = windowFor("controls");
     auto* tasks = windowFor("tasks");
-    if (!launcher || !controls || !tasks) {
+    auto* portalPanel = windowFor("portalPanel");
+    if (!launcher || !controls || !tasks || !portalPanel) {
         qCritical("Shell UI is missing a required window.");
         return EXIT_FAILURE;
     }
@@ -106,11 +110,13 @@ int ShellApplication::run(int argc, char** argv) {
     LayerSurface::configure(*launcher, LayerSurface::Role::Launcher, barHeight, position());
     LayerSurface::configure(*controls, LayerSurface::Role::Controls, barHeight, position());
     LayerSurface::configure(*tasks, LayerSurface::Role::Tasks, barHeight, position());
+    LayerSurface::configure(*portalPanel, LayerSurface::Role::Tasks, barHeight, position());
     QObject::connect(&shellSettings, &ShellSettings::barPositionChanged, [&] {
         const auto next = position();
         LayerSurface::reposition(*launcher, LayerSurface::Role::Launcher, barHeight, next);
         LayerSurface::reposition(*controls, LayerSurface::Role::Controls, barHeight, next);
         LayerSurface::reposition(*tasks, LayerSurface::Role::Tasks, barHeight, next);
+        LayerSurface::reposition(*portalPanel, LayerSurface::Role::Tasks, barHeight, next);
     });
     // A password or pairing question already waiting when the shell starts
     // opens the panel only now: a panel shown before configure() would not

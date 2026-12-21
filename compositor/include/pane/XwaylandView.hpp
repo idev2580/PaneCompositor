@@ -22,6 +22,7 @@ struct wlr_xwayland_surface;
 namespace pane {
 
 class Server;
+class ExtForeignToplevel;
 class ForeignToplevel;
 class WindowRestoreAnimation;
 class XwaylandManager;
@@ -43,6 +44,9 @@ public:
 	XwaylandView(const XwaylandView&) = delete;
 	XwaylandView& operator=(const XwaylandView&) = delete;
 
+	[[nodiscard]] pid_t clientPid() const noexcept override;
+	[[nodiscard]] bool active() const noexcept override { return active_; }
+	[[nodiscard]] std::string toplevelIdentifier() const override;
 	[[nodiscard]] wlr_surface* surface() const noexcept override;
 	[[nodiscard]] wlr_box geometry() const noexcept override;
 	[[nodiscard]] const char* title() const noexcept override;
@@ -157,6 +161,7 @@ private:
 	std::unique_ptr<XwaylandSceneSurface> content_;
 	std::unique_ptr<XwaylandTitleBar> titleBar_;
 	std::unique_ptr<ForeignToplevel> foreign_;
+	std::unique_ptr<ExtForeignToplevel> extForeign_;
 	std::unique_ptr<WindowRestoreAnimation> restoreAnimation_;
 	bool mapped_{};
 	bool placed_{};

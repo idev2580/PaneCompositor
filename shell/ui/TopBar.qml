@@ -19,6 +19,8 @@ PanelWindow {
     // Number of notifications held by NotificationServer (D44,
     // docs/design/Notifications.md).
     property int notificationCount: 0
+    // Optional PortalStatusControl: active ScreenCast/RemoteDesktop sessions.
+    property var portalStatus: null
     // Driven by BarScreens per target screen: orientation and width follow
     // the compositor output data, so rotation updates live.
     required property bool portrait
@@ -27,6 +29,7 @@ PanelWindow {
     width: targetWidth
     signal launcherRequested()
     signal controlsRequested()
+    signal portalStatusRequested()
     signal windowsRequested(string appId)
     // Measure full button labels independent of their visibility so narrow
     // portrait bars can collapse the labels to icon-only without a binding loop.
@@ -95,6 +98,36 @@ PanelWindow {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 8
         spacing: 8
+        // Visible while ScreenCast or RemoteDesktop is active; opens the
+        // session panel so the user can inspect or immediately stop sharing.
+        Button {
+            id: portalStatusButton
+            objectName: "portalStatusButton"
+            visible: bar.portalStatus !== null && bar.portalStatus.activeCount > 0
+            Accessible.name: qsTr("Active Sharing & Remote Control")
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Click to manage or stop active sharing")
+            onClicked: bar.portalStatusRequested()
+            contentItem: RowLayout {
+                spacing: 6
+                Rectangle {
+                    implicitWidth: 8
+                    implicitHeight: 8
+                    radius: 4
+                    color: Theme.error
+                }
+                Label {
+                    objectName: "portalStatusLabel"
+                    color: bar.palette.buttonText
+                    font.pixelSize: 12
+                    text: {
+                        if (!bar.portalStatus) return ""
+                        if (bar.portalStatus.hasRemoteDesktop) return qsTr("Controlling")
+                        return qsTr("Sharing")
+                    }
+                }
+            }
+        }
         // Opens the quick controls; includes the notification indicator because
         // notifications and quick controls share the same panel.
         Button {

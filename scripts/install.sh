@@ -81,6 +81,7 @@ REQUIRED_BINS=(
     pane-settings
     pane-lockscreen
     pane-polkit-agent
+    pane-portal
     pane-osk
 )
 
@@ -132,6 +133,7 @@ render_template() {
         -e "s|@PANE_SESSION_EXEC@|${BINDIR}/pane-session|g" \
         -e "s|@PANE_COMPOSITOR_EXEC@|${BINDIR}/pane-compositor|g" \
         -e "s|@PANE_SETTINGS_DAEMON_EXEC@|${BINDIR}/pane-settings-daemon|g" \
+        -e "s|@PANE_PORTAL_EXEC@|${BINDIR}/pane-portal|g" \
         "${src}" > "${dst}"
 }
 
@@ -175,11 +177,8 @@ echo "  Portal conf:  ${DESTDIR_PREFIX}${PORTAL_DATA_DIR}/pane-portals.conf"
 echo "  Portal desc:  ${DESTDIR_PREFIX}${PORTAL_DATA_DIR}/portals/pane.portal"
 echo "  PAM service:  ${DESTDIR_PREFIX}${PAM_DIR}/pane-lockscreen"
 
-if [ -z "${DESTDIR_PREFIX}" ] && \
-   [ ! -e /usr/share/xdg-desktop-portal/portals/wlr.portal ] && \
-   [ ! -e /usr/local/share/xdg-desktop-portal/portals/wlr.portal ]; then
+if ! command -v pipewire >/dev/null 2>&1; then
     echo ""
-    echo "Note: xdg-desktop-portal-wlr does not appear to be installed yet."
-    echo "      ScreenCast and Screenshot portals use xdg-desktop-portal-wlr."
-    echo "      Install it with your package manager (e.g. 'sudo zypper install xdg-desktop-portal-wlr')."
+    echo "Note: pipewire does not appear to be installed yet."
+    echo "      ScreenCast screen recording and sharing via pane-portal require pipewire and wireplumber."
 fi

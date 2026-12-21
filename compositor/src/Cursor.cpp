@@ -660,6 +660,110 @@ void Cursor::handleFrame(wl_listener* listener, void* data) {
 	wlr_seat_pointer_notify_frame(cursor.server_.seat());
 }
 
+void Cursor::injectMotion(double dx, double dy, std::uint32_t timeMsec) {
+	if (server_.sessionLocked() || server_.powerManager().wakeOnInput()) {
+		return;
+	}
+	wlr_cursor_move(cursor_, nullptr, dx, dy);
+	processMotion(timeMsec);
+}
+
+void Cursor::injectMotionAbsolute(
+	double lx, double ly, std::uint32_t timeMsec) {
+	if (server_.sessionLocked() || server_.powerManager().wakeOnInput()) {
+		return;
+	}
+	wlr_cursor_warp(cursor_, nullptr, lx, ly);
+	processMotion(timeMsec);
+}
+
+void Cursor::injectButton(
+	std::uint32_t button, bool pressed, std::uint32_t timeMsec) {
+	if (server_.sessionLocked()) {
+		return;
+	}
+	wlr_pointer_button_event event{};
+	event.time_msec = timeMsec;
+	event.button = button;
+	event.state =
+		pressed ? WL_POINTER_BUTTON_STATE_PRESSED : WL_POINTER_BUTTON_STATE_RELEASED;
+	if (dropButton(event)) {
+		return;
+	}
+	server_.shortcuts().cancelModifierOnly();
+	if (pressed) {
+		lastPressedButton_ = button;
+	}
+	if (pressed && mode_ == CursorMode::Passthrough &&
+			server_.seat()->pointer_state.button_count == 0 &&
+			sendPressToXwaylandMenu()) {
+		wlr_seat_pointer_notify_button(
+			server_.seat(), timeMsec, button, event.state);
+		return;
+	}
+	XwaylandTitleBar::Part part = XwaylandTitleBar::Part::None;
+	XwaylandView* titleBarView = mode_ == CursorMode::Passthrough
+		? titleBarAt(cursor_->x, cursor_->y, part)
+		: nullptr;
+	if (pressed && titleBarView &&
+			server_.seat()->pointer_state.button_count == 0) {
+		titleBarView->focus(titleBarView->surface());
+		if (part == XwaylandTitleBar::Part::Drag) {
+			beginInteractive(*titleBarView, CursorMode::Move, 0, 0);
+		} else if (button == BTN_LEFT) {
+			pressedTitleBarView_ = titleBarView;
+			pressedTitleBarPart_ = part;
+		}
+		return;
+	}
+	if (!pressed && pressedTitleBarView_ && button == BTN_LEFT) {
+		const bool sameButton =
+			titleBarView == pressedTitleBarView_ && part == pressedTitleBarPart_;
+		pressedTitleBarView_ = nullptr;
+		pressedTitleBarPart_ = XwaylandTitleBar::Part::None;
+		if (sameButton) {
+			titleBarView->pressTitleBarButton(part);
+		}
+		return;
+	}
+	wlr_seat_pointer_notify_button(
+		server_.seat(), timeMsec, button, event.state);
+	if (pressed) {
+		wlr_surface* surface = nullptr;
+		double sx = 0.0;
+		double sy = 0.0;
+		if (View* view = viewAt(cursor_->x, cursor_->y, surface, sx, sy)) {
+			view->focus(view->surface());
+		} else if (surface) {
+			server_.focusSurface(surface);
+		}
+	} else if (mode_ != CursorMode::Passthrough &&
+			(button == moveButton_ ||
+				server_.seat()->pointer_state.button_count == 0)) {
+		finishInteractive();
+	}
+}
+
+void Cursor::injectAxis(bool horizontal, double delta, std::int32_t discrete,
+	std::uint32_t timeMsec) {
+	if (server_.sessionLocked() || server_.powerManager().wakeOnInput()) {
+		return;
+	}
+	server_.shortcuts().cancelModifierOnly();
+	wlr_seat_pointer_notify_axis(server_.seat(), timeMsec,
+		horizontal ? WL_POINTER_AXIS_HORIZONTAL_SCROLL
+				   : WL_POINTER_AXIS_VERTICAL_SCROLL,
+		delta, discrete, WL_POINTER_AXIS_SOURCE_WHEEL,
+		WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL);
+}
+
+void Cursor::injectFrame() {
+	if (server_.sessionLocked()) {
+		return;
+	}
+	wlr_seat_pointer_notify_frame(server_.seat());
+}
+
 void Cursor::handleTouchFrame(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& cursor = SignalListener::owner<Cursor>(listener);

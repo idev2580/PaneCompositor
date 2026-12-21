@@ -3,6 +3,7 @@
 #include "pane/XwaylandView.hpp"
 
 #include "pane/Cursor.hpp"
+#include "pane/ExtForeignToplevel.hpp"
 #include "pane/ForeignToplevel.hpp"
 #include "pane/Server.hpp"
 #include "pane/ViewGrab.hpp"
@@ -102,7 +103,9 @@ XwaylandView::~XwaylandView() {
 	// deactivate like a real unmap.
 	if (mapped_) onUnmap();
 	restoreAnimation_.reset();
+	extForeign_.reset();
 	foreign_.reset();
+	resetCaptureSource();
 	if (server_.cursor().grabbedView() == this) {
 		server_.cursor().cancelInteractive();
 	}
@@ -131,6 +134,14 @@ XwaylandView::~XwaylandView() {
 		sceneTree_ = nullptr;
 	}
 	manager_.forgetView(*this);
+}
+
+pid_t XwaylandView::clientPid() const noexcept {
+	return xsurface_ ? xsurface_->pid : 0;
+}
+
+std::string XwaylandView::toplevelIdentifier() const {
+	return extForeign_ ? extForeign_->identifier() : std::string{};
 }
 
 wlr_surface* XwaylandView::surface() const noexcept {
@@ -277,6 +288,7 @@ void XwaylandView::focus(wlr_surface* surface) {
 }
 
 void XwaylandView::setActive(bool active) {
+	const bool changed = active_ != active;
 	active_ = active;
 	if (xsurface_) {
 		// Globally Active windows decide themselves whether to take focus
@@ -290,6 +302,7 @@ void XwaylandView::setActive(bool active) {
 	}
 	if (foreign_) foreign_->setActive(active);
 	updateTitleBar();
+	if (changed) server_.emitWindowsChanged();
 }
 
 void XwaylandView::close() {
@@ -731,6 +744,8 @@ void XwaylandView::onMap() {
 	view.mapped_ = true;
 	view.foreign_ = ForeignToplevel::create(view.server_, view,
 		view.server_.foreignToplevelManager());
+	view.extForeign_ = ExtForeignToplevel::create(view.server_, view,
+		view.server_.extForeignToplevelList());
 	wlr_scene_node_set_enabled(&view.sceneTree_->node, true);
 	view.updateTitleBar();
 	if (view.xsurface_->fullscreen) {
@@ -739,6 +754,7 @@ void XwaylandView::onMap() {
 		view.maximize(view.currentOutput());
 	}
 	view.focus(view.surface());
+	view.server_.emitWindowsChanged();
 }
 
 void XwaylandView::handleUnmap(wl_listener* listener, void* data) {
@@ -749,6 +765,7 @@ void XwaylandView::handleUnmap(wl_listener* listener, void* data) {
 void XwaylandView::onUnmap() {
 	auto& view = *this;
 	if (!view.mapped_) return;
+	view.extForeign_.reset();
 	view.foreign_.reset();
 	view.mapped_ = false;
 	view.placed_ = false;
@@ -770,6 +787,7 @@ void XwaylandView::onUnmap() {
 			view.server_.seat()->keyboard_state.focused_surface) == &view) {
 		view.server_.clearFocus();
 	}
+	view.server_.emitWindowsChanged();
 }
 
 void XwaylandView::handleCommit(wl_listener* listener, void* data) {

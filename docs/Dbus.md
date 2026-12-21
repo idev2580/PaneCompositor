@@ -17,6 +17,7 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 컴포지터 | `org.pane.Compositor.Power` | `/org/pane/Compositor/Power` | `org.pane.Compositor.Power` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Session` | `org.pane.Compositor.Session` |
 | 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/Shortcuts` | `org.pane.Compositor.Shortcuts` |
+| 컴포지터 | `org.pane.Compositor` | `/org/pane/Compositor/RemoteInput` | `org.pane.Compositor.RemoteInput` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Display` | `org.pane.Settings.Display` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Inputs` | `org.pane.Settings.Inputs` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shell` | `org.pane.Settings.Shell` |
@@ -27,7 +28,8 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Power` | `org.pane.Settings.Power` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Lock` | `org.pane.Settings.Lock` |
 | 데몬 | `org.pane.Settings` | `/org/pane/Settings/Shortcuts` | `org.pane.Settings.Shortcuts` |
-| 데몬 | `org.freedesktop.impl.portal.desktop.pane` | `/org/freedesktop/portal/desktop` | `org.freedesktop.impl.portal.Settings` |
+| 포털 (`pane-portal`) | `org.freedesktop.impl.portal.desktop.pane` | `/org/freedesktop/portal/desktop` | `org.freedesktop.impl.portal.{Settings,Screenshot,ScreenCast,RemoteDesktop}` |
+| 포털 (`pane-portal`) | `org.pane.Portal` | `/org/pane/Portal/Sessions` | `org.pane.Portal.Sessions` |
 
 ## 컴포지터 제공 API
 
@@ -85,9 +87,25 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 
 ### Windows (`org.pane.Compositor.Windows`)
 
-| 메서드 | 방향 |
+| 메서드/시그널 | 방향 |
 |---|---|
+| `ListWindows() → aa{sv}` | 스택 순서(최상단 우선) 창 목록 (`id`, `identifier`, `app_id`, `title`, `pid`, `x`, `y`, `width`, `height`, `output`, `active`, `minimized`, `maximized`, `fullscreen`) |
+| `ActivateWindow(t id) → b` | 창 최소화 해제 및 포커스/최상단 올리기 |
+| `MoveResizeWindow(t id, i x, i y, i width, i height) → b` | 창 논리 좌표 이동 및 크기 요청 |
+| `CloseWindow(t id) → b` | 창 닫기 요청 |
 | `CenterWindow(app_id, title) → b` | 창 중앙 이동 요청 |
+| `WindowsChanged()` | 창 생성·소멸·제목/앱ID/활성 변경 알림 |
+
+### RemoteInput (`org.pane.Compositor.RemoteInput`)
+
+`pane-portal`의 `RemoteDesktop` 백엔드가 컴포지터의 `libeis` Emulated Input Server 세션을 열고 제어하기 위한 인터페이스.
+
+| 메서드/시그널 | 방향 |
+|---|---|
+| `OpenEisSession(u devices) → (sh)` | `devices` (`1`=Keyboard, `2`=Pointer, `4`=Touch)용 `libeis` 세션 ID 및 클라이언트 소켓 FD 반환 |
+| `CloseEisSession(s session_id) → b` | 세션 종료 및 눌린 키·버튼·터치 자동 해제 |
+| `NotifyPointerMotion`, `NotifyPointerMotionAbsolute`, `NotifyPointerButton`, `NotifyPointerAxis`, `NotifyPointerAxisDiscrete`, `NotifyKeyboardKeycode`, `NotifyKeyboardKeysym`, `NotifyTouchDown`, `NotifyTouchMotion`, `NotifyTouchUp` | 구형 `RemoteDesktop` D-Bus 직접 입력 호환 중계 |
+| `SessionClosed(s session_id)` | EIS 클라이언트 연결 종료 알림 |
 
 | 소비자 | 용도 |
 |---|---|
@@ -217,17 +235,18 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | 설정 앱 `powerClient` | Power 설정 UI 읽기/쓰기 |
 | 셸 `BatteryControl` | 상단바 배터리 퍼센트 표시 옵션 구독 |
 
-### Portal.Settings (`org.freedesktop.impl.portal.Settings`)
+### Portal (`pane-portal`, `org.freedesktop.impl.portal.desktop.pane` / `org.pane.Portal`)
 
 서비스 `org.freedesktop.impl.portal.desktop.pane`, 경로 `/org/freedesktop/portal/desktop`.
-`xdg-desktop-portal`이 `pane-portals.conf`를 통해 조회한다([구현 노트](design/PortalSddmSuspendHiDpi.md)).
+`xdg-desktop-portal`이 `pane-portals.conf` (`default=pane;kde;gtk`)를 통해 호출한다.
 
-| 메서드/시그널/속성 | 방향 | 값 |
-|---|---|---|
-| `version` (property, `u`) | 읽기 | `1` |
-| `ReadAll(as) → a{sa{sv}}` | 조회 | `org.freedesktop.appearance`의 `color-scheme`(`u`: `1`=dark, `2`=light), `accent-color`(`(ddd)` sRGB) |
-| `Read(ss) → v` | 단건 조회 | 없으면 `org.freedesktop.portal.Error.NotFound` |
-| `SettingChanged(ssv)` | 변경 알림 | `ShellService` 색 구성·메인 색 변경 시 발행 |
+- `org.freedesktop.impl.portal.Settings` (v1): `ReadAll`, `Read`, `SettingChanged` (`org.freedesktop.appearance`의 `color-scheme`, `accent-color` — `org.pane.Settings.Shell` 구독)
+- `org.freedesktop.impl.portal.Screenshot` (v3): `Screenshot` (비대화형 전체/활성 창, 대화형 모니터/창 선택), `PickColor`
+- `org.freedesktop.impl.portal.ScreenCast` (v5): `CreateSession`, `SelectSources`, `Start` (`ext-image-copy-capture-v1` → `libpipewire-0.3` 스트림, 모니터·개별 창 캡처, `restore_data`/`restore_token` 지원)
+- `org.freedesktop.impl.portal.RemoteDesktop` (v2): `CreateSession`, `SelectDevices`, `Start` (단일 세션에서 `ScreenCast` 결합 지원), `ConnectToEIS` (`libeis` FD), 구형 `Notify*` 호환
+
+세션 상태 제어 (`org.pane.Portal`, `/org/pane/Portal/Sessions`, `org.pane.Portal.Sessions`):
+- `ListActiveSessions() → aa{sv}` / `StopSession(s id) → b` / `StopAllSessions() → b` / `ListRestoreTokens() → aa{sv}` / `RevokeRestoreToken(s token) → b` / `ActiveSessionsChanged()` (`pane-shell` `TopBar` 구독)
 ### Settings.Lock (`org.pane.Settings.Lock`)
 
 저장 위치는 `display-settings.json`의 `"lock": {"lock_after_screen_off": true, "lock_delay": 0}`.

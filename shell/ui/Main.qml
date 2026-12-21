@@ -23,6 +23,8 @@ QtObject {
     required property var notifications
     // SettingsLauncher: started by the control panel's gear button.
     required property var settingsApp
+    // PortalStatusControl: active ScreenCast / RemoteDesktop indicator & stop UI.
+    property var portalStatus: null
     readonly property int barHeight: 44
     readonly property bool barOnTop: shellSettings.barPosition !== "bottom"
     // Dark unless the daemon says light, purple unless it says blue (also
@@ -44,7 +46,10 @@ QtObject {
     // dismiss every floating panel.
     property Connections targetWatcher: Connections {
         target: shell.barScreens
-        function onTargetsChanged() { shell.tasks.hide() }
+        function onTargetsChanged() {
+            shell.tasks.hide()
+            shell.portalPanel.hide()
+        }
     }
     // One wallpaper window per connected output on LayerBackground.
     property var desktopBackground: backgrounds.count > 0 ? backgrounds.objectAt(0) : null
@@ -73,11 +78,13 @@ QtObject {
             audio: shell.audio
             battery: shell.battery
             notificationCount: shell.notifications.count
+            portalStatus: shell.portalStatus
             portrait: modelData.portrait
             positionTop: shell.barOnTop
             targetWidth: modelData.width
             onLauncherRequested: shell.toggleLauncher()
             onControlsRequested: shell.toggleControls()
+            onPortalStatusRequested: shell.togglePortalStatus()
             onWindowsRequested: function(appId) { shell.requestTasks(appId) }
         }
         onObjectAdded: function(index, object) { shell.barScreens.configureBar(object, model[index].screen) }
@@ -85,6 +92,10 @@ QtObject {
     property WindowList tasks: WindowList {
         applications: shell.applications
         windows: shell.windows
+        barHeight: shell.barHeight
+    }
+    property PortalStatusPanel portalPanel: PortalStatusPanel {
+        portalStatus: shell.portalStatus
         barHeight: shell.barHeight
     }
     property LauncherPanel launcher: LauncherPanel {
@@ -152,16 +163,25 @@ QtObject {
     function toggleLauncher() {
         controls.dismiss()
         tasks.hide()
+        portalPanel.hide()
         launcher.toggle()
     }
     function toggleControls() {
         launcher.dismiss()
         tasks.hide()
+        portalPanel.hide()
         controls.toggle()
+    }
+    function togglePortalStatus() {
+        launcher.dismiss()
+        controls.dismiss()
+        tasks.hide()
+        portalPanel.visible = !portalPanel.visible
     }
     function requestTasks(appId) {
         launcher.dismiss()
         controls.dismiss()
+        portalPanel.hide()
         tasks.appId = appId
         tasks.visible = !tasks.visible || tasks.previousAppId !== appId
         tasks.previousAppId = appId

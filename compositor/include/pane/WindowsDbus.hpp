@@ -13,10 +13,8 @@ namespace pane {
 
 class Server;
 
-// Window-control adapter exposing org.pane.Compositor.Windows at
-// /org/pane/Compositor/Windows. It shares the DisplayDbus connection:
-// one service name, one more object path. Every method runs on the
-// compositor thread and may call wlroots directly.
+// Window inspection and control adapter exposing org.pane.Compositor.Windows
+// at /org/pane/Compositor/Windows on DisplayDbus's session-bus connection.
 class WindowsDbus final {
 public:
 	static constexpr const char* objectPath = "/org/pane/Compositor/Windows";
@@ -32,12 +30,23 @@ public:
 	WindowsDbus(const WindowsDbus&) = delete;
 	WindowsDbus& operator=(const WindowsDbus&) = delete;
 
-private:
-	explicit WindowsDbus(Server& server) noexcept;
+	void emitWindowsChanged();
 
+private:
+	WindowsDbus(sd_bus* bus, Server& server) noexcept;
+
+	static int methodListWindows(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodActivateWindow(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodMoveResizeWindow(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodCloseWindow(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
 	static int methodCenterWindow(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 
+	sd_bus* bus_{};
 	Server& server_;
 	sd_bus_slot* slot_{};
 };

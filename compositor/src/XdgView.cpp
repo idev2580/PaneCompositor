@@ -3,6 +3,7 @@
 #include "pane/XdgView.hpp"
 
 #include "pane/Cursor.hpp"
+#include "pane/ExtForeignToplevel.hpp"
 #include "pane/ForeignToplevel.hpp"
 #include "pane/WindowRestoreAnimation.hpp"
 #include "pane/Server.hpp"
@@ -134,7 +135,9 @@ XdgView::~XdgView() {
 	unpairSnap();
 	if (toplevel_) toplevel_->base->data = nullptr;
 	restoreAnimation_.reset();
+	extForeign_.reset();
 	foreign_.reset();
+	resetCaptureSource();
 	mapListener_.disconnect();
 	unmapListener_.disconnect();
 	commitListener_.disconnect();
@@ -148,6 +151,20 @@ XdgView::~XdgView() {
 		wlr_scene_node_destroy(&sceneTree_->node);
 		sceneTree_ = nullptr;
 	}
+}
+
+pid_t XdgView::clientPid() const noexcept {
+	if (!toplevel_ || !toplevel_->resource) {
+		return 0;
+	}
+	pid_t pid = 0;
+	wl_client_get_credentials(
+		wl_resource_get_client(toplevel_->resource), &pid, nullptr, nullptr);
+	return pid;
+}
+
+std::string XdgView::toplevelIdentifier() const {
+	return extForeign_ ? extForeign_->identifier() : std::string{};
 }
 
 wlr_surface* XdgView::surface() const noexcept {
@@ -226,8 +243,11 @@ void XdgView::focus(wlr_surface* surface) {
 }
 
 void XdgView::setActive(bool active) {
+	const bool changed = active_ != active;
+	active_ = active;
 	wlr_xdg_toplevel_set_activated(toplevel_, active);
 	if (foreign_) foreign_->setActive(active);
+	if (changed) server_.emitWindowsChanged();
 }
 
 void XdgView::close() {
@@ -533,15 +553,19 @@ void XdgView::handleMap(wl_listener* listener, void* data) {
 	}
 	view.mapped_ = true;
 	view.foreign_ = ForeignToplevel::create(view.server_, view, view.server_.foreignToplevelManager());
+	view.extForeign_ = ExtForeignToplevel::create(view.server_, view, view.server_.extForeignToplevelList());
 	wlr_scene_node_set_enabled(&view.sceneTree_->node, true);
 	view.focus(view.toplevel_->base->surface);
+	view.server_.emitWindowsChanged();
 }
 
 void XdgView::handleUnmap(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& view = SignalListener::owner<XdgView>(listener);
+	view.extForeign_.reset();
 	view.foreign_.reset();
 	view.mapped_ = false;
+	view.active_ = false;
 	view.restoreAnimation_.reset();
 	view.restoreFromDrag_ = false;
 	view.maximized_ = false;
@@ -561,6 +585,7 @@ void XdgView::handleUnmap(wl_listener* listener, void* data) {
 	if (view.server_.viewForSurface(view.server_.seat()->keyboard_state.focused_surface) == &view) {
 		view.server_.clearFocus();
 	}
+	view.server_.emitWindowsChanged();
 }
 
 void XdgView::handleCommit(wl_listener* listener, void* data) {
@@ -592,7 +617,9 @@ void XdgView::handleDestroy(wl_listener* listener, void* data) {
 	}
 	view.unpairSnap();
 	// wlr_scene_xdg_surface owns and destroys its tree with the XDG surface.
+	view.extForeign_.reset();
 	view.foreign_.reset();
+	view.resetCaptureSource();
 	view.toplevel_->base->data = nullptr;
 	view.sceneTree_ = nullptr;
 	view.toplevel_ = nullptr;

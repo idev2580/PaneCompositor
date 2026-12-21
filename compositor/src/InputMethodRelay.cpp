@@ -159,6 +159,10 @@ void InputMethodRelay::removePopup(InputMethodPopup& popup) {
 	}
 }
 
+const wl_global* InputMethodRelay::virtualKeyboardGlobal() const noexcept {
+	return virtualKeyboardManager_ ? virtualKeyboardManager_->global : nullptr;
+}
+
 void InputMethodRelay::sendStateToInputMethod() {
 	if (!inputMethod_ || !activeTextInput_) {
 		return;

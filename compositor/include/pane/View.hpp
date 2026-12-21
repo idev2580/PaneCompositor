@@ -2,15 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
+#include <sys/types.h>
+#include "pane/SignalListener.hpp"
 #include "pane/SnapLayout.hpp"
 
 extern "C" {
 #include <wlr/util/box.h>
 }
 
+struct wl_event_loop;
 struct wl_signal;
+struct wlr_allocator;
+struct wlr_ext_image_capture_source_v1;
+struct wlr_renderer;
 struct wlr_scene_tree;
 struct wlr_surface;
 struct wlr_output;
@@ -29,10 +37,23 @@ class Server;
 
 class View {
 public:
-	virtual ~View() { unpairSnap(); }
+	virtual ~View();
 
 	View(const View&) = delete;
 	View& operator=(const View&) = delete;
+
+	[[nodiscard]] std::uint64_t id() const noexcept { return id_; }
+	[[nodiscard]] virtual pid_t clientPid() const noexcept = 0;
+	[[nodiscard]] virtual bool active() const noexcept = 0;
+	[[nodiscard]] virtual std::string toplevelIdentifier() const = 0;
+	[[nodiscard]] wlr_box logicalBounds() const noexcept;
+	[[nodiscard]] std::string outputName() const;
+	// Returns (creating lazily) an ext-image-capture-source-v1 backed by
+	// this view's scene tree node.
+	[[nodiscard]] wlr_ext_image_capture_source_v1* ensureCaptureSource(
+		wl_event_loop* eventLoop, wlr_allocator* allocator,
+		wlr_renderer* renderer);
+	void resetCaptureSource() noexcept;
 
 	// The surface that receives keyboard focus and identifies the window.
 	[[nodiscard]] virtual wlr_surface* surface() const noexcept = 0;
@@ -85,7 +106,7 @@ public:
 	[[nodiscard]] virtual wlr_scene_tree* sceneTree() const noexcept = 0;
 
 protected:
-	View() = default;
+	View() noexcept;
 	virtual Server& snapServer() const = 0;
 	virtual wlr_output* layoutOutput() const = 0;
 	virtual int minimumWidth() const noexcept = 0;
@@ -99,6 +120,13 @@ protected:
 	double snapFraction_{0.5};
 	View* snapPartner_{};
 	bool keepGrab_{};
+
+private:
+	static void handleCaptureSourceDestroy(wl_listener* listener, void* data);
+
+	std::uint64_t id_{};
+	wlr_ext_image_capture_source_v1* captureSource_{};
+	SignalListener captureSourceDestroyListener_;
 };
 
 } // namespace pane

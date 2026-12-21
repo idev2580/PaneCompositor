@@ -10,7 +10,7 @@ This guide covers runtime (**User**) and build (**Development**) dependencies fo
 | wlroots | 0.20 | `wlroots-0.20` pkg-config module, built with Xwayland support (`wlr/xwayland/xwayland.h`) |
 | Qt 6 | 6.9 | `Core`, `Gui`, `GuiPrivate`, `DBus`, `Network`, `Quick`, `QuickControls2`, `WaylandClient`, `WaylandClientPrivate` (`Test`, `QuickTest` for unit tests) |
 | KDE Frameworks 6 | Kirigami 6.16+ | Plus `LayerShellQt` 6, `NetworkManagerQt`, `BluezQt` |
-| System & Graphics | — | `wayland-server`, `wayland-client`, `wayland-protocols`, `wayland-scanner`, `xkbcommon`, `libsystemd`, `libinput`, `libudev`, `glib-2.0` / `gio-2.0` / `gio-unix-2.0`, `xcb` (`xcb-ewmh`, `xcb-icccm`), `cairo`, `pangocairo`, `pixman-1`, `libpulse`, `libxcrypt`, `libpam`, `PolkitQt6-1`, `Qt6Keychain` |
+| System & Graphics | — | `wayland-server`, `wayland-client`, `wayland-protocols`, `wayland-scanner`, `xkbcommon`, `libsystemd`, `libinput`, `libudev`, `libeis-1.0` (`libei`), `libpipewire-0.3` (`pipewire`), `glib-2.0` / `gio-2.0` / `gio-unix-2.0`, `xcb` (`xcb-ewmh`, `xcb-icccm`), `cairo`, `pangocairo`, `pixman-1`, `libpulse`, `libxcrypt`, `libpam`, `PolkitQt6-1`, `Qt6Keychain` |
 
 ## Supported Distributions
 
@@ -31,7 +31,8 @@ The packages listed under **Optional runtime packages** in each OS section enabl
 | --- | --- |
 | X11 application support | `Xwayland` |
 | Full-screen screenshots (`Print` / D-Bus) | `grim` |
-| Desktop portals (ScreenCast, Screenshot, FileChooser) | `xdg-desktop-portal`, `xdg-desktop-portal-wlr`, `xdg-desktop-portal-kde` (or `xdg-desktop-portal-gtk` fallback) |
+| Desktop portals (ScreenCast, RemoteDesktop, Screenshot, Settings, FileChooser) | `xdg-desktop-portal`, `pipewire`, `wireplumber`, `xdg-desktop-portal-kde` (or `xdg-desktop-portal-gtk` fallback for FileChooser/AppChooser/Print) |
+| Desktop accessibility tree (AT-SPI2) | `at-spi2-core` |
 | Wi-Fi & Ethernet management | `NetworkManager` (plus KWallet + `pam_kwallet` for storing/auto-unlocking Wi-Fi secrets via `QtKeychain`) |
 | Bluetooth management | `bluez` |
 | Volume & audio output switching | PulseAudio-compatible sound server (`pipewire-pulse` / `pipewire-pulseaudio` or `pulseaudio`) |
@@ -62,7 +63,7 @@ sudo apt update
 sudo apt install \
     libwlroots-0.20 \
     libwayland-server0 libwayland-client0 libxkbcommon0 \
-    libsystemd0 libinput10 libudev1 libglib2.0-0t64 \
+    libsystemd0 libinput10 libudev1 libeis1 libpipewire-0.3-0 libglib2.0-0t64 \
     libxcb1 libxcb-ewmh2 libxcb-icccm4 libpixman-1-0 \
     libcairo2 libpangocairo-1.0-0 libpulse0 libcrypt1 libpam0g \
     qt6-wayland libqt6svg6 qt6-svg-plugins \
@@ -79,7 +80,7 @@ Optional runtime packages (install the ones you need):
 ```sh
 sudo apt install \
     xwayland grim \
-    xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-kde \
+    xdg-desktop-portal xdg-desktop-portal-kde pipewire wireplumber at-spi2-core \
     network-manager bluez pipewire-pulse upower iio-sensor-proxy \
     ddcutil-service kwallet6 libpam-kwallet5 fcitx5
 ```
@@ -95,6 +96,7 @@ sudo apt install \
     libwlroots-0.20-dev \
     libwayland-dev libwayland-bin wayland-protocols \
     libxkbcommon-dev libsystemd-dev libinput-dev libudev-dev \
+    libeis-dev libpipewire-0.3-dev \
     libglib2.0-dev libxcb1-dev libxcb-ewmh-dev libxcb-icccm4-dev \
     libpixman-1-dev libcairo2-dev libpango1.0-dev \
     libpulse-dev libcrypt-dev libpam0g-dev \
@@ -117,7 +119,7 @@ Required runtime libraries, Qt 6 / QML modules, and session tools:
 sudo dnf install \
     wlroots \
     libwayland-server libwayland-client libxkbcommon \
-    systemd-libs libinput glib2 \
+    systemd-libs libinput libeis pipewire-libs glib2 \
     libxcb xcb-util-wm pixman cairo pango \
     pulseaudio-libs libxcrypt pam \
     qt6-qtbase qt6-qtdeclarative qt6-qtwayland qt6-qtsvg \
@@ -132,7 +134,7 @@ Optional runtime packages (install the ones you need):
 ```sh
 sudo dnf install \
     xorg-x11-server-Xwayland grim \
-    xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-kde \
+    xdg-desktop-portal xdg-desktop-portal-kde pipewire wireplumber at-spi2-core \
     NetworkManager bluez pipewire-pulseaudio upower iio-sensor-proxy \
     kf6-kwallet pam-kwallet fcitx5
 ```
@@ -149,6 +151,7 @@ sudo dnf install \
     wlroots-devel \
     wayland-devel wayland-protocols-devel \
     libxkbcommon-devel systemd-devel libinput-devel \
+    libei-devel pipewire-devel \
     glib2-devel libxcb-devel xcb-util-wm-devel \
     pixman-devel cairo-devel pango-devel \
     pulseaudio-libs-devel libxcrypt-devel pam-devel \
@@ -172,7 +175,7 @@ Required runtime packages:
 ```sh
 sudo pacman -S --needed \
     wlroots0.20 \
-    wayland libxkbcommon systemd-libs libinput glib2 \
+    wayland libxkbcommon systemd-libs libinput libei pipewire glib2 \
     libxcb xcb-util-wm pixman cairo pango \
     libpulse libxcrypt pam \
     qt6-base qt6-declarative qt6-wayland qt6-svg \
@@ -187,7 +190,7 @@ Optional runtime packages (install the ones you need):
 ```sh
 sudo pacman -S --needed \
     xorg-xwayland grim \
-    xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-kde \
+    xdg-desktop-portal xdg-desktop-portal-kde wireplumber at-spi2-core \
     networkmanager bluez pipewire-pulse upower iio-sensor-proxy \
     kwallet kwallet-pam fcitx5
 ```
@@ -215,7 +218,7 @@ Required runtime libraries, Qt 6 / QML modules, and session tools:
 sudo zypper install \
     libwlroots-0_20 \
     libwayland-server0 libwayland-client0 libxkbcommon0 \
-    libsystemd0 libinput10 libudev1 libglib-2_0-0 libgio-2_0-0 \
+    libsystemd0 libinput10 libudev1 libeis1 libpipewire-0_3-0 libglib-2_0-0 libgio-2_0-0 \
     libxcb1 libxcb-ewmh2 libxcb-icccm4 libpixman-1-0 \
     libcairo2 libpango-1_0-0 libpulse0 libcrypt1 pam \
     qt6-wayland qt6-declarative-imports libQt6Svg6 \
@@ -230,7 +233,7 @@ Optional runtime packages (install the ones you need):
 ```sh
 sudo zypper install \
     xwayland grim \
-    xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-kde6 \
+    xdg-desktop-portal xdg-desktop-portal-kde6 pipewire wireplumber at-spi2-core \
     NetworkManager bluez pipewire-pulseaudio upower iio-sensor-proxy \
     ddcutil-service kwalletd6 pam_kwallet6 fcitx5
 ```
@@ -245,6 +248,7 @@ sudo zypper install \
     wlroots-devel \
     wayland-devel wayland-protocols-devel \
     libxkbcommon-devel systemd-devel libinput-devel \
+    libei-devel pipewire-devel \
     glib2-devel libxcb-devel xcb-util-wm-devel \
     libpixman-1-0-devel cairo-devel pango-devel \
     libpulse-devel libxcrypt-devel pam-devel \
@@ -260,11 +264,11 @@ sudo zypper install \
 
 ## Building from Source
 
-Configure and build all seven components (`pane-compositor`, `pane-shell`, `pane-settings-daemon`, `pane-settings`, `pane-lockscreen`, `pane-polkit-agent`, `pane-osk`):
+Configure and build all eight components (`pane-compositor`, `pane-shell`, `pane-settings-daemon`, `pane-settings`, `pane-lockscreen`, `pane-polkit-agent`, `pane-portal`, `pane-osk`):
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
+cmake --build build -j 4
 ```
 
 For a debug build with unit tests enabled (`BUILD_TESTING=ON` is the default):
@@ -300,6 +304,7 @@ All components are enabled by default and can be toggled individually:
 | `PANE_BUILD_SETTINGS_APPLICATION` | `ON` | `pane-settings` |
 | `PANE_BUILD_LOCKSCREEN` | `ON` | `pane-lockscreen` |
 | `PANE_BUILD_POLKIT_AGENT` | `ON` | `pane-polkit-agent` |
+| `PANE_BUILD_PORTAL` | `ON` | `pane-portal` |
 | `PANE_BUILD_OSK` | `ON` | `pane-osk` |
 | `PANE_INSTALL_SESSION` | `ON` | `pane-session`, SDDM `.desktop`, `xdg-desktop-portal` and D-Bus service files |
 

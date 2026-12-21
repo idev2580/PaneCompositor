@@ -7,6 +7,7 @@
 #include <list>
 #include <memory>
 
+struct wl_global;
 struct wlr_input_device;
 struct wlr_input_method_keyboard_grab_v2;
 struct wlr_input_method_manager_v2;
@@ -65,6 +66,7 @@ public:
 
 	void updatePopups();
 	void removePopup(InputMethodPopup& popup);
+	[[nodiscard]] const wl_global* virtualKeyboardGlobal() const noexcept;
 
 private:
 	struct TextInput {

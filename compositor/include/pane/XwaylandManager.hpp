@@ -81,6 +81,10 @@ public:
 	[[nodiscard]] XwaylandView* titleBarOwner(
 		const wlr_scene_node* node) const noexcept;
 
+	// Global filter predicate used by Server::filterGlobal.
+	[[nodiscard]] bool allowsGlobal(
+		const wl_client* client, const wl_global* global) const noexcept;
+
 	// Called by the window objects.
 	void addView(XwaylandView& view);
 	void forgetView(XwaylandView& view);

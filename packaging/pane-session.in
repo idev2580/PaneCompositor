@@ -26,6 +26,9 @@ export XDG_SESSION_DESKTOP=Pane
 export GDK_BACKEND="${GDK_BACKEND:-wayland}"
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
 export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
+export QT_ACCESSIBILITY="${QT_ACCESSIBILITY:-1}"
+export ACCESSIBILITY_ENABLED="${ACCESSIBILITY_ENABLED:-1}"
+export GTK_A11Y="${GTK_A11Y:-atspi}"
 
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
     exec dbus-run-session -- "${PANE_BINDIR}/pane-compositor" "$@"

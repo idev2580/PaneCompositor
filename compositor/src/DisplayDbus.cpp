@@ -5,6 +5,7 @@
 #include "pane/DisplayConfig.hpp"
 #include "pane/DisplayConfigWire.hpp"
 #include "pane/Output.hpp"
+#include "pane/RemoteInputDbus.hpp"
 #include "pane/Server.hpp"
 #include "pane/ScreenshotDbus.hpp"
 #include "pane/SessionDbus.hpp"
@@ -221,6 +222,10 @@ bool DisplayDbus::initialize() {
 	if (!sessionDbus_) {
 		return false;
 	}
+	remoteInputDbus_ = RemoteInputDbus::attach(bus_, server_);
+	if (!remoteInputDbus_) {
+		return false;
+	}
 	busError = sd_bus_request_name(bus_, serviceName, 0);
 	if (busError < 0) {
 		wlr_log(WLR_ERROR, "Failed to own %s (%s), D-Bus disabled",
@@ -246,6 +251,7 @@ bool DisplayDbus::initialize() {
 DisplayDbus::~DisplayDbus() {
 	// Drops the capture peer tracker while the bus is still open.
 	shortcutDbus_.reset();
+	remoteInputDbus_.reset();
 	// Answers a screenshot call still waiting while the bus is open.
 	screenshotDbus_.reset();
 	if (ioSource_) {
@@ -324,6 +330,12 @@ void DisplayDbus::emitShortcutsChanged() {
 void DisplayDbus::emitLockedChanged(bool locked) {
 	if (sessionDbus_) {
 		sessionDbus_->emitLockedChanged(locked);
+	}
+}
+
+void DisplayDbus::emitWindowsChanged() {
+	if (windowsDbus_) {
+		windowsDbus_->emitWindowsChanged();
 	}
 }
 

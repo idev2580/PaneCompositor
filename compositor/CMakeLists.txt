@@ -13,6 +13,7 @@ pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(SYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
 pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
 pkg_check_modules(LIBUDEV REQUIRED IMPORTED_TARGET libudev)
+pkg_check_modules(LIBEIS REQUIRED IMPORTED_TARGET libeis-1.0)
 pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
 # XWayland support: wlroots' Xwayland header includes the xcb headers, and the
 # compositor draws X11 title bars with cairo and pango.
@@ -118,6 +119,15 @@ add_executable(pane-compositor
     src/XdgView.cpp
     src/Popup.cpp
     src/ForeignToplevel.cpp
+    src/ExtForeignToplevel.cpp
+    src/ToplevelCapture.cpp
+    src/VirtualPointerManager.cpp
+    src/SecurityContext.cpp
+    src/RemoteInputPolicy.cpp
+    src/EisInputBridge.cpp
+    src/EisClient.cpp
+    src/EisServer.cpp
+    src/RemoteInputDbus.cpp
     src/Cursor.cpp
     src/SnapGesture.cpp
     src/SnapLayout.cpp
@@ -150,6 +160,7 @@ add_executable(pane-compositor
     src/ShellProcess.cpp
     src/SettingsDaemonProcess.cpp
     src/PolkitAgentProcess.cpp
+    src/PortalProcess.cpp
     src/PortalEnvironment.cpp
     src/DisplayDbus.cpp
     src/WindowsDbus.cpp
@@ -210,6 +221,7 @@ target_link_libraries(pane-compositor PRIVATE
     PkgConfig::SYSTEMD
     PkgConfig::LIBINPUT
     PkgConfig::LIBUDEV
+    PkgConfig::LIBEIS
     PkgConfig::GLIB
 )
 
@@ -346,4 +358,22 @@ if(BUILD_TESTING)
     target_include_directories(pane-keymap-builder-test PRIVATE include)
     target_link_libraries(pane-keymap-builder-test PRIVATE PkgConfig::XKBCOMMON)
     add_test(NAME pane-keymap-builder COMMAND pane-keymap-builder-test)
+
+    add_executable(pane-security-context-test
+        tests/SecurityContextTest.cpp src/SecurityContext.cpp)
+    target_compile_features(pane-security-context-test PRIVATE cxx_std_20)
+    target_compile_definitions(pane-security-context-test PRIVATE WLR_USE_UNSTABLE)
+    target_include_directories(pane-security-context-test PRIVATE include)
+    target_include_directories(pane-security-context-test SYSTEM BEFORE PRIVATE
+        "${WLROOTS_CXX_COMPAT_DIR}"
+    )
+    target_link_libraries(pane-security-context-test PRIVATE
+        PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER)
+    add_test(NAME pane-security-context COMMAND pane-security-context-test)
+
+    add_executable(pane-eis-input-bridge-test
+        tests/EisInputBridgeTest.cpp src/RemoteInputPolicy.cpp)
+    target_compile_features(pane-eis-input-bridge-test PRIVATE cxx_std_20)
+    target_include_directories(pane-eis-input-bridge-test PRIVATE include)
+    add_test(NAME pane-eis-input-bridge COMMAND pane-eis-input-bridge-test)
 endif()

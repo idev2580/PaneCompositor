@@ -15,6 +15,7 @@ option(PANE_BUILD_SHELL "Build the Qt Quick Pane Shell" ON)
 option(PANE_BUILD_SETTINGS_DAEMON "Build the Pane settings daemon" ON)
 option(PANE_BUILD_SETTINGS_APPLICATION "Build the Pane settings application" ON)
 option(PANE_BUILD_POLKIT_AGENT "Build the Pane polkit authentication agent" ON)
+option(PANE_BUILD_PORTAL "Build the Pane xdg-desktop-portal backend" ON)
 option(PANE_BUILD_LOCKSCREEN "Build the Pane lock screen" ON)
 option(PANE_BUILD_OSK "Build the Pane on-screen keyboard" ON)
 option(PANE_INSTALL_SESSION "Install SDDM Wayland session and xdg-desktop-portal files" ON)
@@ -50,6 +51,10 @@ if(PANE_BUILD_POLKIT_AGENT)
     add_subdirectory(polkit-agent)
 endif()
 
+if(PANE_BUILD_PORTAL)
+    add_subdirectory(portal)
+endif()
+
 if(PANE_BUILD_OSK)
     add_subdirectory(osk)
 endif()
@@ -59,6 +64,7 @@ if(PANE_INSTALL_SESSION)
     set(PANE_SESSION_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/pane-session")
     set(PANE_COMPOSITOR_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/pane-compositor")
     set(PANE_SETTINGS_DAEMON_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/pane-settings-daemon")
+    set(PANE_PORTAL_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/pane-portal")
 
     configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/packaging/pane-session.in"

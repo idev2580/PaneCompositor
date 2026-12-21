@@ -24,7 +24,7 @@ qt_add_executable(pane-shell
     src/CompositorEvents.cpp
     src/SettingsClient.cpp src/KeyedListModel.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
     src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp src/BatteryControl.cpp
-    src/NotificationServer.cpp src/OskControl.cpp src/SettingsLauncher.cpp
+    src/NotificationServer.cpp src/OskControl.cpp src/PortalStatusControl.cpp src/SettingsLauncher.cpp
     include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-client.h"
     "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
@@ -37,7 +37,7 @@ qt_add_executable(pane-shell
     include/pane/shell/BluetoothControl.hpp include/pane/shell/RotationControl.hpp
     include/pane/shell/BrightnessControl.hpp include/pane/shell/AudioControl.hpp
     include/pane/shell/BatteryControl.hpp include/pane/shell/NotificationServer.hpp
-    include/pane/shell/OskControl.hpp include/pane/shell/SettingsLauncher.hpp
+    include/pane/shell/OskControl.hpp include/pane/shell/PortalStatusControl.hpp include/pane/shell/SettingsLauncher.hpp
 )
 # One colour scheme object shared by every shell QML file (ui/Theme.qml).
 set_source_files_properties(ui/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -55,7 +55,7 @@ qt_add_qml_module(pane-shell
               ui/NotificationIndicator.qml ui/HiddenNetworkForm.qml
               ui/Theme.qml
               ui/WifiPasswordBox.qml ui/WifiNetworkDetails.qml
-              ui/NotificationList.qml ui/AppsIcon.qml ui/GearIcon.qml
+              ui/NotificationList.qml ui/AppsIcon.qml ui/GearIcon.qml ui/PortalStatusPanel.qml
     RESOURCES ui/icons/compositor-icon.svg
 )
 include("${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/PaneIcons.cmake")
@@ -112,4 +112,12 @@ if(BUILD_TESTING)
     target_compile_options(pane-shell-bar-screens-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
     target_link_libraries(pane-shell-bar-screens-test PRIVATE Qt6::Test Qt6::Gui Qt6::DBus LayerShellQt::Interface)
     add_test(NAME pane-shell-bar-screens COMMAND pane-shell-bar-screens-test -platform offscreen)
+
+    qt_add_executable(pane-shell-portal-status-test tests/PortalStatusControlTest.cpp
+        src/PortalStatusControl.cpp include/pane/shell/PortalStatusControl.hpp)
+    target_include_directories(pane-shell-portal-status-test PRIVATE include)
+    target_compile_definitions(pane-shell-portal-status-test PRIVATE QT_NO_KEYWORDS)
+    target_compile_options(pane-shell-portal-status-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    target_link_libraries(pane-shell-portal-status-test PRIVATE Qt6::Test Qt6::DBus)
+    add_test(NAME pane-shell-portal-status COMMAND pane-shell-portal-status-test)
 endif()

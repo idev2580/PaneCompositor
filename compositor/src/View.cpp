@@ -4,7 +4,65 @@
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
 
+#include <atomic>
+
 namespace pane {
+namespace {
+
+std::atomic<std::uint64_t> nextViewId{1};
+
+} // namespace
+
+View::View() noexcept
+	: id_{nextViewId.fetch_add(1, std::memory_order_relaxed)},
+	  captureSourceDestroyListener_{this, &View::handleCaptureSourceDestroy} {}
+
+View::~View() {
+	resetCaptureSource();
+	unpairSnap();
+}
+
+wlr_box View::logicalBounds() const noexcept {
+	const wlr_box size = geometry();
+	const wlr_scene_tree* tree = sceneTree();
+	return {tree ? tree->node.x : 0, tree ? tree->node.y : 0, size.width,
+		size.height};
+}
+
+std::string View::outputName() const {
+	wlr_output* output = layoutOutput();
+	return (output && output->name) ? std::string{output->name} : std::string{};
+}
+
+wlr_ext_image_capture_source_v1* View::ensureCaptureSource(
+	wl_event_loop* eventLoop, wlr_allocator* allocator,
+	wlr_renderer* renderer) {
+	if (captureSource_) {
+		return captureSource_;
+	}
+	wlr_scene_tree* tree = sceneTree();
+	if (!tree || !eventLoop || !allocator || !renderer) {
+		return nullptr;
+	}
+	captureSource_ = wlr_ext_image_capture_source_v1_create_with_scene_node(
+		&tree->node, eventLoop, allocator, renderer);
+	if (captureSource_) {
+		captureSourceDestroyListener_.connect(captureSource_->events.destroy);
+	}
+	return captureSource_;
+}
+
+void View::resetCaptureSource() noexcept {
+	captureSourceDestroyListener_.disconnect();
+	captureSource_ = nullptr;
+}
+
+void View::handleCaptureSourceDestroy(wl_listener* listener, void* data) {
+	static_cast<void>(data);
+	auto& view = SignalListener::owner<View>(listener);
+	view.captureSourceDestroyListener_.disconnect();
+	view.captureSource_ = nullptr;
+}
 
 double View::snapLeftFraction(SnapSide side) const noexcept {
 	if (side == SnapSide::Left) return snapFraction_;
