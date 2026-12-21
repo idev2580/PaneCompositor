@@ -173,6 +173,13 @@ TestCase {
     // Fake shell client. Mirrors the C++ ShellSettingsClient API.
     QtObject {
         id: fakeShellClient
+        property var transparency: ({ launcher: 12, controls: 12 })
+        function setTransparency(panel, percent) {
+            let copy = Object.assign({}, transparency)
+            copy[panel] = percent
+            transparency = copy
+            return true
+        }
 
         property string barPosition: "top"
         property string barMonitors: "primary"
@@ -701,6 +708,15 @@ TestCase {
             monitors = findChild(detailPage(), "barMonitorsCombo")
             return position !== null && monitors !== null
         })
+        const slider = findChild(detailPage(), "launcherTransparencySlider")
+        const controls = findChild(detailPage(), "controlsTransparencySlider")
+        verify(slider && controls)
+        compare(slider.value, 12)
+        slider.value = 35
+        slider.moved()
+        compare(fakeShellClient.transparency.launcher, 35)
+        compare(controls.value, 12)
+        fakeShellClient.setTransparency("launcher", 12)
         verify(position.visible)
         compare(position.currentValue, "top")
         compare(monitors.currentValue, "primary")

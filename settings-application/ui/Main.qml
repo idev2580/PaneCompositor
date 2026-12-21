@@ -10,6 +10,7 @@ import org.kde.kirigami as Kirigami
 // shows a back button.
 Kirigami.ApplicationWindow {
     id: root
+    property var powerProfiles: null
 
     required property var displayClient
     required property var inputClient
@@ -354,6 +355,7 @@ Kirigami.ApplicationWindow {
         id: powerPage
 
         PowerDetail {
+            powerProfiles: root.powerProfiles
             showBack: root.detailOpen
             onBackClicked: root.pageStack.goBack()
             objectName: "powerPage"

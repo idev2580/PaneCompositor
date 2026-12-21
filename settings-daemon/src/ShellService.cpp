@@ -70,6 +70,21 @@ bool isValidWallpaperFit(const QString& fit) {
 ShellService::ShellService(SettingsStore* store, QObject* parent)
 	: QObject{parent}, store_{store} {}
 
+QVariantMap ShellService::GetPanelTransparency() {
+	const auto config = store_->shellConfig();
+	return {{"launcher", config.value("launcher_transparency", 12)},
+		{"controls", config.value("controls_transparency", 12)}};
+}
+
+bool ShellService::SetPanelTransparency(const QString& panel, int percent) {
+	if ((panel != "launcher" && panel != "controls") || percent < 0 || percent > 100)
+		return false;
+	store_->updateShellConfig({{panel + "_transparency", percent}});
+	store_->save();
+	emit PanelTransparencyChanged();
+	return true;
+}
+
 QString ShellService::GetBarPosition() {
 	return store_->shellConfig()
 		.value(QString::fromLatin1(barPositionKey), QStringLiteral("top"))

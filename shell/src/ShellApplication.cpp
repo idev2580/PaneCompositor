@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
+#include "PowerProfiles.hpp"
 #include "pane/shell/ShellApplication.hpp"
 #include "pane/shell/ApplicationModel.hpp"
 #include "pane/shell/BarScreens.hpp"
@@ -8,6 +9,7 @@
 #include "pane/shell/WindowModel.hpp"
 #include "pane/shell/SessionController.hpp"
 #include "pane/shell/ShellSettings.hpp"
+#include "pane/shell/LockControl.hpp"
 #include "pane/shell/LayerSurface.hpp"
 #include "pane/shell/AudioControl.hpp"
 #include "pane/shell/BatteryControl.hpp"
@@ -51,6 +53,7 @@ int ShellApplication::run(int argc, char** argv) {
     NetworkControl network;
     BluetoothControl bluetooth;
     OskControl osk;
+    LockControl autoLock;
     RotationControl rotation;
     BrightnessControl brightness;
     AudioControl audio;
@@ -60,8 +63,10 @@ int ShellApplication::run(int argc, char** argv) {
     NotificationServer notifications;
     notifications.start(QDBusConnection::sessionBus());
     SettingsLauncher settingsApp;
+    pane::PowerProfiles powerProfiles;
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{QStringLiteral("applications"), QVariant::fromValue(&applications)},
+    engine.setInitialProperties({{QStringLiteral("powerProfiles"), QVariant::fromValue(&powerProfiles)},
+        {QStringLiteral("applications"), QVariant::fromValue(&applications)},
         {QStringLiteral("windows"), QVariant::fromValue(&windows)},
         {QStringLiteral("session"), QVariant::fromValue(&session)},
         {QStringLiteral("shellSettings"), QVariant::fromValue(&shellSettings)},
@@ -70,6 +75,7 @@ int ShellApplication::run(int argc, char** argv) {
         {QStringLiteral("network"), QVariant::fromValue(&network)},
         {QStringLiteral("bluetooth"), QVariant::fromValue(&bluetooth)},
         {QStringLiteral("osk"), QVariant::fromValue(&osk)},
+        {QStringLiteral("autoLock"), QVariant::fromValue(&autoLock)},
         {QStringLiteral("rotation"), QVariant::fromValue(&rotation)},
         {QStringLiteral("brightness"), QVariant::fromValue(&brightness)},
         {QStringLiteral("audio"), QVariant::fromValue(&audio)},

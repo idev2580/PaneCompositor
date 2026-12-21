@@ -51,9 +51,11 @@ For full OS-specific **User (runtime)** and **Development (build)** dependency l
 
 ### Build
 
+Limit builds to 4–8 parallel jobs (`-j4` to `-j8`) to avoid running out of memory. Use `-j4` on machines with limited RAM.
+
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
+cmake --build build -j4
 ```
 
 Run the test suite (uses the Qt offscreen platform and software rendering):

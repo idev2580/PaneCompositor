@@ -140,3 +140,21 @@ UPower `DisplayDevice`를 읽는다 (ControlPanel.md D43).
 ## org.pane.Settings.Display 추가 키
 
 `GetOutput`이 `internal`(b)을 추가로 돌려준다. 내장 화면이면 `true`. 셸의 자동회전 버튼이 이 화면의 `auto_rotate`를 `ApplyOutput`으로 바꾼다.
+
+## 전원 모드
+
+설정과 퀵 컨트롤은 시스템 버스의 `org.freedesktop.UPower.PowerProfiles`에서
+`Profiles`를 읽고 `ActiveProfile`을 변경한다. 절전, 균형, 성능 중 장치가 지원하는
+항목만 표시한다. 서비스가 없으면 선택할 수 없다.
+
+## 화면 자동 잠금 일시정지
+
+`org.pane.Settings.Lock`의 `GetAutoLockPaused()`, `SetAutoLockPaused(b)`와
+`AutoLockPausedChanged()`로 제어한다. 화면이 꺼진 뒤의 잠금만 일시정지한다.
+저장된 잠금 여부와 지연 시간은 유지되며 설정 데몬을 다시 시작하면 일시정지가 해제된다.
+
+## 패널 배경 투명도
+
+`org.pane.Settings.Shell`의 `GetPanelTransparency()`가 `launcher`와 `controls`
+각각의 투명도를 반환한다. `SetPanelTransparency(s, i)`는 0(불투명)부터 100(투명)까지의
+정수 백분율을 저장하고 `PanelTransparencyChanged()`를 보낸다. 기본값은 둘 다 12다.

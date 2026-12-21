@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
+#include "PowerProfiles.hpp"
 #include "pane/settings/DaemonObject.hpp"
 #include "pane/settings/DisplaySettingsClient.hpp"
 #include "pane/settings/InputSettingsClient.hpp"
@@ -19,6 +20,7 @@ int main(int argc, char** argv) {
 	qDBusRegisterMetaType<QList<QVariantMap>>();
 	QGuiApplication app{argc, argv};
 	QGuiApplication::setApplicationName(QStringLiteral("pane-settings"));
+	QGuiApplication::setDesktopFileName(QStringLiteral("pane-settings"));
 	QGuiApplication::setOrganizationName(QStringLiteral("pane"));
 	pane::settings::DisplaySettingsClient displayClient;
 	pane::settings::InputSettingsClient inputClient;
@@ -57,9 +59,11 @@ int main(int argc, char** argv) {
 
 	pane::settings::PowerSettingsClient powerClient;
 	pane::settings::LockSettingsClient lockClient;
+	pane::PowerProfiles powerProfiles;
 	QQmlApplicationEngine engine;
 	engine.setInitialProperties(
-		{{QStringLiteral("displayClient"), QVariant::fromValue(&displayClient)},
+		{{QStringLiteral("powerProfiles"), QVariant::fromValue(&powerProfiles)},
+			{QStringLiteral("displayClient"), QVariant::fromValue(&displayClient)},
 			{QStringLiteral("inputClient"), QVariant::fromValue(&inputClient)},
 			{QStringLiteral("shellClient"), QVariant::fromValue(&shellClient)},
 			{QStringLiteral("shortcutClient"),

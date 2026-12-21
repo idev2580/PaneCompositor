@@ -76,6 +76,8 @@ do
 done
 
 # 3. Remove SDDM Wayland session registration and Pane's default applications list.
+remove_path "/usr/local/share/applications/pane-settings.desktop"
+remove_path "/usr/share/applications/pane-settings.desktop"
 remove_path "/usr/local/share/wayland-sessions/pane-compositor.desktop"
 remove_path "/usr/share/wayland-sessions/pane-compositor.desktop"
 remove_path "/usr/local/share/applications/pane-mimeapps.list"

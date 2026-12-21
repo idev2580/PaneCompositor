@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include <QVariantMap>
 #include <QObject>
 #include <QUrl>
 class QDBusInterface;
@@ -13,6 +14,7 @@ namespace pane::shell {
 // the daemon), and live changes apply through the change signals.
 class ShellSettings final : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QVariantMap transparency READ transparency NOTIFY transparencyChanged)
     Q_PROPERTY(QString barPosition READ barPosition NOTIFY barPositionChanged)
     Q_PROPERTY(QString barMonitors READ barMonitors NOTIFY barMonitorsChanged)
     // "dark" or "light" (requirement 23); empty until the daemon answers.
@@ -26,6 +28,7 @@ class ShellSettings final : public QObject {
     Q_PROPERTY(QString wallpaperFit READ wallpaperFit NOTIFY wallpaperChanged)
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
 public:
+    QVariantMap transparency() const { return transparency_; }
     explicit ShellSettings(QObject* parent = nullptr);
     QString barPosition() const { return barPosition_; }
     QString barMonitors() const { return barMonitors_; }
@@ -39,6 +42,7 @@ public:
     bool available() const { return available_; }
     Q_INVOKABLE void refresh();
 Q_SIGNALS:
+    void transparencyChanged();
     void barPositionChanged();
     void barMonitorsChanged();
     void colorSchemeChanged();
@@ -49,6 +53,7 @@ private Q_SLOTS:
     void onDaemonChanged();
     void onServiceOwnerChanged(const QString& name, const QString& oldOwner, const QString& newOwner);
 private:
+    QVariantMap transparency_;
     bool queryDaemon();
     void queryColorScheme();
     void queryWallpaper();

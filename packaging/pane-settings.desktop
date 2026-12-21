@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Pane Settings
+Name[ko]=Pane 설정
+Exec=pane-settings
+Icon=preferences-system
+Categories=Settings;
+Terminal=false
