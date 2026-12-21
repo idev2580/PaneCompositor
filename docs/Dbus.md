@@ -166,7 +166,7 @@ Pane 세션에서만 검색 경로에 추가하는 `pane-compat/umbriel`은 Pyth
 | `Lock() → b` | 지금 잠금 | 호출 뒤 잠겨 있으면 true (이미 잠겨 있어도 true) |
 | `GetLocked() → b` | 조회 | 잠겨 있으면 true |
 | `GetLockAfterScreenOff() → bu` | 조회 | 화면 끌 때 잠금 켬/끔, 꺼진 뒤 초(0 = 즉시) |
-| `SetIdlePolicy(bub) → b` | 적용 | 자동 잠금 여부, 지연 시간(초), 자동 잠금·절전 일시정지를 함께 적용한다. |
+| `SetIdlePolicy(bub) → b` | 적용 | 자동 잠금 여부, 지연 시간(초), 자동 화면 꺼짐·잠금·절전 일시정지를 함께 적용한다. |
 | `SetLockAfterScreenOff(bu) → b` | 적용 | 같은 값. 화면이 이미 꺼져 있으면 꺼진 시각부터 다시 잰다 |
 | `LockedChanged(b)` | 변경 알림 | 잠김/풀림 |
 

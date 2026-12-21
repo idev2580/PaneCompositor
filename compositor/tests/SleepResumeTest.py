@@ -36,6 +36,25 @@ def check(bus, log):
                            service + ".Power")
     session = dbus.Interface(bus.get_object(service, "/org/pane/Compositor/Session"),
                              service + ".Session")
+    # Pause an armed idle timer and change its delay while paused.
+    power.SetScreenOffTimeout(1)
+    session.SetIdlePolicy(True, 0, True)
+    time.sleep(1.3)
+    if power.GetScreenOff() or session.GetLocked():
+        raise RuntimeError("Pause did not cancel automatic screen off")
+    power.SetScreenOffTimeout(2)
+    power.SetScreenOffTimeout(1)
+    time.sleep(1.3)
+    if power.GetScreenOff() or power.GetScreenOffTimeout() != 1:
+        raise RuntimeError("Timeout update bypassed pause or lost the delay")
+    session.SetIdlePolicy(False, 0, False)
+    time.sleep(0.3)
+    if power.GetScreenOff():
+        raise RuntimeError("Unpausing did not restart the full idle period")
+    wait_for(power.GetScreenOff, "Automatic screen off did not resume")
+    power.SetScreenOffTimeout(0)
+    power.SetScreenOff(False)
+
     # Pause while both timers are armed, then change the suspend timeout.
     # Headless runs log the suspend request without sleeping the real seat.
     suspend = "without input: suspending system"
@@ -46,7 +65,7 @@ def check(bus, log):
     power.SetAutoSuspendTimeout(1)
     time.sleep(1.3)
     if session.GetLocked() or suspend in log.read_text() or not power.GetScreenOff():
-        raise RuntimeError("Pause must allow blanking but prevent lock and suspend")
+        raise RuntimeError("Pause must allow manual blanking but prevent lock and suspend")
     if power.GetAutoSuspendTimeout() != 1:
         raise RuntimeError("Pause overwrote the configured suspend delay")
     session.SetIdlePolicy(False, 0, False)

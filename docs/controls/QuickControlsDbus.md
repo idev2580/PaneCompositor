@@ -150,7 +150,7 @@ UPower `DisplayDevice`를 읽는다 (ControlPanel.md D43).
 ## 화면 자동 잠금 일시정지
 
 `org.pane.Settings.Lock`의 `GetAutoLockPaused()`, `SetAutoLockPaused(b)`와
-`AutoLockPausedChanged()`로 제어한다. 화면이 꺼진 뒤의 자동 잠금과 자동 절전을 함께 일시정지한다. 화면 꺼짐은 유지하고 수동 절전 시에는 잠근다.
+`AutoLockPausedChanged()`로 제어한다. 자동 화면 꺼짐과 자동 잠금, 자동 절전을 함께 일시정지한다. 해제하면 화면 꺼짐 대기 시간을 처음부터 다시 센다. 수동으로 화면을 끌 수 있으며 수동 절전 시에는 잠근다.
 저장된 잠금 여부와 지연 시간은 유지되며 설정 데몬을 다시 시작하면 일시정지가 해제된다.
 
 ## 패널 배경 투명도

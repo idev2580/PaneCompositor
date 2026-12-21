@@ -78,7 +78,7 @@ public:
 		return autoSuspendTimeout_;
 	}
 	void setAutoSuspendTimeout(std::uint32_t seconds);
-	void setAutoSuspendPaused(bool paused);
+	void setIdlePowerPaused(bool paused);
 	// Continuous input (touch motion/up, key and button releases, gesture
 	// updates): counts as activity for the timer, never wakes or drops.
 	void noteActivity();
@@ -111,6 +111,7 @@ private:
 	[[nodiscard]] bool owns(const LogindInhibitor& lock) const noexcept;
 	bool updatePowerKeyLock();
 	bool updateLidSwitchLock();
+	[[nodiscard]] bool canAutoScreenOff() const noexcept;
 	void restartIdleTimer();
 	void armIdleTimer(std::uint64_t millis);
 	static int handleIdleTimer(void* data);
@@ -133,7 +134,7 @@ private:
 	wl_event_source* suspendTimer_{};
 	bool idleTimerArmed_{};
 	bool suspendRequested_{};
-	bool autoSuspendPaused_{};
+	bool idlePowerPaused_{};
 	bool sessionActive_{true};
 	bool shutDown_{};
 	// CLOCK_MONOTONIC milliseconds of the last input.

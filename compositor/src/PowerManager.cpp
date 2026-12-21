@@ -44,11 +44,14 @@ std::uint64_t nowMillis() {
 
 } // namespace
 
+bool PowerManager::canAutoScreenOff() const noexcept {
+	return !shutDown_ && sessionActive_ && !idlePowerPaused_ &&
+		!powerButtonOff_ && screenOffTimeout_ != 0;
+}
+
 void PowerManager::restartIdleTimer() {
-	// Full period from now; disarmed while dark, while another VT is
-	// active, or with no timeout.
 	lastActivity_ = nowMillis();
-	if (screenOffTimeout_ == 0 || powerButtonOff_ || !sessionActive_) {
+	if (!canAutoScreenOff()) {
 		armIdleTimer(0);
 		return;
 	}
@@ -80,8 +83,7 @@ void PowerManager::noteActivity() {
 	// Only a timestamp: the timer, when it fires, re-arms itself for the
 	// rest of the period (no timer syscall per motion event).
 	lastActivity_ = nowMillis();
-	if (!idleTimerArmed_ && screenOffTimeout_ != 0 && !powerButtonOff_ &&
-		sessionActive_) {
+	if (!idleTimerArmed_ && canAutoScreenOff()) {
 		restartIdleTimer();
 	}
 }
@@ -89,8 +91,7 @@ void PowerManager::noteActivity() {
 int PowerManager::handleIdleTimer(void* data) {
 	auto& self = *static_cast<PowerManager*>(data);
 	self.idleTimerArmed_ = false;
-	if (self.screenOffTimeout_ == 0 || self.powerButtonOff_ ||
-		!self.sessionActive_) {
+	if (!self.canAutoScreenOff()) {
 		return 0;
 	}
 	const std::uint64_t period =
@@ -106,19 +107,20 @@ int PowerManager::handleIdleTimer(void* data) {
 	return 0;
 }
 
-void PowerManager::setAutoSuspendPaused(bool paused) {
-	if (autoSuspendPaused_ == paused) {
+void PowerManager::setIdlePowerPaused(bool paused) {
+	if (idlePowerPaused_ == paused) {
 		return;
 	}
-	autoSuspendPaused_ = paused;
-	wlr_log(WLR_INFO, "Automatic suspend %s (configured delay %u s)",
-		paused ? "paused" : "resumed", autoSuspendTimeout_);
+	idlePowerPaused_ = paused;
+	wlr_log(WLR_INFO, "Automatic screen off and suspend %s (delays %u s, %u s)",
+		paused ? "paused" : "resumed", screenOffTimeout_, autoSuspendTimeout_);
+	restartIdleTimer();
 	updateAutoSuspendTimer();
 }
 
 void PowerManager::updateAutoSuspendTimer() {
 	if (shutDown_ || !powerButtonOff_ || autoSuspendTimeout_ == 0 ||
-		!sessionActive_ || autoSuspendPaused_ || suspendRequested_) {
+		!sessionActive_ || idlePowerPaused_ || suspendRequested_) {
 		armSuspendTimer(0);
 		return;
 	}
@@ -153,7 +155,7 @@ int PowerManager::handleAutoSuspendTimer(void* data) {
 	auto& self = *static_cast<PowerManager*>(data);
 	if (self.shutDown_ || !self.powerButtonOff_ ||
 		self.autoSuspendTimeout_ == 0 || !self.sessionActive_ ||
-		self.autoSuspendPaused_ || self.suspendRequested_) {
+		self.idlePowerPaused_ || self.suspendRequested_) {
 		return 0;
 	}
 	const std::uint64_t period =

@@ -117,9 +117,9 @@ int SessionDbus::methodSetIdlePolicy(sd_bus_message* message, void* userdata,
 		return sd_bus_error_setf(retError, SD_BUS_ERROR_INVALID_ARGS,
 			"Expected lock enabled, delay seconds and pause state");
 	}
-	// Apply both timers in one event-loop turn. Disabling automatic lock
-	// permanently must not disable automatic suspend.
-	self.server_.powerManager().setAutoSuspendPaused(paused != 0);
+	// Only a temporary pause inhibits screen off and suspend. The saved
+	// auto-lock preference controls locking independently.
+	self.server_.powerManager().setIdlePowerPaused(paused != 0);
 	self.server_.setLockAfterScreenOff(enabled && !paused, delay);
 	return sd_bus_reply_method_return(message, "b", 1);
 }
