@@ -31,7 +31,16 @@ LockService::LockService(
 	: QObject{parent}, client_{client}, store_{store} {}
 
 void LockService::applyStored() {
-	client_->setLockAfterScreenOff(GetLockAfterScreenOff(), GetLockDelay());
+	client_->setLockAfterScreenOff(!paused_ && GetLockAfterScreenOff(), GetLockDelay());
+}
+
+bool LockService::SetAutoLockPaused(bool paused) {
+	if (paused == paused_) return true;
+	if (!client_->setLockAfterScreenOff(!paused && GetLockAfterScreenOff(), GetLockDelay()))
+		return false;
+	paused_ = paused;
+	emit AutoLockPausedChanged();
+	return true;
 }
 
 bool LockService::GetLockAfterScreenOff() {

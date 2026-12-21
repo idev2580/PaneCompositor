@@ -11,6 +11,7 @@ import org.kde.kirigami as Kirigami
 Kirigami.ScrollablePage {
     id: root
 
+    property var powerProfiles: null
     required property var powerClient
     // Set by Main.qml: true while this page replaces the list (narrow window).
     property bool showBack: false
@@ -44,6 +45,16 @@ Kirigami.ScrollablePage {
     }
 
     Kirigami.FormLayout {
+        ComboBox {
+            objectName: "powerProfileCombo"
+            Kirigami.FormData.label: qsTr("Power profile:")
+            property var profiles: root.powerProfiles
+            model: profiles?.labels ?? []
+            enabled: count > 0 && !profiles.busy
+            currentIndex: profiles?.current ?? -1
+            displayText: count ? currentText : qsTr("Unavailable")
+            onActivated: index => profiles.select(index)
+        }
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Buttons and Lid")

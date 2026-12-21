@@ -7,6 +7,7 @@ import QtQuick.Layouts
 
 PanelWindow {
     id: panel
+    property int transparency: 12
     title: qsTr("Applications")
     required property var applications
     required property var windows
@@ -55,7 +56,7 @@ PanelWindow {
             y: panel.barOnTop ? 0 : panel.exitZoneExtent
             width: panel.width
             height: panel.height - panel.exitZoneExtent
-            color: Theme.launcherBackground
+            color: Qt.alpha(Theme.background, 1 - panel.transparency / 100)
             topLeftRadius: panel.barOnTop ? 0 : cornerRadius
             topRightRadius: panel.barOnTop ? 0 : cornerRadius
             bottomLeftRadius: panel.barOnTop ? cornerRadius : 0

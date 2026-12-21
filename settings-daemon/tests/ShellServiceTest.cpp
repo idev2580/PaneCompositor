@@ -26,6 +26,8 @@ void ShellServiceTest::defaults() {
 	SettingsStore store{dir.filePath(QStringLiteral("display-settings.json"))};
 	QVERIFY(store.load());
 	ShellService service{&store};
+	QCOMPARE(service.GetPanelTransparency().value("launcher").toInt(), 12);
+	QCOMPARE(service.GetPanelTransparency().value("controls").toInt(), 12);
 	QCOMPARE(service.GetBarPosition(), QStringLiteral("top"));
 	QCOMPARE(service.GetBarMonitors(), QStringLiteral("primary"));
 	QCOMPARE(service.GetColorScheme(), QStringLiteral("dark"));
@@ -42,6 +44,11 @@ void ShellServiceTest::roundTrip() {
 	const QString path = dir.filePath(QStringLiteral("display-settings.json"));
 	SettingsStore store{path};
 	ShellService service{&store};
+	QVERIFY(service.SetPanelTransparency("launcher", 0));
+	QVERIFY(service.SetPanelTransparency("controls", 100));
+	QVERIFY(!service.SetPanelTransparency("controls", 101));
+	QVERIFY(!service.SetPanelTransparency("launcher", -1));
+	QVERIFY(!service.SetPanelTransparency("other", 50));
 	QVERIFY(service.SetBarPosition(QStringLiteral("bottom")));
 	QVERIFY(service.SetBarMonitors(QStringLiteral("all")));
 	QSignalSpy schemeChanged{&service, &ShellService::ColorSchemeChanged};
@@ -87,6 +94,8 @@ void ShellServiceTest::roundTrip() {
 				 .toString(),
 		QStringLiteral("light"));
 	ShellService reloadedService{&reloaded};
+	QCOMPARE(reloadedService.GetPanelTransparency().value("launcher").toInt(), 0);
+	QCOMPARE(reloadedService.GetPanelTransparency().value("controls").toInt(), 100);
 	QCOMPARE(reloadedService.GetColorScheme(), QStringLiteral("light"));
 	QCOMPARE(reloadedService.GetMainColor(), QStringLiteral("blue"));
 	QCOMPARE(reloadedService.GetWallpaperType(), QStringLiteral("image"));

@@ -17,7 +17,7 @@ class ApplicationModel final : public QAbstractListModel {
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QString category READ category WRITE setCategory NOTIFY categoryChanged)
-    Q_PROPERTY(QStringList categories READ categories CONSTANT)
+    Q_PROPERTY(QStringList categories READ categories NOTIFY categoriesChanged)
     Q_PROPERTY(QVariantList favorites READ favorites NOTIFY favoritesChanged)
 public:
     explicit ApplicationModel(QObject* parent = nullptr);
@@ -39,6 +39,7 @@ public:
 Q_SIGNALS:
     void queryChanged();
     void errorChanged();
+    void categoriesChanged();
     void categoryChanged();
     void favoritesChanged();
 private:
@@ -57,6 +58,8 @@ private:
         // does not match the desktop file name.
         QString startupWmClass;
     };
+    void reload();
+    void rebuildRows();
     void filter();
     bool launchEntry(const Entry& entry);
     QVariantMap entryData(const Entry& entry) const;

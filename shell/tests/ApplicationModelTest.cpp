@@ -127,6 +127,17 @@ private Q_SLOTS:
         QCOMPARE(model.rowCount(), 1);
         QVERIFY(!model.launch(-1));
         QVERIFY(!model.launch(1));
+        QFile installed{directory.filePath("applications/new.desktop")};
+        QVERIFY(installed.open(QIODevice::WriteOnly));
+        installed.write("[Desktop Entry]\nType=Application\nName=Pane New\nExec=/bin/true\nCategories=Education;\n");
+        installed.close();
+        QTRY_COMPARE(model.rowCount(), 2);
+        QCOMPARE(model.query(), QString("Pane"));
+        model.setCategory("Education");
+        QCOMPARE(model.rowCount(), 1);
+        QVERIFY(installed.remove());
+        QTRY_VERIFY(model.category().isEmpty());
+        QCOMPARE(model.rowCount(), 1);
         QVERIFY(executable.remove());
         QVERIFY(!model.launch(0));
         QVERIFY(!model.error().isEmpty());

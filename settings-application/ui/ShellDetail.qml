@@ -30,7 +30,37 @@ Kirigami.ScrollablePage {
         onBackRequested: root.backClicked()
     }
 
+    component TransparencySlider: RowLayout {
+        id: row
+        required property string panel
+        enabled: root.shellClient.available
+        Slider {
+            id: slider
+            objectName: row.panel + "TransparencySlider"
+            from: 0
+            to: 100
+            stepSize: 1
+            live: false
+            value: root.shellClient.transparency?.[row.panel] ?? 12
+            onMoved: if (!pressed) root.shellClient.setTransparency(row.panel, Math.round(value))
+            onPressedChanged: if (!pressed) root.shellClient.setTransparency(row.panel, Math.round(value))
+        }
+        Label { text: Math.round(slider.position * 100) + "%" }
+    }
+
     Kirigami.FormLayout {
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Background transparency")
+        }
+        TransparencySlider {
+            panel: "launcher"
+            Kirigami.FormData.label: qsTr("Launcher:")
+        }
+        TransparencySlider {
+            panel: "controls"
+            Kirigami.FormData.label: qsTr("Quick Controls:")
+        }
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Top Bar")

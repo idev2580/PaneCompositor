@@ -18,11 +18,13 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
     COMMAND ${WAYLAND_SCANNER} private-code ${FOREIGN_PROTOCOL} "${CMAKE_CURRENT_BINARY_DIR}/foreign-toplevel-code.c"
     DEPENDS ${FOREIGN_PROTOCOL} VERBATIM)
 qt_add_executable(pane-shell
+    ../common/PowerProfiles.cpp ../common/PowerProfiles.hpp
     src/main.cpp src/ShellApplication.cpp src/ApplicationModel.cpp src/ApplicationSection.cpp src/LayerSurface.cpp
     src/WindowModel.cpp src/WindowConnection.cpp src/SessionController.cpp
     src/ShellSettings.cpp src/BarScreens.cpp src/DesktopScreens.cpp src/CompositorWindows.cpp
     src/CompositorEvents.cpp
     src/SettingsClient.cpp src/KeyedListModel.cpp src/NetworkControl.cpp src/BluetoothControl.cpp
+    src/LockControl.cpp include/pane/shell/LockControl.hpp
     src/RotationControl.cpp src/BrightnessControl.cpp src/AudioControl.cpp src/BatteryControl.cpp
     src/NotificationServer.cpp src/OskControl.cpp src/PortalStatusControl.cpp src/SettingsLauncher.cpp
     include/pane/shell/WindowModel.hpp include/pane/shell/SessionController.hpp
@@ -64,7 +66,7 @@ target_compile_definitions(pane-shell PRIVATE QT_NO_KEYWORDS PANE_SHELL_VERSION=
 target_compile_features(pane-shell PRIVATE cxx_std_20)
 set_target_properties(pane-shell PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(pane-shell PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
-target_include_directories(pane-shell PRIVATE include "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(pane-shell PRIVATE include ../common "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(pane-shell PRIVATE Qt6::Quick Qt6::QuickControls2
     LayerShellQt::Interface PkgConfig::GIO Qt6::WaylandClient Qt6::DBus PkgConfig::WAYLAND_CLIENT)
 install(TARGETS pane-shell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

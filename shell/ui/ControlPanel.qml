@@ -13,7 +13,10 @@ import QtQuick.Layouts
 // placeholders (D6).
 PanelWindow {
     id: panel
+    property var autoLock: null
+    property int transparency: 12
     title: qsTr("Quick Controls")
+    property var powerProfiles: null
     required property var network
     required property var bluetooth
     required property var osk
@@ -75,7 +78,7 @@ PanelWindow {
         Rectangle {
             objectName: "controlSheet"
             anchors.fill: parent
-            color: Theme.panelBackground
+            color: Qt.alpha(Theme.background, 1 - panel.transparency / 100)
             // Subtle inner edge separating the sheet from the windows behind it.
             Rectangle {
                 anchors.top: parent.top
@@ -157,6 +160,28 @@ PanelWindow {
                     id: scrollContent
                     width: Math.max(0, panelScroll.width - panelScrollBar.width)
                     spacing: 12
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: qsTr("Power profile"); Layout.fillWidth: true }
+                        ComboBox {
+                            objectName: "powerProfileCombo"
+                            Accessible.name: qsTr("Power profile")
+                            property var profiles: panel.powerProfiles
+                            model: profiles?.labels ?? []
+                            enabled: count > 0 && !profiles.busy
+                            currentIndex: profiles?.current ?? -1
+                            displayText: count ? currentText : qsTr("Unavailable")
+                            onActivated: index => profiles.select(index)
+                        }
+                    }
+                    Switch {
+                        objectName: "pauseAutoLock"
+                        text: qsTr("Pause automatic screen lock")
+                        enabled: !!panel.autoLock?.daemonAvailable
+                            && (panel.autoLock.enabled || panel.autoLock.paused)
+                        checked: !!panel.autoLock?.paused
+                        onToggled: panel.autoLock.setPaused(checked)
+                    }
                     GridLayout {
                         columns: 2
                         uniformCellWidths: true

@@ -63,6 +63,12 @@ PanelWindow {
             Accessible.name: qsTr("Apps")
             ToolTip.visible: bar.compactPortraitLeft && hovered
             ToolTip.text: text
+            background: Rectangle {
+                radius: 6
+                color: launcherButton.down ? launcherButton.palette.highlight : "transparent"
+                border.width: launcherButton.visualFocus ? 1 : 0
+                border.color: launcherButton.palette.buttonText
+            }
             onClicked: bar.launcherRequested()
             contentItem: RowLayout {
                 AppsIcon { color: launcherButton.palette.buttonText }

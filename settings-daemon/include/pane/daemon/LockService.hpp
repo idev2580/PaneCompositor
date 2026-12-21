@@ -37,6 +37,8 @@ public:
 	void applyStored();
 
 public slots:
+	bool GetAutoLockPaused() const { return paused_; }
+	bool SetAutoLockPaused(bool paused);
 	bool GetLockAfterScreenOff();
 	bool SetLockAfterScreenOff(bool enabled);
 	uint GetLockDelay();
@@ -48,6 +50,7 @@ public slots:
 	QString RemovePin(const QString& password, const QDBusMessage& message);
 
 signals:
+	void AutoLockPausedChanged();
 	void LockAfterScreenOffChanged();
 	void LockDelayChanged();
 	void PinSetChanged();
@@ -64,6 +67,7 @@ private:
 
 	SessionClient* client_;
 	SettingsStore* store_;
+	bool paused_{false};
 	bool pinChangeRunning_{false};
 };
 

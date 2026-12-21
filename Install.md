@@ -264,18 +264,22 @@ sudo zypper install \
 
 ## Building from Source
 
+For power profile selection, install and enable power-profiles-daemon or a compatible service. Only supported profiles appear in Settings and Quick Controls.
+
 Configure and build all eight components (`pane-compositor`, `pane-shell`, `pane-settings-daemon`, `pane-settings`, `pane-lockscreen`, `pane-polkit-agent`, `pane-portal`, `pane-osk`):
+
+Limit builds to 4–8 parallel jobs (`-j4` to `-j8`) to avoid running out of memory. Use `-j4` on machines with limited RAM.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j 4
+cmake --build build -j4
 ```
 
 For a debug build with unit tests enabled (`BUILD_TESTING=ON` is the default):
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-cmake --build build --parallel
+cmake --build build -j4
 ctest --test-dir build --output-on-failure
 ```
 
@@ -283,13 +287,13 @@ To skip building unit tests (for release packaging):
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
-cmake --build build --parallel
+cmake --build build -j4
 ```
 
 To run QML static checks:
 
 ```sh
-cmake --build build --target pane-shell_qmllint pane-settings_qmllint pane-osk_qmllint
+cmake --build build -j4 --target pane-shell_qmllint pane-settings_qmllint pane-osk_qmllint
 ```
 
 ### Component Build Options

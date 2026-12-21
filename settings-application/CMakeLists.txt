@@ -12,6 +12,7 @@ find_package(KF6Kirigami 6.16 REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(pane-settings
+    ../common/PowerProfiles.cpp ../common/PowerProfiles.hpp
     src/main.cpp
     src/DisplaySettingsClient.cpp
     src/InputSettingsClient.cpp
@@ -62,9 +63,10 @@ target_compile_options(pane-settings PRIVATE
     -Wshadow
     -Wconversion
 )
-target_include_directories(pane-settings PRIVATE include)
+target_include_directories(pane-settings PRIVATE include ../common)
 target_link_libraries(pane-settings PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
 
+install(FILES ../packaging/pane-settings.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(TARGETS pane-settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 if(PROJECT_IS_TOP_LEVEL)
@@ -98,6 +100,15 @@ if(BUILD_TESTING)
     target_include_directories(pane-settings-daemon-object-test PRIVATE include)
     target_link_libraries(pane-settings-daemon-object-test PRIVATE Qt6::Test Qt6::DBus)
     add_test(NAME pane-settings-daemon-object COMMAND pane-settings-daemon-object-test)
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    if(DBUS_RUN_SESSION)
+        qt_add_executable(pane-power-profiles-test tests/PowerProfilesTest.cpp
+            ../common/PowerProfiles.cpp ../common/PowerProfiles.hpp)
+        target_include_directories(pane-power-profiles-test PRIVATE ../common)
+        target_link_libraries(pane-power-profiles-test PRIVATE Qt6::Test Qt6::DBus)
+        add_test(NAME pane-power-profiles COMMAND ${DBUS_RUN_SESSION} --
+            ${CMAKE_COMMAND} -E env PANE_PRIVATE_BUS=1 $<TARGET_FILE:pane-power-profiles-test>)
+    endif()
     qt_add_executable(pane-settings-power-client-test
         tests/PowerSettingsClientTest.cpp
         src/PowerSettingsClient.cpp

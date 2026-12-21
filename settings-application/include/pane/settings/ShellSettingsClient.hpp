@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include <QVariantMap>
 
 #include <QObject>
 #include <QUrl>
@@ -16,6 +17,7 @@ namespace pane::settings {
 // false and the last known values are kept for display.
 class ShellSettingsClient : public QObject {
 	Q_OBJECT
+	Q_PROPERTY(QVariantMap transparency READ transparency NOTIFY transparencyChanged)
 	Q_PROPERTY(QString barPosition READ barPosition NOTIFY barPositionChanged)
 	Q_PROPERTY(QString barMonitors READ barMonitors NOTIFY barMonitorsChanged)
 	Q_PROPERTY(QString colorScheme READ colorScheme NOTIFY colorSchemeChanged)
@@ -28,6 +30,8 @@ class ShellSettingsClient : public QObject {
 	Q_PROPERTY(bool available READ available NOTIFY availableChanged)
 
 public:
+	Q_INVOKABLE bool setTransparency(const QString& panel, int percent);
+	QVariantMap transparency() const { return transparency_; }
 	explicit ShellSettingsClient(QObject* parent = nullptr);
 
 	[[nodiscard]] QString barPosition() const { return barPosition_; }
@@ -53,6 +57,7 @@ public:
 	Q_INVOKABLE bool setWallpaperFit(const QString& fit);
 
 signals:
+	void transparencyChanged();
 	void barPositionChanged();
 	void barMonitorsChanged();
 	void colorSchemeChanged();
@@ -66,6 +71,7 @@ private slots:
 		const QString& newOwner);
 
 private:
+	QVariantMap transparency_;
 	bool queryDaemon();
 	void queryColors();
 	void queryWallpaper();

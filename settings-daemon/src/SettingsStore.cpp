@@ -107,6 +107,11 @@ QVariantMap inputsToMap(const QJsonObject& object) {
 
 QVariantMap shellToMap(const QJsonObject& object) {
 	QVariantMap map;
+	for (const auto& key : {QStringLiteral("launcher_transparency"),
+			 QStringLiteral("controls_transparency")}) {
+		const int value = object.value(key).toInt(-1);
+		if (value >= 0 && value <= 100) map.insert(key, value);
+	}
 	if (object.contains(QStringLiteral("bar_position"))) {
 		map.insert(QStringLiteral("bar_position"),
 			object.value(QStringLiteral("bar_position")).toString());

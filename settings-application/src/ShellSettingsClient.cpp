@@ -47,6 +47,9 @@ ShellSettingsClient::ShellSettingsClient(QObject* parent) : QObject{parent} {
 		QDBusConnection::sessionBus(), this};
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("PanelTransparencyChanged"), this, SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("BarPositionChanged"), this, SLOT(onDaemonChanged()));
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
@@ -77,7 +80,18 @@ void ShellSettingsClient::refresh() {
 	}
 	queryColors();
 	queryWallpaper();
+	const QDBusReply<QVariantMap> panels = iface_->call(QStringLiteral("GetPanelTransparency"));
+	if (panels.isValid() && transparency_ != panels.value()) {
+		transparency_ = panels.value();
+		Q_EMIT transparencyChanged();
+	}
 	setAvailable(true);
+}
+
+bool ShellSettingsClient::setTransparency(const QString& panel, int percent) {
+	const QDBusReply<bool> reply = iface_->call(
+		QStringLiteral("SetPanelTransparency"), panel, percent);
+	return reply.isValid() && reply.value();
 }
 
 bool ShellSettingsClient::setBarPosition(const QString& position) {

@@ -157,6 +157,8 @@ ${SUDO} install -m 0755 "${TMPDIR}/pane-session" "${DESTDIR_PREFIX}${BINDIR}/pan
 
 ${SUDO} install -Dm 0644 "${TMPDIR}/pane-compositor.desktop" \
     "${DESTDIR_PREFIX}${WAYLAND_SESSIONS_DIR}/pane-compositor.desktop"
+${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/pane-settings.desktop" \
+    "${DESTDIR_PREFIX}${APPLICATIONS_DIR}/pane-settings.desktop"
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/pane-mimeapps.list" \
     "${DESTDIR_PREFIX}${APPLICATIONS_DIR}/pane-mimeapps.list"
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/xdg-desktop-portal/pane-portals.conf" \

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QObject>
+#include <QVariantMap>
 
 namespace pane::daemon {
 
@@ -22,6 +23,8 @@ public:
 	explicit ShellService(SettingsStore* store, QObject* parent = nullptr);
 
 public slots:
+	QVariantMap GetPanelTransparency();
+	bool SetPanelTransparency(const QString& panel, int percent);
 	QString GetBarPosition();
 	bool SetBarPosition(const QString& position);
 	QString GetBarMonitors();
@@ -46,6 +49,7 @@ public slots:
 	bool SetWallpaperFit(const QString& fit);
 
 signals:
+	void PanelTransparencyChanged();
 	void BarPositionChanged();
 	void BarMonitorsChanged();
 	void ColorSchemeChanged();

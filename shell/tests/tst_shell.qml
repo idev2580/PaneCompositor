@@ -61,6 +61,7 @@ TestCase {
     }
     QtObject {
         id: shellSettings
+        property var transparency: ({ launcher: 12, controls: 12 })
         property string barPosition: "top"
         property string barMonitors: "primary"
         property string colorScheme: "dark"
@@ -189,7 +190,21 @@ TestCase {
         property int opened: 0
         function open() { opened += 1; return true }
     }
-    Main { id: shell; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens; desktopScreens: desktopScreens
+    QtObject {
+        id: lockClient
+        property bool daemonAvailable: true
+        property bool enabled: true
+        property bool paused: false
+        function setPaused(value) { paused = value }
+    }
+    QtObject {
+        id: profileClient
+        property var labels: ["Power Saver", "Balanced", "Performance"]
+        property int current: 1
+        property bool busy: false
+        function select(index) { current = index }
+    }
+    Main { id: shell; autoLock: lockClient; powerProfiles: profileClient; applications: applications; windows: windows; session: session; shellSettings: shellSettings; barScreens: barScreens; desktopScreens: desktopScreens
         network: network; bluetooth: bluetooth; osk: osk; rotation: rotation; brightness: brightness; audio: audio; battery: battery
         notifications: notifications; settingsApp: settingsApp }
     function toggleLauncher() {
@@ -229,6 +244,32 @@ TestCase {
         applications.launchResult = false
         applications.lastLaunchedRow = -1
         tryVerify(function() { return shell.topBar !== null })
+    }
+    function test_panelTransparency() {
+        const launcher = findChild(shell.launcher, "launcherSheet")
+        const controls = findChild(shell.controls, "controlSheet")
+        try {
+            shellSettings.transparency = { launcher: 20, controls: 60 }
+            fuzzyCompare(launcher.color.a, 0.8, 0.005)
+            fuzzyCompare(controls.color.a, 0.4, 0.005)
+        } finally {
+            shellSettings.transparency = { launcher: 12, controls: 12 }
+        }
+    }
+    function test_powerProfileAndLockPause() {
+        shell.toggleControls()
+        const combo = findChild(shell.controls, "powerProfileCombo")
+        const pause = findChild(shell.controls, "pauseAutoLock")
+        compare(combo.currentIndex, 1)
+        combo.activated(2)
+        compare(profileClient.current, 2)
+        profileClient.current = 1
+        compare(combo.currentIndex, 1)
+        pause.toggle()
+        pause.toggled()
+        verify(lockClient.paused)
+        lockClient.paused = false
+        verify(!pause.checked)
     }
     function test_controlPanelToggles() {
         shell.toggleControls()

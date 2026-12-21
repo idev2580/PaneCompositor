@@ -5,6 +5,8 @@ import QtQuick
 
 QtObject {
     id: shell
+    property var powerProfiles: null
+    property var autoLock: null
     required property var applications
     required property var windows
     required property var session
@@ -99,6 +101,7 @@ QtObject {
         barHeight: shell.barHeight
     }
     property LauncherPanel launcher: LauncherPanel {
+        transparency: shell.shellSettings.transparency?.launcher ?? 12
         barHeight: shell.barHeight
         barOnTop: shell.barOnTop
         applications: shell.applications
@@ -106,6 +109,9 @@ QtObject {
         session: shell.session
     }
     property ControlPanel controls: ControlPanel {
+        powerProfiles: shell.powerProfiles
+        autoLock: shell.autoLock
+        transparency: shell.shellSettings.transparency?.controls ?? 12
         barHeight: shell.barHeight
         network: shell.network
         bluetooth: shell.bluetooth

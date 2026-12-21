@@ -6,10 +6,43 @@
 #include <algorithm>
 #include <gio/gdesktopappinfo.h>
 #include <QSettings>
+#include <QDir>
+#include <QFileSystemWatcher>
+#include <QStandardPaths>
+#include <QTimer>
 
 namespace pane::shell {
 ApplicationModel::ApplicationModel(QObject* parent) : QAbstractListModel{parent} {
     favoriteIds_ = QSettings{}.value(QStringLiteral("launcher/favorites")).toStringList();
+    auto* watcher = new QFileSystemWatcher(this);
+    auto* debounce = new QTimer(this);
+    debounce->setSingleShot(true);
+    // A first local install may create the applications directory itself.
+    const auto watchDirectories = [watcher] {
+        QStringList paths;
+        for (const auto& path : QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation)) {
+            QDir dir(path);
+            while (!dir.exists() && !dir.isRoot()) dir.setPath(QDir::cleanPath(dir.path() + "/.."));
+            if (!paths.contains(dir.path())) paths.append(dir.path());
+        }
+        for (const auto& path : watcher->directories())
+            if (!paths.contains(path)) watcher->removePath(path);
+        for (const auto& path : paths)
+            if (!watcher->directories().contains(path)) watcher->addPath(path);
+    };
+    connect(watcher, &QFileSystemWatcher::directoryChanged, this,
+        [debounce] { debounce->start(250); });
+    connect(debounce, &QTimer::timeout, this, [this, watchDirectories] {
+        watchDirectories();
+        reload();
+    });
+    watchDirectories();
+    reload();
+}
+void ApplicationModel::reload() {
+    beginResetModel();
+    entries_.clear();
+    categories_.clear();
     GList* apps = g_app_info_get_all();
     for (GList* item = apps; item; item = item->next) {
         auto* app = G_APP_INFO(item->data);
@@ -71,7 +104,13 @@ ApplicationModel::ApplicationModel(QObject* parent) : QAbstractListModel{parent}
         return order != 0 ? order < 0 : a.id < b.id;
     });
     categories_.sort();
-    filter();
+    const bool removed = !category_.isEmpty() && !categories_.contains(category_);
+    if (removed) category_.clear();
+    rebuildRows();
+    endResetModel();
+    if (removed) Q_EMIT categoryChanged();
+    Q_EMIT categoriesChanged();
+    Q_EMIT favoritesChanged();
 }
 int ApplicationModel::rowCount(const QModelIndex& parent) const {
     return parent.isValid() ? 0 : static_cast<int>(filtered_.size());
@@ -105,12 +144,15 @@ void ApplicationModel::setQuery(const QString& query) {
 }
 void ApplicationModel::filter() {
     beginResetModel();
+    rebuildRows();
+    endResetModel();
+}
+void ApplicationModel::rebuildRows() {
     filtered_.clear();
     for (std::size_t i = 0; i < entries_.size(); ++i) {
         if (entries_[i].searchable.contains(query_.toCaseFolded()) &&
             (category_.isEmpty() || entries_[i].categories.contains(category_))) filtered_.push_back(i);
     }
-    endResetModel();
 }
 bool ApplicationModel::launch(int row) {
     if (row < 0 || row >= rowCount()) return false;
