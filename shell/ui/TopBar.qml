@@ -28,11 +28,26 @@ PanelWindow {
     signal launcherRequested()
     signal controlsRequested()
     signal windowsRequested(string appId)
+    // Measure full button labels independent of their visibility so narrow
+    // portrait bars can collapse the labels to icon-only without a binding loop.
+    TextMetrics {
+        id: appsLabelMetrics
+        text: launcherButton.text
+    }
+    TextMetrics {
+        id: activityLabelMetrics
+        text: qsTr("Activity")
+    }
+    // Space available to the left of the centred clock.
+    readonly property real leftOfClockWidth: Math.max(0, (width - clock.implicitWidth) / 2 - 16)
+    // Approximate width needed for Apps (icon + label) + spacing + Activity (icon + label + count).
+    readonly property real portraitFullLeftWidth: appsLabelMetrics.width + activityLabelMetrics.width + 132
+    readonly property bool compactPortraitLeft: portrait && leftOfClockWidth < portraitFullLeftWidth
     // Apps and the taskbar on the left, up to the clock.
     RowLayout {
         objectName: "barLeftGroup"
         anchors.left: parent.left
-        anchors.right: clock.visible ? clock.left : barRightGroup.left
+        anchors.right: clock.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.leftMargin: 8
@@ -42,10 +57,15 @@ PanelWindow {
             id: launcherButton
             objectName: "launcherButton"
             text: qsTr("Apps")
+            Accessible.name: qsTr("Apps")
+            ToolTip.visible: bar.compactPortraitLeft && hovered
+            ToolTip.text: text
             onClicked: bar.launcherRequested()
             contentItem: RowLayout {
                 AppsIcon { color: launcherButton.palette.buttonText }
                 Label {
+                    objectName: "launcherButtonLabel"
+                    visible: !bar.compactPortraitLeft
                     text: launcherButton.text
                     color: launcherButton.palette.buttonText
                 }
@@ -57,15 +77,15 @@ PanelWindow {
             applications: bar.applications
             windows: bar.windows
             portrait: bar.portrait
+            compact: bar.compactPortraitLeft
             positionTop: bar.positionTop
             onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
         }
     }
-    // In the middle of the bar, whatever the two sides hold (D50).
+    // In the middle of the bar in both landscape and portrait (D50).
     ClockWidget {
         id: clock
         anchors.centerIn: parent
-        visible: !bar.portrait
     }
     RowLayout {
         id: barRightGroup

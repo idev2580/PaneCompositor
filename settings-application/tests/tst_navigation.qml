@@ -659,23 +659,36 @@ TestCase {
         shoot("wide-inputs.png")
     }
 
-    // Requirement 23: the settings app uses the shell's colour scheme.
+    // Requirement 23 + neutral settings surfaces: the settings app follows the
+    // dark/light scheme and purple/blue accent without tinting backgrounds or
+    // surfaces with the main colour.
     function test_colorSchemeColorsPages() {
         clickRow("shell")
         tryVerify(function () { return findChild(detailPage(), "colorSchemeCombo") !== null })
+        verify(Theme.neutralSurfaces)
         const darkBackground = Theme.background.toString()
+        const darkSurface = Theme.surface.toString()
         verify(Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, darkBackground))
+        verify(Qt.colorEqual(detailPage().Kirigami.Theme.textColor, Theme.text))
+        verify(!Qt.colorEqual(detailPage().Kirigami.Theme.textColor, Theme.accentText))
         verify(Qt.colorEqual(appWin.palette.window, darkBackground))
         fakeShellClient.colorScheme = "light"
         verify(!Theme.dark)
         verify(Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, Theme.background))
         verify(!Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, darkBackground))
         verify(Qt.colorEqual(appWin.palette.window, Theme.background))
+        const lightBackground = Theme.background.toString()
+        const lightSurface = Theme.surface.toString()
         const purple = Theme.accent.toString()
         fakeShellClient.mainColor = "blue"
         verify(Qt.colorEqual(detailPage().Kirigami.Theme.highlightColor, Theme.accent))
         verify(!Qt.colorEqual(Theme.accent, purple))
+        // Switching mainColor to blue must keep backgrounds and surfaces neutral.
+        verify(Qt.colorEqual(Theme.background, lightBackground))
+        verify(Qt.colorEqual(Theme.surface, lightSurface))
         fakeShellClient.colorScheme = "dark"
+        verify(Qt.colorEqual(Theme.background, darkBackground))
+        verify(Qt.colorEqual(Theme.surface, darkSurface))
         fakeShellClient.mainColor = "purple"
     }
 

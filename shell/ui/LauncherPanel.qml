@@ -38,28 +38,28 @@ PanelWindow {
         onClosed: { if (!panel.requestedOpen) panel.hide() }
         LauncherExitZone {
             sheetAbove: panel.barOnTop
-            sheetRadius: sheet.radius
+            sheetRadius: sheet.cornerRadius
             y: panel.barOnTop ? panel.height - height : 0
             width: panel.width
             height: panel.exitZoneExtent
             onDismissed: panel.dismiss()
         }
-        // The sheet: same colour as the bar, so it reads as the bar's
-        // extended area. Corners toward the exit zone are rounded.
+        // The sheet: translucent version of the bar's theme colour so the
+        // background subtly shows through. Only the two corners toward the
+        // exit zone are rounded (individual radii avoid overlapping fill
+        // bands when translucent).
         Rectangle {
             id: sheet
             objectName: "launcherSheet"
+            readonly property int cornerRadius: 18
             y: panel.barOnTop ? 0 : panel.exitZoneExtent
             width: panel.width
             height: panel.height - panel.exitZoneExtent
-            color: panel.shellBackground
-            radius: 18
-            Rectangle {
-                y: panel.barOnTop ? 0 : parent.height - height
-                width: parent.width
-                height: parent.radius
-                color: parent.color
-            }
+            color: Theme.launcherBackground
+            topLeftRadius: panel.barOnTop ? 0 : cornerRadius
+            topRightRadius: panel.barOnTop ? 0 : cornerRadius
+            bottomLeftRadius: panel.barOnTop ? cornerRadius : 0
+            bottomRightRadius: panel.barOnTop ? cornerRadius : 0
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: Math.min(32, panel.width * 0.04)

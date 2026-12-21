@@ -63,7 +63,9 @@ ColumnLayout {
         Dialog {
             id: confirmation
             objectName: "sessionConfirmation"
-            title: launcherHeader.pendingAction === "logout" ? qsTr("Log out of this session?") : qsTr("Power off this computer?")
+            title: launcherHeader.pendingAction === "logout" ? qsTr("Log out of this session?")
+                : launcherHeader.pendingAction === "reboot" ? qsTr("Restart this computer?")
+                : qsTr("Power off this computer?")
             standardButtons: Dialog.Ok | Dialog.Cancel
             modal: true
             anchors.centerIn: parent

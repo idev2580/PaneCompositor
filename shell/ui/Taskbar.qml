@@ -11,6 +11,9 @@ Item {
     required property var applications
     required property var windows
     required property bool portrait
+    // Hide the Activity button's text label when a narrow portrait bar needs
+    // the horizontal room for the centred clock.
+    property bool compact: false
     // Menus open away from the screen edge the bar sits on.
     property bool positionTop: true
     // Below the icon for a top bar, above it for a bottom bar.
@@ -23,6 +26,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: qsTr("Activity")
         Accessible.name: qsTr("Active windows")
+        ToolTip.visible: taskbar.compact && hovered
+        ToolTip.text: text
         onClicked: taskbar.windowsRequested("")
         contentItem: RowLayout {
             Image {
@@ -32,6 +37,8 @@ Item {
                 fillMode: Image.PreserveAspectFit
             }
             Label {
+                objectName: "activeAppsLabel"
+                visible: !taskbar.compact
                 text: activityButton.text
                 color: activityButton.palette.buttonText
             }

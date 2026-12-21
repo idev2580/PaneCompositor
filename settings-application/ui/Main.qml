@@ -46,7 +46,14 @@ Kirigami.ApplicationWindow {
     pageStack.globalToolBar.showNavigationButtons: Kirigami.ApplicationHeaderStyle.NoNavigationButtons
 
     // Colour scheme shared with the shell (requirement 23): dark or light,
-    // purple (default) or blue, as stored by the daemon.
+    // purple (default) or blue, as stored by the daemon. The settings app
+    // keeps backgrounds and surfaces neutral so only accents take the main
+    // colour.
+    Binding {
+        target: Theme
+        property: "neutralSurfaces"
+        value: true
+    }
     Binding {
         target: Theme
         property: "dark"
@@ -112,7 +119,9 @@ Kirigami.ApplicationWindow {
         theme.activeTextColor = Qt.binding(() => Theme.accentText)
         theme.activeBackgroundColor = Qt.binding(() => Theme.surfaceHover)
         theme.linkColor = Qt.binding(() => Theme.accentText)
-        theme.visitedLinkColor = Qt.binding(() => Theme.accentText)
+        // Do not set visitedLinkColor: Kirigami's PlatformTheme writes custom
+        // visitedLinkColor into textColor, which turns every Heading and
+        // FormLayout label into accentText.
         theme.negativeTextColor = Qt.binding(() => Theme.error)
     }
     function applyThemeToPages() {
@@ -120,8 +129,14 @@ Kirigami.ApplicationWindow {
         // page row that draws with Kirigami.Theme.
         applyThemeColors(root.contentItem)
         applyThemeColors(pageStack)
-        for (let i = 0; i < pageStack.depth; ++i)
-            applyThemeColors(pageStack.get(i))
+        for (let i = 0; i < pageStack.depth; ++i) {
+            const page = pageStack.get(i)
+            applyThemeColors(page)
+            if (page) {
+                applyThemeColors(page.header)
+                applyThemeColors(page.globalToolBarItem)
+            }
+        }
     }
 
     readonly property bool isNarrow: !pageStack.wideMode

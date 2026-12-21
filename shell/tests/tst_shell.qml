@@ -199,6 +199,13 @@ TestCase {
             tryVerify(function() { return reveal.progress === 1 && !reveal.opening })
         }
     }
+    function toggleControls() {
+        shell.toggleControls()
+        if (shell.controls.visible && shell.controls.requestedOpen) {
+            const reveal = findChild(shell.controls, "controlPanelReveal")
+            tryVerify(function() { return reveal.progress === 1 && !reveal.opening })
+        }
+    }
     function cleanup() {
         shell.launcher.hide()
         shell.controls.hide()
@@ -260,7 +267,7 @@ TestCase {
         compare(findChild(volumeBox, "levelSlider").value, 0.3)
     }
     function test_sliderKeepsLevelOnTouch() {
-        shell.toggleControls()
+        toggleControls()
         const box = findChild(shell.controls, "brightnessSlider")
         const slider = findChild(box, "levelSlider")
         waitForRendering(slider)
@@ -393,7 +400,7 @@ TestCase {
         verify(setup.icon.source.toString().endsWith("settings.svg"))
         setup.clicked()
         compare(network.calls, ["settings::Corp"])
-        verify(!shell.controls.visible)
+        tryCompare(shell.controls, "visible", false)
         tryCompare(pages, "depth", 1)
         network.networks = [{ssid: "Home", strength: 80, secured: true, needsPassword: true, enterprise: false, known: false, active: false, state: "", error: ""}]
         network.calls = []
@@ -713,7 +720,7 @@ TestCase {
         bluetooth.connectedCount = 0
     }
     function test_settingsHoverOnlyOutlinesGear() {
-        shell.toggleControls()
+        toggleControls()
         const gear = findChild(shell.controls, "settingsButton")
         waitForRendering(gear)
         mouseMove(gear, -20, 10)
@@ -726,7 +733,7 @@ TestCase {
         tryCompare(gear.background.border, "width", 0)
     }
     function test_wifiNameKeepsToggleSizes() {
-        shell.toggleControls()
+        toggleControls()
         const wifi = findChild(shell.controls, "wifiToggle")
         const bt = findChild(shell.controls, "bluetoothToggle")
         const detail = findChild(wifi, "wifiDetail")
@@ -768,11 +775,11 @@ TestCase {
         toggleLauncher()
         verify(shell.launcher.visible)
         verify(!shell.controls.visible)
-        shell.toggleControls()
+        toggleControls()
         tryCompare(shell.launcher, "visible", false)
         verify(shell.controls.visible)
         shell.toggleControls()
-        verify(!shell.controls.visible)
+        tryCompare(shell.controls, "visible", false)
     }
     function test_launchOnlyClosesOnSuccess() {
         shell.launcher.currentTab = 1
@@ -1197,6 +1204,11 @@ TestCase {
         toggleLauncher()
         const power = findChild(shell.launcher, "powerButton")
         const menu = findChild(power, "powerMenu")
+        verify(power.icon.source.toString().endsWith("power_settings_new.svg"))
+        verify(findChild(power, "logoutAction").icon.source.toString().endsWith("logout.svg"))
+        verify(findChild(power, "suspendAction").icon.source.toString().endsWith("bedtime.svg"))
+        verify(findChild(power, "rebootAction").icon.source.toString().endsWith("restart_alt.svg"))
+        verify(findChild(power, "poweroffAction").icon.source.toString().endsWith("power_settings_new.svg"))
         verify(!menu.visible)
         mouseClick(power, power.width / 2, power.height / 2)
         tryCompare(menu, "visible", true)
@@ -1204,6 +1216,14 @@ TestCase {
         findChild(power, "logoutAction").triggered()
         const confirmation = findChild(shell.launcher, "sessionConfirmation")
         tryCompare(confirmation, "visible", true)
+        compare(confirmation.title, "Log out of this session?")
+        confirmation.reject()
+        verify(!confirmation.visible)
+        mouseClick(power, power.width / 2, power.height / 2)
+        tryCompare(menu, "opened", true)
+        findChild(power, "rebootAction").triggered()
+        tryCompare(confirmation, "visible", true)
+        compare(confirmation.title, "Restart this computer?")
         confirmation.reject()
         verify(!confirmation.visible)
     }
@@ -1276,9 +1296,11 @@ TestCase {
             // The zone is on the edge away from the bar; the sheet touches the bar.
             compare(zoneTop.y, data.position === "top" ? data.h - data.extent : 0)
             compare(sheetTop.y, data.position === "top" ? 0 : data.extent)
-            compare(sheet.color, shell.topBar.color)
-            // The launcher covers the whole screen: the strip is opaque.
-            compare(findChild(zone, "launcherExitZoneBackground").color.a, 1)
+            compare(sheet.color, Theme.launcherBackground)
+            verify(sheet.color.a > 0.5 && sheet.color.a < 1)
+            // Both the sheet and the exit strip let the background subtly show through.
+            const exitBg = findChild(zone, "launcherExitZoneBackground")
+            verify(exitBg.color.a > 0.5 && exitBg.color.a < 1)
             mouseClick(zone, 5, 5)
             tryCompare(shell.launcher, "visible", false)
         } finally {
@@ -1294,16 +1316,26 @@ TestCase {
         // A string copy: a color read from a property stays a live
         // reference to that property in Qt 6, so it would change along.
         const darkBackground = Theme.background.toString()
+        const darkPanelBg = Theme.panelBackground.toString()
+        const controlSheet = findChild(shell.controls, "controlSheet")
+        const separator = findChild(shell.controls, "notificationSeparator")
         verify(Qt.colorEqual(shell.topBar.color, darkBackground))
+        verify(Qt.colorEqual(controlSheet.color, Theme.panelBackground))
+        verify(Qt.colorEqual(separator.color, Theme.border))
         shellSettings.colorScheme = "light"
         verify(!Theme.dark)
         verify(!Qt.colorEqual(Theme.background, darkBackground))
         verify(Qt.colorEqual(shell.topBar.color, Theme.background))
+        verify(Qt.colorEqual(controlSheet.color, Theme.panelBackground))
+        verify(controlSheet.color.toString() !== darkPanelBg)
+        verify(Qt.colorEqual(separator.color, Theme.border))
         verify(Qt.colorEqual(shell.controls.palette.button, Theme.surface))
         verify(Qt.colorEqual(shell.controls.palette.dark, Theme.accent))
         shellSettings.colorScheme = "dark"
         verify(Theme.dark)
         verify(Qt.colorEqual(shell.topBar.color, darkBackground))
+        verify(Qt.colorEqual(controlSheet.color, Theme.panelBackground))
+        compare(controlSheet.color.toString(), darkPanelBg)
         // The main colour (purple by default) can be switched to blue.
         compare(Theme.mainColor, "purple")
         const purple = Theme.accent.toString()
@@ -1319,7 +1351,12 @@ TestCase {
         const reveal = findChild(shell.launcher, "launcherReveal")
         const clip = findChild(shell.launcher, "launcherRevealClip")
         verify(reveal.progress < 1)
-        compare(findChild(shell.launcher, "launcherSheet").color, shell.topBar.color)
+        const sheetColor = findChild(shell.launcher, "launcherSheet").color
+        compare(sheetColor, Theme.launcherBackground)
+        compare(sheetColor.r, shell.topBar.color.r)
+        compare(sheetColor.g, shell.topBar.color.g)
+        compare(sheetColor.b, shell.topBar.color.b)
+        verify(sheetColor.a > 0.5 && sheetColor.a < 1)
         wait(40)
         verify(reveal.progress > 0 && reveal.progress < 1)
         verify(clip.width < shell.launcher.width && clip.height < shell.launcher.height)
@@ -1487,17 +1524,106 @@ TestCase {
         compare(applications.favorites.length, 1)
     }
     function test_controlPanelOutsideCloses() {
-        shell.toggleControls()
+        toggleControls()
         verify(shell.controls.visible)
         const sheet = findChild(shell.controls, "controlSheet")
-        tryVerify(function() { return sheet.parent.width === shell.controls.width && sheet.parent.height > 0 })
-        verify(sheet.width === 360 && sheet.x + sheet.width === shell.controls.width)
+        tryVerify(function() { return shell.controls.contentItem.width === shell.controls.width && sheet.height > 0 })
+        const sheetPos = sheet.mapToItem(shell.controls.contentItem, 0, 0)
+        verify(sheet.width === 360 && Math.abs(sheetPos.x + sheet.width - shell.controls.width) < 1)
         // Empty space inside the panel keeps it open.
         mouseClick(sheet, sheet.width / 2, sheet.height - 5)
         verify(shell.controls.visible)
+        verify(shell.controls.requestedOpen)
         const outside = findChild(shell.controls, "controlPanelOutside")
         mouseClick(outside, 5, 5)
         tryCompare(shell.controls, "visible", false)
+    }
+    function test_controlPanelSlideAnimationAndReversal() {
+        shell.toggleControls()
+        const reveal = findChild(shell.controls, "controlPanelReveal")
+        const content = findChild(shell.controls, "controlPanelRevealContent")
+        compare(reveal.animationDuration, 200)
+        verify(shell.controls.visible)
+        verify(reveal.progress < 1)
+        wait(40)
+        verify(reveal.progress > 0 && reveal.progress < 1)
+        verify(content.x > 0 && content.x < reveal.width)
+        tryVerify(function() { return reveal.progress === 1 && !reveal.animating })
+        compare(content.x, 0)
+        // Closing animation and mid-flight reversal back to open.
+        shell.controls.dismiss()
+        verify(shell.controls.visible)
+        verify(reveal.closing)
+        wait(60)
+        verify(reveal.progress > 0 && reveal.progress < 1)
+        shell.toggleControls()
+        verify(shell.controls.requestedOpen)
+        tryVerify(function() { return reveal.progress === 1 && !reveal.animating })
+        // Stall recovery finishes opening and closing cleanly.
+        shell.controls.dismiss()
+        reveal.animator.pause()
+        reveal.finishStalledTransition()
+        verify(!shell.controls.visible)
+        compare(reveal.progress, 0)
+    }
+    function test_controlPanelUnifiedScroll() {
+        const oldHeight = shell.controls.height
+        try {
+            shell.controls.height = 420
+            let items = []
+            for (let i = 1; i <= 8; ++i)
+                items.push({id: i, appName: "App " + i, summary: "Summary " + i, body: "Notification body line " + i})
+            notifications.list = items
+            toggleControls()
+            const header = findChild(shell.controls, "controlPanelHeader")
+            const scroll = findChild(shell.controls, "controlPanelScroll")
+            const wifi = findChild(shell.controls, "wifiToggle")
+            const notifList = findChild(shell.controls, "notificationList")
+            verify(header !== null && scroll !== null)
+            // Header stays pinned outside the scroll area; quick controls and notifications scroll together.
+            verify(header.parent !== scroll.contentItem)
+            verify(scroll.contentHeight > scroll.height)
+            const headerYBefore = header.mapToItem(shell.controls.contentItem, 0, 0).y
+            const wifiYBefore = wifi.mapToItem(shell.controls.contentItem, 0, 0).y
+            const notifYBefore = notifList.mapToItem(shell.controls.contentItem, 0, 0).y
+            scroll.contentY = 120
+            compare(header.mapToItem(shell.controls.contentItem, 0, 0).y, headerYBefore)
+            verify(wifi.mapToItem(shell.controls.contentItem, 0, 0).y < wifiYBefore - 100)
+            verify(notifList.mapToItem(shell.controls.contentItem, 0, 0).y < notifYBefore - 100)
+        } finally {
+            notifications.list = []
+            shell.controls.height = oldHeight
+        }
+    }
+    function test_portraitClockCentredAndCompactLabels() {
+        // Wide portrait (e.g. tablet 800 px): clock is centred and button labels stay visible.
+        barScreens.targets = [{screen: null, name: "test", portrait: true, width: 800}]
+        tryVerify(function() { return shell.topBar !== null && shell.topBar.portrait })
+        let bar = shell.topBar
+        let clock = findChild(bar, "clock")
+        verify(clock.visible)
+        let content = clock.parent
+        content.width = bar.width
+        content.height = bar.height
+        verify(Math.abs(clock.x + clock.width / 2 - bar.width / 2) <= 0.5)
+        verify(!bar.compactPortraitLeft)
+        verify(findChild(bar, "launcherButtonLabel").visible)
+        verify(findChild(bar, "activeAppsLabel").visible)
+        // Narrow portrait (420 px): clock stays centred and labels collapse to icons only.
+        barScreens.targets = [{screen: null, name: "test", portrait: true, width: 420}]
+        tryVerify(function() { return shell.topBar !== null && shell.topBar.width === 420 })
+        bar = shell.topBar
+        clock = findChild(bar, "clock")
+        verify(clock.visible)
+        content = clock.parent
+        content.width = bar.width
+        content.height = bar.height
+        verify(Math.abs(clock.x + clock.width / 2 - bar.width / 2) <= 0.5)
+        verify(bar.compactPortraitLeft)
+        verify(!findChild(bar, "launcherButtonLabel").visible)
+        verify(!findChild(bar, "activeAppsLabel").visible)
+        verify(findChild(bar, "activeAppsIcon").visible)
+        verify(findChild(bar, "activeAppsCount").visible)
     }
     function test_settingsGearButton() {
         shell.toggleControls()

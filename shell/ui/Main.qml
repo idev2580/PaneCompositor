@@ -128,7 +128,7 @@ QtObject {
     }
     function showQueuedRequest() {
         const queued = queuedRequest
-        if (queued === "" || (controls.visible && controls.currentPage() !== "")) return
+        if (queued === "" || (controls.visible && controls.requestedOpen && controls.currentPage() !== "")) return
         queuedRequest = ""
         if (queued === "wifi" ? passwordPending() : pairingPending()) showRequest(queued)
     }
@@ -137,7 +137,7 @@ QtObject {
         else if (pairingPending()) showRequest("bluetooth")
     }
     function showRequest(page) {
-        const showing = controls.visible ? controls.currentPage() : ""
+        const showing = controls.visible && controls.requestedOpen ? controls.currentPage() : ""
         const otherOpen = page === "wifi" ? showing === "bluetooth" && pairingPending()
             : showing === "wifi" && passwordPending()
         if (otherOpen) {
@@ -150,18 +150,18 @@ QtObject {
         controls.openPage(page)
     }
     function toggleLauncher() {
-        controls.hide()
+        controls.dismiss()
         tasks.hide()
         launcher.toggle()
     }
     function toggleControls() {
         launcher.dismiss()
         tasks.hide()
-        controls.visible = !controls.visible
+        controls.toggle()
     }
     function requestTasks(appId) {
         launcher.dismiss()
-        controls.hide()
+        controls.dismiss()
         tasks.appId = appId
         tasks.visible = !tasks.visible || tasks.previousAppId !== appId
         tasks.previousAppId = appId

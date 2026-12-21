@@ -97,6 +97,9 @@ int ShellApplication::run(int argc, char** argv) {
     auto* revealTimeout = new QTimer(launcher);
     revealTimeout->setSingleShot(true);
     launcher->setProperty("revealTimeout", QVariant::fromValue(revealTimeout));
+    auto* controlRevealTimeout = new QTimer(controls);
+    controlRevealTimeout->setSingleShot(true);
+    controls->setProperty("revealTimeout", QVariant::fromValue(controlRevealTimeout));
     const auto position = [&shellSettings] {
         return LayerSurface::positionFromString(shellSettings.barPosition());
     };
