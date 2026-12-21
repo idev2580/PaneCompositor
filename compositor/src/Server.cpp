@@ -6,6 +6,8 @@
 #include "pane/Cursor.hpp"
 #include "pane/DisplayDbus.hpp"
 #include "pane/EisServer.hpp"
+#include "pane/EventLoopMonitor.hpp"
+#include "pane/FallbackKeyboard.hpp"
 #include "pane/InputDbus.hpp"
 #include "pane/InputManager.hpp"
 #include "pane/InputMethodProcess.hpp"
@@ -153,6 +155,12 @@ bool Server::initialize() {
 	if (!seat_) {
 		return false;
 	}
+	fallbackKeyboard_ = std::make_unique<FallbackKeyboard>();
+	xkb_keymap* map = buildKeyboardKeymap();
+	if (!map) return false;
+	const bool ready = fallbackKeyboard_->setKeymap(map);
+	xkb_keymap_unref(map);
+	if (!ready) return false;
 	cursor_ = Cursor::create(*this);
 	shellProcess_ = ShellProcess::create(*this);
 	polkitAgent_ = PolkitAgentProcess::create(*this);
@@ -343,6 +351,7 @@ Server::~Server() {
 		wlr_output_layout_destroy(outputLayout_);
 		outputLayout_ = nullptr;
 	}
+	fallbackKeyboard_.reset();
 	if (seat_) {
 		wlr_seat_destroy(seat_);
 		seat_ = nullptr;
@@ -472,6 +481,7 @@ bool Server::run() {
 	}
 	wlr_log(WLR_INFO, "PaneCompositor is running on WAYLAND_DISPLAY=%s",
 		socket);
+	EventLoopMonitor monitor{eventLoop_};
 	wl_display_run(display_);
 	return true;
 }
@@ -570,6 +580,12 @@ void Server::updateSeatCapabilities() noexcept {
 	if (testInput_) {
 		capabilities |= WL_SEAT_CAPABILITY_POINTER |
 			WL_SEAT_CAPABILITY_KEYBOARD;
+	}
+	// A new client must get a keymap before focus and modifiers, even
+	// when the last device to type was a short-lived virtual keyboard.
+	if ((capabilities & WL_SEAT_CAPABILITY_KEYBOARD) && !wlr_seat_get_keyboard(seat_)) {
+		auto* physical = physicalKeyboard();
+		wlr_seat_set_keyboard(seat_, physical ? physical : fallbackKeyboard_->device());
 	}
 	wlr_seat_set_capabilities(seat_, capabilities);
 }
@@ -967,6 +983,10 @@ bool Server::setKeyRemaps(const KeymapBuilder::RemapMap& remaps) {
 		wlr_log(WLR_ERROR, "Rejected invalid key remapping configuration");
 		return false;
 	}
+	if (!fallbackKeyboard_->setKeymap(keymap)) {
+		xkb_keymap_unref(keymap);
+		return false;
+	}
 	keyRemaps_ = remaps;
 	for (const auto& keyboard : keyboards_) {
 		if (!keyboard->isVirtual()) {
@@ -1137,7 +1157,9 @@ bool Server::soleTouchPoint(std::int32_t& seatId, wlr_seat_client*& client,
 
 void Server::removeKeyboard(Keyboard& keyboard) {
 	const bool hadPhysical = hasPhysicalKeyboard();
+	const bool active = wlr_seat_get_keyboard(seat_) == keyboard.wlrKeyboard();
 	eraseOwned(keyboards_, keyboard);
+	if (active) wlr_seat_set_keyboard(seat_, nullptr);
 	updateSeatCapabilities();
 	const bool nowPhysical = hasPhysicalKeyboard();
 	if (nowPhysical != hadPhysical) {

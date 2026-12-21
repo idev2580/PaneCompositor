@@ -8,6 +8,7 @@
 #include "pane/Wlroots.hpp"
 #include "pane/XwaylandManager.hpp"
 
+#include <chrono>
 #include <ctime>
 
 namespace pane {
@@ -390,7 +391,15 @@ bool Output::fillWakeState(wlr_output_state& state) const {
 void Output::handleFrame(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& output = SignalListener::owner<Output>(listener);
-	if (!wlr_scene_output_commit(output.sceneOutput_, nullptr)) {
+	using namespace std::chrono;
+	const auto start = steady_clock::now();
+	const bool committed = wlr_scene_output_commit(output.sceneOutput_, nullptr);
+	const auto elapsed = duration_cast<milliseconds>(steady_clock::now() - start);
+	if (elapsed.count() >= 250) {
+		wlr_log(WLR_ERROR, "Scene commit on %s took %lld ms", output.wlrOutput_->name,
+			static_cast<long long>(elapsed.count()));
+	}
+	if (!committed) {
 		wlr_log(WLR_ERROR, "Failed to render output %s",
 			output.wlrOutput_->name);
 		return;

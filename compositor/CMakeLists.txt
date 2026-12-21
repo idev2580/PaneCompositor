@@ -153,6 +153,8 @@ add_executable(pane-compositor
     src/TouchPointTracker.cpp
     src/KeymapBuilder.cpp
     src/Keyboard.cpp
+    src/FallbackKeyboard.cpp
+    src/EventLoopMonitor.cpp
     src/LayerSurface.cpp
     src/LauncherCapture.cpp
     src/DisplayModes.cpp

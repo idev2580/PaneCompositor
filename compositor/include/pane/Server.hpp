@@ -68,6 +68,7 @@ class InputManager;
 class InputMethodProcess;
 class InputMethodRelay;
 class Keyboard;
+class FallbackKeyboard;
 class LockscreenProcess;
 class OskProcess;
 class ScreenOffLock;
@@ -380,6 +381,7 @@ private:
 	wlr_scene_tree* overlayLayer_{};
 	wlr_scene_output_layout* sceneOutputLayout_{};
 	wlr_seat* seat_{};
+	std::unique_ptr<FallbackKeyboard> fallbackKeyboard_;
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager_{};
 	// Destroyed after the display, so its global filter stays valid
 	// while the display destroys clients and globals.

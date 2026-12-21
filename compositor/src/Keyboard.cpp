@@ -268,8 +268,6 @@ void Keyboard::handleDestroy(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& keyboard = SignalListener::owner<Keyboard>(listener);
 	Server& server = keyboard.server_;
-	keyboard.keyboard_ = nullptr;
-	keyboard.device_ = nullptr;
 	server.removeKeyboard(keyboard);
 }
 

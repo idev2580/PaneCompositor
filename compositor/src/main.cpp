@@ -6,7 +6,8 @@
 #include <cstdlib>
 
 int main() {
-	wlr_log_init(WLR_DEBUG, nullptr);
+	const char* debug = std::getenv("PANE_DEBUG");
+	wlr_log_init(debug && debug[0] == '1' ? WLR_DEBUG : WLR_INFO, nullptr);
 	auto server = pane::Server::create();
 	if (!server) {
 		wlr_log(WLR_ERROR, "Failed to create PaneCompositor");
