@@ -176,9 +176,8 @@ PanelWindow {
                     }
                     Switch {
                         objectName: "pauseAutoLock"
-                        text: qsTr("Pause automatic screen lock")
+                        text: qsTr("Pause auto-lock and suspend")
                         enabled: !!panel.autoLock?.daemonAvailable
-                            && (panel.autoLock.enabled || panel.autoLock.paused)
                         checked: !!panel.autoLock?.paused
                         onToggled: panel.autoLock.setPaused(checked)
                     }

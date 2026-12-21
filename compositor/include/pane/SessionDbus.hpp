@@ -42,6 +42,8 @@ private:
 		sd_bus_error* retError);
 	static int methodGetLockAfterScreenOff(sd_bus_message* message,
 		void* userdata, sd_bus_error* retError);
+	static int methodSetIdlePolicy(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
 	static int methodSetLockAfterScreenOff(sd_bus_message* message,
 		void* userdata, sd_bus_error* retError);
 

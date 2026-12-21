@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/SessionDbus.hpp"
 
+#include "pane/PowerManager.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
 
@@ -24,6 +25,8 @@ std::unique_ptr<SessionDbus> SessionDbus::attach(sd_bus* bus, Server& server) {
 			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("GetLockAfterScreenOff", "", "bu",
 			methodGetLockAfterScreenOff, SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("SetIdlePolicy", "bub", "b", methodSetIdlePolicy,
+			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("SetLockAfterScreenOff", "bu", "b",
 			methodSetLockAfterScreenOff, SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_SIGNAL("LockedChanged", "b", 0),
@@ -102,6 +105,23 @@ int SessionDbus::methodGetLockAfterScreenOff(sd_bus_message* message,
 	std::uint32_t delay = 0;
 	self.server_.lockAfterScreenOff(enabled, delay);
 	return sd_bus_reply_method_return(message, "bu", enabled ? 1 : 0, delay);
+}
+
+int SessionDbus::methodSetIdlePolicy(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	auto& self = *static_cast<SessionDbus*>(userdata);
+	int enabled = 0;
+	std::uint32_t delay = 0;
+	int paused = 0;
+	if (sd_bus_message_read(message, "bub", &enabled, &delay, &paused) < 0) {
+		return sd_bus_error_setf(retError, SD_BUS_ERROR_INVALID_ARGS,
+			"Expected lock enabled, delay seconds and pause state");
+	}
+	// Apply both timers in one event-loop turn. Disabling automatic lock
+	// permanently must not disable automatic suspend.
+	self.server_.powerManager().setAutoSuspendPaused(paused != 0);
+	self.server_.setLockAfterScreenOff(enabled && !paused, delay);
+	return sd_bus_reply_method_return(message, "b", 1);
 }
 
 int SessionDbus::methodSetLockAfterScreenOff(sd_bus_message* message,

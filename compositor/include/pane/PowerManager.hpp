@@ -78,6 +78,7 @@ public:
 		return autoSuspendTimeout_;
 	}
 	void setAutoSuspendTimeout(std::uint32_t seconds);
+	void setAutoSuspendPaused(bool paused);
 	// Continuous input (touch motion/up, key and button releases, gesture
 	// updates): counts as activity for the timer, never wakes or drops.
 	void noteActivity();
@@ -132,6 +133,7 @@ private:
 	wl_event_source* suspendTimer_{};
 	bool idleTimerArmed_{};
 	bool suspendRequested_{};
+	bool autoSuspendPaused_{};
 	bool sessionActive_{true};
 	bool shutDown_{};
 	// CLOCK_MONOTONIC milliseconds of the last input.

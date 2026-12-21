@@ -20,7 +20,7 @@ class SettingsStore;
 //  - "Lock when the screen turns off" with its delay in seconds (answers
 //    4, 9 and the decision "하나로: 켜면 꺼진 뒤 N초에 잠금"): stored in
 //    the "lock" section and applied to the compositor
-//    (org.pane.Compositor.Session.SetLockAfterScreenOff).
+//    (org.pane.Compositor.Session.SetIdlePolicy).
 //  - The PIN: set, changed or removed only with the account password
 //    (answer 3), digits only and at least 4 of them (answer 4). Only its
 //    hash is stored (pane-lockscreen's PinHash). The password check runs

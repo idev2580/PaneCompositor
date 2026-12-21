@@ -15,7 +15,7 @@ class SessionClient : public QObject {
 public:
 	explicit SessionClient(QObject* parent = nullptr);
 
-	bool setLockAfterScreenOff(bool enabled, uint delaySeconds);
+	bool setIdlePolicy(bool enabled, uint delaySeconds, bool paused);
 
 private:
 	QDBusInterface* iface_{nullptr};

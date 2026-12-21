@@ -28,7 +28,7 @@ def prepare(bus, sleeping):
     bus.flush()
 
 
-def check(bus):
+def check(bus, log):
     service = "org.pane.Compositor"
     wait_for(lambda: bus.name_has_owner(service + ".Power") and bus.name_has_owner(service),
              "Compositor did not start")
@@ -36,7 +36,23 @@ def check(bus):
                            service + ".Power")
     session = dbus.Interface(bus.get_object(service, "/org/pane/Compositor/Session"),
                              service + ".Session")
-    session.SetLockAfterScreenOff(False, 0)
+    # Pause while both timers are armed, then change the suspend timeout.
+    # Headless runs log the suspend request without sleeping the real seat.
+    suspend = "without input: suspending system"
+    session.SetIdlePolicy(True, 2, False)
+    power.SetAutoSuspendTimeout(2)
+    power.SetScreenOff(True)
+    session.SetIdlePolicy(True, 1, True)
+    power.SetAutoSuspendTimeout(1)
+    time.sleep(1.3)
+    if session.GetLocked() or suspend in log.read_text() or not power.GetScreenOff():
+        raise RuntimeError("Pause must allow blanking but prevent lock and suspend")
+    if power.GetAutoSuspendTimeout() != 1:
+        raise RuntimeError("Pause overwrote the configured suspend delay")
+    session.SetIdlePolicy(False, 0, False)
+    wait_for(lambda: suspend in log.read_text(), "Suspend did not resume after unpausing")
+    power.SetScreenOff(False)
+    session.SetIdlePolicy(True, 0, True)
     if not power.SetScreenOff(True) or not power.GetScreenOff() or session.GetLocked():
         raise RuntimeError("Expected a blank, unlocked screen")
     prepare(bus, True)
@@ -74,10 +90,15 @@ def main(build):
                 bus = dbus.bus.BusConnection(address)
                 bus.request_name("org.freedesktop.login1")
                 env.update(DBUS_SESSION_BUS_ADDRESS=address, DBUS_SYSTEM_BUS_ADDRESS=address)
-                with subprocess.Popen([build / "pane-compositor"], env=env,
-                                      start_new_session=True) as process:
+                log = Path(tmp) / "compositor.log"
+                with log.open("w") as output, subprocess.Popen(
+                        [build / "pane-compositor"], env=env, stderr=output,
+                        start_new_session=True) as process:
                     try:
-                        check(bus)
+                        check(bus, log)
+                    except Exception:
+                        print(log.read_text(), file=sys.stderr)
+                        raise
                     finally:
                         if process.poll() is None:
                             os.killpg(process.pid, signal.SIGTERM)

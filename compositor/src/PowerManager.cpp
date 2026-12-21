@@ -106,9 +106,19 @@ int PowerManager::handleIdleTimer(void* data) {
 	return 0;
 }
 
+void PowerManager::setAutoSuspendPaused(bool paused) {
+	if (autoSuspendPaused_ == paused) {
+		return;
+	}
+	autoSuspendPaused_ = paused;
+	wlr_log(WLR_INFO, "Automatic suspend %s (configured delay %u s)",
+		paused ? "paused" : "resumed", autoSuspendTimeout_);
+	updateAutoSuspendTimer();
+}
+
 void PowerManager::updateAutoSuspendTimer() {
 	if (shutDown_ || !powerButtonOff_ || autoSuspendTimeout_ == 0 ||
-		!sessionActive_ || suspendRequested_) {
+		!sessionActive_ || autoSuspendPaused_ || suspendRequested_) {
 		armSuspendTimer(0);
 		return;
 	}
@@ -143,7 +153,7 @@ int PowerManager::handleAutoSuspendTimer(void* data) {
 	auto& self = *static_cast<PowerManager*>(data);
 	if (self.shutDown_ || !self.powerButtonOff_ ||
 		self.autoSuspendTimeout_ == 0 || !self.sessionActive_ ||
-		self.suspendRequested_) {
+		self.autoSuspendPaused_ || self.suspendRequested_) {
 		return 0;
 	}
 	const std::uint64_t period =

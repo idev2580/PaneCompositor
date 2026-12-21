@@ -18,16 +18,16 @@ constexpr const char* interfaceName = "org.pane.Compositor.Session";
 
 SessionClient::SessionClient(QObject* parent) : QObject{parent} {}
 
-bool SessionClient::setLockAfterScreenOff(bool enabled, uint delaySeconds) {
+bool SessionClient::setIdlePolicy(bool enabled, uint delaySeconds, bool paused) {
 	if (!iface_) {
 		iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
 			QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 			QDBusConnection::sessionBus(), this};
 	}
 	const QDBusReply<bool> reply = iface_->call(
-		QStringLiteral("SetLockAfterScreenOff"), enabled, delaySeconds);
+		QStringLiteral("SetIdlePolicy"), enabled, delaySeconds, paused);
 	if (!reply.isValid()) {
-		qWarning() << "SetLockAfterScreenOff failed:" << reply.error().message();
+		qWarning() << "SetIdlePolicy failed:" << reply.error().message();
 		return false;
 	}
 	return reply.value();
