@@ -20,7 +20,6 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
-#include <poll.h>
 #include <string>
 #include <utility>
 #include <vector>
@@ -216,7 +215,7 @@ bool DisplayDbus::initialize() {
 		return false;
 	}
 	screenshotDbus_ = ScreenshotDbus::attach(
-		bus_, server_, [this] { rearm(); });
+		bus_, server_, [this] { watch_.rearm(); });
 	if (!screenshotDbus_) {
 		return false;
 	}
@@ -234,18 +233,13 @@ bool DisplayDbus::initialize() {
 			serviceName, strerror(-busError));
 		return false;
 	}
-	const int fd = sd_bus_get_fd(bus_);
-	if (fd < 0) {
+	if (!watch_.start(server_.eventLoop(), bus_,
+			[](const char* operation, int error) {
+				wlr_log(WLR_ERROR, "%s stopped watching session bus at %s (%s)",
+					interfaceName, operation, std::strerror(error));
+			})) {
 		return false;
 	}
-	ioSource_ = wl_event_loop_add_fd(server_.eventLoop(), fd,
-		WL_EVENT_READABLE, &DisplayDbus::handleBusIo, this);
-	timerSource_ = wl_event_loop_add_timer(server_.eventLoop(),
-		&DisplayDbus::handleBusTimer, this);
-	if (!ioSource_ || !timerSource_) {
-		return false;
-	}
-	dispatch();
 	wlr_log(WLR_INFO, "Exported %s on the session bus", interfaceName);
 	return true;
 }
@@ -256,14 +250,7 @@ DisplayDbus::~DisplayDbus() {
 	remoteInputDbus_.reset();
 	// Answers a screenshot call still waiting while the bus is open.
 	screenshotDbus_.reset();
-	if (ioSource_) {
-		wl_event_source_remove(ioSource_);
-		ioSource_ = nullptr;
-	}
-	if (timerSource_) {
-		wl_event_source_remove(timerSource_);
-		timerSource_ = nullptr;
-	}
+	watch_.stop();
 	if (slot_) {
 		sd_bus_slot_unref(slot_);
 		slot_ = nullptr;
@@ -276,41 +263,47 @@ DisplayDbus::~DisplayDbus() {
 }
 
 void DisplayDbus::emitOutputsChanged() {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName, "OutputsChanged",
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName, "OutputsChanged",
 			"") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit OutputsChanged");
 	}
+	watch_.rearm();
 }
 
 void DisplayDbus::emitOutputChanged(const std::string& name) {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName, "OutputChanged",
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName, "OutputChanged",
 			"s", name.c_str()) < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit OutputChanged");
 	}
+	watch_.rearm();
 }
 
 void DisplayDbus::emitTouchDevicesChanged() {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"TouchDevicesChanged", "") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit TouchDevicesChanged");
 	}
+	watch_.rearm();
 }
 
 void DisplayDbus::emitXwaylandScaleAppsChanged() {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"XwaylandScaleAppsChanged", "") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit XwaylandScaleAppsChanged");
 	}
+	watch_.rearm();
 }
 
 void DisplayDbus::emitToggleLauncher() {
+	if (!watch_.active()) return;
 	if (shellDbus_) {
 		shellDbus_->emitToggleLauncher();
 	}
+	watch_.rearm();
 }
 
 void DisplayDbus::takeScreenshot() {
@@ -318,92 +311,35 @@ void DisplayDbus::takeScreenshot() {
 }
 
 void DisplayDbus::emitShortcutCaptured(const std::string& key) {
+	if (!watch_.active()) return;
 	if (shortcutDbus_) {
 		shortcutDbus_->emitCaptured(key);
 	}
+	watch_.rearm();
 }
 
 void DisplayDbus::emitShortcutsChanged() {
+	if (!watch_.active()) return;
 	if (shortcutDbus_) {
 		shortcutDbus_->emitShortcutsChanged();
 	}
+	watch_.rearm();
 }
 
 void DisplayDbus::emitLockedChanged(bool locked) {
+	if (!watch_.active()) return;
 	if (sessionDbus_) {
 		sessionDbus_->emitLockedChanged(locked);
 	}
+	watch_.rearm();
 }
 
 void DisplayDbus::emitWindowsChanged() {
+	if (!watch_.active()) return;
 	if (windowsDbus_) {
 		windowsDbus_->emitWindowsChanged();
 	}
-}
-
-void DisplayDbus::dispatch() {
-	process();
-	rearm();
-}
-
-void DisplayDbus::process() {
-	for (;;) {
-		const int result = sd_bus_process(bus_, nullptr);
-		if (result < 0) {
-			wlr_log(WLR_ERROR, "D-Bus processing failed: %d", result);
-			return;
-		}
-		if (result == 0) {
-			return;
-		}
-	}
-}
-
-void DisplayDbus::rearm() {
-	const int events = sd_bus_get_events(bus_);
-	if (events < 0) {
-		return;
-	}
-	std::uint32_t mask{};
-	if ((events & POLLIN) != 0) {
-		mask |= WL_EVENT_READABLE;
-	}
-	if ((events & POLLOUT) != 0) {
-		mask |= WL_EVENT_WRITABLE;
-	}
-	if ((events & (POLLHUP | POLLERR)) != 0) {
-		mask |= WL_EVENT_HANGUP | WL_EVENT_ERROR;
-	}
-	if (mask == 0) {
-		mask = WL_EVENT_READABLE;
-	}
-	wl_event_source_fd_update(ioSource_, mask);
-	std::uint64_t timeout{};
-	if (sd_bus_get_timeout(bus_, &timeout) < 0) {
-		timeout = UINT64_MAX;
-	}
-	if (timeout == UINT64_MAX) {
-		wl_event_source_timer_update(timerSource_, 0);
-		return;
-	}
-	const std::uint64_t millis = (timeout + 999) / 1000;
-	const int clamped =
-		millis > static_cast<std::uint64_t>(INT32_MAX) ? INT32_MAX
-		: millis == 0                                            ? 1
-													 : static_cast<int>(millis);
-	wl_event_source_timer_update(timerSource_, clamped);
-}
-
-int DisplayDbus::handleBusIo(int fd, std::uint32_t mask, void* data) {
-	static_cast<void>(fd);
-	static_cast<void>(mask);
-	static_cast<DisplayDbus*>(data)->dispatch();
-	return 0;
-}
-
-int DisplayDbus::handleBusTimer(void* data) {
-	static_cast<DisplayDbus*>(data)->dispatch();
-	return 0;
+	watch_.rearm();
 }
 
 int DisplayDbus::methodGetOutputs(sd_bus_message* message, void* userdata,

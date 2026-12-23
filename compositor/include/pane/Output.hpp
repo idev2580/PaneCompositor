@@ -54,6 +54,8 @@ private:
 	void fillState(wlr_output_state& state, const DisplayConfig& config) const;
 	void mergePending(const DisplayConfig& config);
 
+	static void detachScene(wl_listener* listener, void* data);
+	static int retryFrame(void* data);
 	static void handleFrame(wl_listener* listener, void* data);
 	static void handleRequestState(wl_listener* listener, void* data);
 	static void handleDestroy(wl_listener* listener, void* data);
@@ -61,6 +63,9 @@ private:
 	Server& server_;
 	wlr_output* wlrOutput_{};
 	wlr_scene_output* sceneOutput_{};
+	wl_event_source* retryTimer_{};
+	int retryDelayMs_{};
+	bool retryPending_{};
 	bool screenOff_{};
 	// State saved when the screen was turned off.
 	bool configuredEnabled_{};
@@ -70,6 +75,7 @@ private:
 	int savedRefresh_{};
 	// Display settings applied while the screen was off.
 	DisplayConfig pending_{};
+	SignalListener detachSceneListener_;
 	SignalListener frameListener_;
 	SignalListener requestStateListener_;
 	SignalListener destroyListener_;

@@ -374,6 +374,13 @@ if(BUILD_TESTING)
         PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER)
     add_test(NAME pane-security-context COMMAND pane-security-context-test)
 
+    # The test supplies its own sd-bus functions.
+    add_executable(pane-dbus-watch-test tests/DbusWatchTest.cpp)
+    target_compile_features(pane-dbus-watch-test PRIVATE cxx_std_20)
+    target_include_directories(pane-dbus-watch-test PRIVATE include ${SYSTEMD_INCLUDE_DIRS})
+    target_link_libraries(pane-dbus-watch-test PRIVATE PkgConfig::WAYLAND_SERVER)
+    add_test(NAME pane-dbus-watch COMMAND pane-dbus-watch-test)
+
     find_program(DBUS_RUN_SESSION dbus-run-session)
     find_program(BUSCTL busctl)
     if(DBUS_RUN_SESSION AND BUSCTL)
@@ -381,6 +388,15 @@ if(BUILD_TESTING)
             COMMAND "${DBUS_RUN_SESSION}" -- sh
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/SessionLogoutTest.sh"
                 $<TARGET_FILE:pane-compositor>)
+
+        add_library(pane-output-recovery-probe MODULE tests/OutputRecovery.c)
+        target_compile_definitions(pane-output-recovery-probe PRIVATE WLR_USE_UNSTABLE)
+        target_link_libraries(pane-output-recovery-probe PRIVATE
+            PkgConfig::WLROOTS PkgConfig::WAYLAND_SERVER ${CMAKE_DL_LIBS})
+        add_test(NAME pane-output-recovery
+            COMMAND "${DBUS_RUN_SESSION}" -- sh
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/SessionLogoutTest.sh"
+                $<TARGET_FILE:pane-compositor> $<TARGET_FILE:pane-output-recovery-probe>)
     endif()
 
     find_package(Python3 QUIET COMPONENTS Interpreter)

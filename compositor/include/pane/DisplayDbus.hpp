@@ -2,15 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
-#include <cstdint>
+#include "pane/DbusWatch.hpp"
+
 #include <memory>
 #include <string>
-
-struct sd_bus;
-struct sd_bus_message;
-struct sd_bus_error;
-struct sd_bus_slot;
-struct wl_event_source;
 
 namespace pane {
 
@@ -54,12 +49,7 @@ public:
 private:
 	explicit DisplayDbus(Server& server) noexcept;
 	bool initialize();
-	void dispatch();
-	void rearm();
-	void process();
 
-	static int handleBusIo(int fd, std::uint32_t mask, void* data);
-	static int handleBusTimer(void* data);
 	static int methodGetOutputs(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 	static int methodGetOutput(sd_bus_message* message, void* userdata,
@@ -86,8 +76,7 @@ private:
 	Server& server_;
 	sd_bus* bus_{};
 	sd_bus_slot* slot_{};
-	wl_event_source* ioSource_{};
-	wl_event_source* timerSource_{};
+	DbusWatch watch_;
 	std::unique_ptr<ShellDbus> shellDbus_;
 	std::unique_ptr<SessionDbus> sessionDbus_;
 	std::unique_ptr<WindowsDbus> windowsDbus_;

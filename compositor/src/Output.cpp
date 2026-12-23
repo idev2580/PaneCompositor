@@ -8,6 +8,7 @@
 #include "pane/Wlroots.hpp"
 #include "pane/XwaylandManager.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 
@@ -15,6 +16,7 @@ namespace pane {
 
 Output::Output(Server& server, wlr_output* wlrOutput) noexcept
 	: server_{server}, wlrOutput_{wlrOutput},
+	  detachSceneListener_{this, &Output::detachScene},
 	  frameListener_{this, &Output::handleFrame},
 	  requestStateListener_{this, &Output::handleRequestState},
 	  destroyListener_{this, &Output::handleDestroy} {}
@@ -84,6 +86,7 @@ bool Output::initialize(bool startOff, const DisplayConfig& restore) {
 	}
 	wlr_scene_output_layout_add_output(server_.sceneOutputLayout(),
 		layoutOutput, sceneOutput_);
+	detachSceneListener_.connectFirst(wlrOutput_->events.destroy);
 	frameListener_.connect(wlrOutput_->events.frame);
 	requestStateListener_.connect(wlrOutput_->events.request_state);
 	destroyListener_.connect(wlrOutput_->events.destroy);
@@ -94,6 +97,8 @@ bool Output::initialize(bool startOff, const DisplayConfig& restore) {
 }
 
 Output::~Output() {
+	if (retryTimer_) wl_event_source_remove(retryTimer_);
+	detachSceneListener_.disconnect();
 	frameListener_.disconnect();
 	requestStateListener_.disconnect();
 	destroyListener_.disconnect();
@@ -325,6 +330,12 @@ bool Output::setScreenOff(bool off) {
 			}
 		}
 		screenOff_ = true;
+		// A wake modeset must not wait for an old retry deadline.
+		if (retryPending_) {
+			wl_event_source_timer_update(retryTimer_, 0);
+			retryPending_ = false;
+		}
+		retryDelayMs_ = 0;
 		wlr_log(WLR_INFO, "Turned off output %s", wlrOutput_->name);
 		return true;
 	}
@@ -388,9 +399,22 @@ bool Output::fillWakeState(wlr_output_state& state) const {
 	return enable;
 }
 
+int Output::retryFrame(void* data) {
+	auto& output = *static_cast<Output*>(data);
+	output.retryPending_ = false;
+	if (output.sceneOutput_ && !output.screenOff_ && output.wlrOutput_->enabled) {
+		wlr_output_schedule_frame(output.wlrOutput_);
+	}
+	return 0;
+}
+
 void Output::handleFrame(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& output = SignalListener::owner<Output>(listener);
+	if (!output.sceneOutput_ || output.screenOff_ || !output.wlrOutput_->enabled ||
+			output.retryPending_) {
+		return;
+	}
 	using namespace std::chrono;
 	const auto start = steady_clock::now();
 	const bool committed = wlr_scene_output_commit(output.sceneOutput_, nullptr);
@@ -400,9 +424,30 @@ void Output::handleFrame(wl_listener* listener, void* data) {
 			static_cast<long long>(elapsed.count()));
 	}
 	if (!committed) {
-		wlr_log(WLR_ERROR, "Failed to render output %s",
-			output.wlrOutput_->name);
+		// A failed page flip may never produce another frame event. Avoid
+		// retrying at idle-loop speed if the backend stays busy.
+		if (!output.retryTimer_) {
+			output.retryTimer_ = wl_event_loop_add_timer(output.server_.eventLoop(),
+				&Output::retryFrame, &output);
+		}
+		const int delay = output.retryDelayMs_ == 0 ? 16 :
+			std::min(output.retryDelayMs_ * 2, 1000);
+		if (!output.retryTimer_ ||
+				wl_event_source_timer_update(output.retryTimer_, delay) < 0) {
+			wlr_log(WLR_ERROR, "Failed to schedule render retry on %s", output.name());
+			return;
+		}
+		output.retryPending_ = true;
+		if (delay != output.retryDelayMs_) {
+			wlr_log(WLR_ERROR, "Failed to render output %s, retry in %d ms",
+				output.name(), delay);
+		}
+		output.retryDelayMs_ = delay;
 		return;
+	}
+	if (output.retryDelayMs_) {
+		wlr_log(WLR_INFO, "Scene commit recovered on %s", output.name());
+		output.retryDelayMs_ = 0;
 	}
 	timespec now{};
 	clock_gettime(CLOCK_MONOTONIC, &now);
@@ -438,12 +483,20 @@ void Output::handleRequestState(wl_listener* listener, void* data) {
 	wlr_output_commit_state(output.wlrOutput_, event->state);
 }
 
+void Output::detachScene(wl_listener* listener, void*) {
+	auto& output = SignalListener::owner<Output>(listener);
+	// Layout changes and layer removal can uncover a surface. Prevent a
+	// new wl_surface.enter (and bind listener) on the disappearing output.
+	wlr_log(WLR_INFO, "Removing scene output %s before layout cleanup", output.name());
+	output.frameListener_.disconnect();
+	wlr_scene_output_destroy(output.sceneOutput_);
+	output.sceneOutput_ = nullptr;
+}
+
 void Output::handleDestroy(wl_listener* listener, void* data) {
 	static_cast<void>(data);
 	auto& output = SignalListener::owner<Output>(listener);
 	Server& server = output.server_;
-	// The output's addon set owns the scene output during this signal.
-	output.sceneOutput_ = nullptr;
 	output.wlrOutput_ = nullptr;
 	server.removeOutput(output);
 }

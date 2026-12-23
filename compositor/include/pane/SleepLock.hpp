@@ -2,14 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
-#include <cstdint>
-#include <memory>
+#include "pane/DbusWatch.hpp"
 
-struct sd_bus;
-struct sd_bus_message;
-struct sd_bus_error;
-struct sd_bus_slot;
-struct wl_event_source;
+#include <memory>
 
 namespace pane {
 
@@ -41,8 +36,7 @@ private:
 	bool initialize();
 	void takeInhibitor();
 	void releaseInhibitor() noexcept;
-	void stopWatching() noexcept;
-	void dispatch();
+	void disconnect() noexcept;
 
 	static int handlePrepareForSleep(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
@@ -50,16 +44,13 @@ private:
 		sd_bus_error* retError);
 	static int handleSuspendReply(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
-	static int handleBusIo(int fd, std::uint32_t mask, void* data);
-	static int handleBusTimer(void* data);
 
 	Server& server_;
 	sd_bus* bus_{};
 	sd_bus_slot* signalSlot_{};
 	sd_bus_slot* inhibitSlot_{};
 	sd_bus_slot* suspendSlot_{};
-	wl_event_source* ioSource_{};
-	wl_event_source* timerSource_{};
+	DbusWatch watch_;
 	int inhibitorFd_{-1};
 	bool preparingForSleep_{false};
 };

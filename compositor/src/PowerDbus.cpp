@@ -11,8 +11,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <poll.h>
-#include <ctime>
 
 namespace pane {
 
@@ -71,31 +69,19 @@ bool PowerDbus::initialize() {
 			serviceName, strerror(-busError));
 		return false;
 	}
-	const int fd = sd_bus_get_fd(bus_);
-	if (fd < 0) {
+	if (!watch_.start(server_.eventLoop(), bus_,
+			[](const char* operation, int error) {
+				wlr_log(WLR_ERROR, "%s stopped watching session bus at %s (%s)",
+					interfaceName, operation, std::strerror(error));
+			})) {
 		return false;
 	}
-	ioSource_ = wl_event_loop_add_fd(server_.eventLoop(), fd,
-		WL_EVENT_READABLE, &PowerDbus::handleBusIo, this);
-	timerSource_ = wl_event_loop_add_timer(server_.eventLoop(),
-		&PowerDbus::handleBusTimer, this);
-	if (!ioSource_ || !timerSource_) {
-		return false;
-	}
-	dispatch();
 	wlr_log(WLR_INFO, "Exported %s on the session bus", interfaceName);
 	return true;
 }
 
 PowerDbus::~PowerDbus() {
-	if (ioSource_) {
-		wl_event_source_remove(ioSource_);
-		ioSource_ = nullptr;
-	}
-	if (timerSource_) {
-		wl_event_source_remove(timerSource_);
-		timerSource_ = nullptr;
-	}
+	watch_.stop();
 	if (slot_) {
 		sd_bus_slot_unref(slot_);
 		slot_ = nullptr;
@@ -108,89 +94,12 @@ PowerDbus::~PowerDbus() {
 }
 
 void PowerDbus::emitScreenOffChanged(bool off) {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"ScreenOffChanged", "b", off ? 1 : 0) < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit ScreenOffChanged");
 	}
-	if (bus_) {
-		// Emitted from input handlers, outside dispatch(): make sure the
-		// queued message is written out.
-		rearm();
-	}
-}
-
-void PowerDbus::dispatch() {
-	process();
-	rearm();
-}
-
-void PowerDbus::process() {
-	for (;;) {
-		const int result = sd_bus_process(bus_, nullptr);
-		if (result < 0) {
-			wlr_log(WLR_ERROR, "D-Bus processing failed: %d", result);
-			return;
-		}
-		if (result == 0) {
-			return;
-		}
-	}
-}
-
-void PowerDbus::rearm() {
-	const int events = sd_bus_get_events(bus_);
-	if (events < 0) {
-		return;
-	}
-	std::uint32_t mask{};
-	if ((events & POLLIN) != 0) {
-		mask |= WL_EVENT_READABLE;
-	}
-	if ((events & POLLOUT) != 0) {
-		mask |= WL_EVENT_WRITABLE;
-	}
-	if ((events & (POLLHUP | POLLERR)) != 0) {
-		mask |= WL_EVENT_HANGUP | WL_EVENT_ERROR;
-	}
-	if (mask == 0) {
-		mask = WL_EVENT_READABLE;
-	}
-	wl_event_source_fd_update(ioSource_, mask);
-	std::uint64_t timeout{};
-	if (sd_bus_get_timeout(bus_, &timeout) < 0) {
-		timeout = UINT64_MAX;
-	}
-	if (timeout == UINT64_MAX) {
-		wl_event_source_timer_update(timerSource_, 0);
-		return;
-	}
-	// sd_bus_get_timeout() returns an absolute CLOCK_MONOTONIC time in
-	// microseconds; the Wayland timer wants a relative delay.
-	timespec now{};
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	const std::uint64_t nowMicros =
-		static_cast<std::uint64_t>(now.tv_sec) * 1'000'000U +
-		static_cast<std::uint64_t>(now.tv_nsec) / 1000U;
-	const std::uint64_t delay = timeout > nowMicros ? timeout - nowMicros : 0;
-	const std::uint64_t millis = (delay + 999) / 1000;
-	const int clamped =
-		millis > static_cast<std::uint64_t>(INT32_MAX) ? INT32_MAX
-		: millis == 0                                            ? 1
-													 : static_cast<int>(millis);
-	wl_event_source_timer_update(timerSource_, clamped);
-}
-
-int PowerDbus::handleBusIo(int fd, std::uint32_t mask, void* data) {
-	static_cast<void>(fd);
-	static_cast<void>(mask);
-	static_cast<PowerDbus*>(data)->dispatch();
-	return 0;
-}
-
-int PowerDbus::handleBusTimer(void* data) {
-	static_cast<PowerDbus*>(data)->dispatch();
-	return 0;
+	watch_.rearm();
 }
 
 namespace {

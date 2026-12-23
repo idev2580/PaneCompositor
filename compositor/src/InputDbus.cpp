@@ -11,7 +11,6 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
-#include <poll.h>
 
 namespace pane {
 
@@ -76,31 +75,19 @@ bool InputDbus::initialize() {
 			serviceName, strerror(-busError));
 		return false;
 	}
-	const int fd = sd_bus_get_fd(bus_);
-	if (fd < 0) {
+	if (!watch_.start(server_.eventLoop(), bus_,
+			[](const char* operation, int error) {
+				wlr_log(WLR_ERROR, "%s stopped watching session bus at %s (%s)",
+					interfaceName, operation, std::strerror(error));
+			})) {
 		return false;
 	}
-	ioSource_ = wl_event_loop_add_fd(server_.eventLoop(), fd,
-		WL_EVENT_READABLE, &InputDbus::handleBusIo, this);
-	timerSource_ = wl_event_loop_add_timer(server_.eventLoop(),
-		&InputDbus::handleBusTimer, this);
-	if (!ioSource_ || !timerSource_) {
-		return false;
-	}
-	dispatch();
 	wlr_log(WLR_INFO, "Exported %s on the session bus", interfaceName);
 	return true;
 }
 
 InputDbus::~InputDbus() {
-	if (ioSource_) {
-		wl_event_source_remove(ioSource_);
-		ioSource_ = nullptr;
-	}
-	if (timerSource_) {
-		wl_event_source_remove(timerSource_);
-		timerSource_ = nullptr;
-	}
+	watch_.stop();
 	if (slot_) {
 		sd_bus_slot_unref(slot_);
 		slot_ = nullptr;
@@ -113,124 +100,66 @@ InputDbus::~InputDbus() {
 }
 
 void InputDbus::emitTapToClickChanged() {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"TapToClickChanged", "") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit TapToClickChanged");
 	}
+	watch_.rearm();
 }
 
 void InputDbus::emitVirtualKeyboardChanged() {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"VirtualKeyboardChanged", "") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit VirtualKeyboardChanged");
 	}
+	watch_.rearm();
 }
 
 void InputDbus::emitOskModeChanged() {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"OskModeChanged", "") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit OskModeChanged");
 	}
+	watch_.rearm();
 }
 
 void InputDbus::emitOskVisibleChanged(bool visible) {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"OskVisibleChanged", "b", visible ? 1 : 0) < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit OskVisibleChanged");
 	}
+	watch_.rearm();
 }
 
 void InputDbus::emitHasPhysicalKeyboardChanged(bool present) {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"HasPhysicalKeyboardChanged", "b", present ? 1 : 0) < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit HasPhysicalKeyboardChanged");
 	}
+	watch_.rearm();
 }
 
 void InputDbus::emitKeyRemapsChanged() {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"KeyRemapsChanged", "") < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit KeyRemapsChanged");
 	}
+	watch_.rearm();
 }
 
 void InputDbus::emitMediaKey(const std::string& action) {
-	if (bus_ &&
-		sd_bus_emit_signal(bus_, objectPath, interfaceName,
+	if (!watch_.active()) return;
+	if (sd_bus_emit_signal(bus_, objectPath, interfaceName,
 			"MediaKey", "s", action.c_str()) < 0) {
 		wlr_log(WLR_ERROR, "Failed to emit MediaKey");
 	}
-}
-
-void InputDbus::dispatch() {
-	process();
-	rearm();
-}
-
-void InputDbus::process() {
-	for (;;) {
-		const int result = sd_bus_process(bus_, nullptr);
-		if (result < 0) {
-			wlr_log(WLR_ERROR, "D-Bus processing failed: %d", result);
-			return;
-		}
-		if (result == 0) {
-			return;
-		}
-	}
-}
-
-void InputDbus::rearm() {
-	const int events = sd_bus_get_events(bus_);
-	if (events < 0) {
-		return;
-	}
-	std::uint32_t mask{};
-	if ((events & POLLIN) != 0) {
-		mask |= WL_EVENT_READABLE;
-	}
-	if ((events & POLLOUT) != 0) {
-		mask |= WL_EVENT_WRITABLE;
-	}
-	if ((events & (POLLHUP | POLLERR)) != 0) {
-		mask |= WL_EVENT_HANGUP | WL_EVENT_ERROR;
-	}
-	if (mask == 0) {
-		mask = WL_EVENT_READABLE;
-	}
-	wl_event_source_fd_update(ioSource_, mask);
-	std::uint64_t timeout{};
-	if (sd_bus_get_timeout(bus_, &timeout) < 0) {
-		timeout = UINT64_MAX;
-	}
-	if (timeout == UINT64_MAX) {
-		wl_event_source_timer_update(timerSource_, 0);
-		return;
-	}
-	const std::uint64_t millis = (timeout + 999) / 1000;
-	const int clamped =
-		millis > static_cast<std::uint64_t>(INT32_MAX) ? INT32_MAX
-		: millis == 0                                            ? 1
-													 : static_cast<int>(millis);
-	wl_event_source_timer_update(timerSource_, clamped);
-}
-
-int InputDbus::handleBusIo(int fd, std::uint32_t mask, void* data) {
-	static_cast<void>(fd);
-	static_cast<void>(mask);
-	static_cast<InputDbus*>(data)->dispatch();
-	return 0;
-}
-
-int InputDbus::handleBusTimer(void* data) {
-	static_cast<InputDbus*>(data)->dispatch();
-	return 0;
+	watch_.rearm();
 }
 
 int InputDbus::methodGetTapToClick(sd_bus_message* message, void* userdata,

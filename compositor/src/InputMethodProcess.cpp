@@ -106,6 +106,7 @@ void InputMethodProcess::stop() noexcept {
 		return;
 	}
 	stopping_ = true;
+	wlr_log(WLR_INFO, "Stopping input method (pid %ld)", static_cast<long>(processId_));
 	::kill(processId_, SIGTERM);
 	constexpr int attempts = 50;
 	constexpr timespec interval{0, 20'000'000};
@@ -119,6 +120,8 @@ void InputMethodProcess::stop() noexcept {
 		while (::nanosleep(&remaining, &remaining) < 0 && errno == EINTR) {
 		}
 	}
+	wlr_log(WLR_ERROR, "Input method pid %ld did not exit after SIGTERM, "
+		"waiting for SIGKILL", static_cast<long>(processId_));
 	::kill(processId_, SIGKILL);
 	while (::waitpid(processId_, nullptr, 0) < 0 && errno == EINTR) {
 	}

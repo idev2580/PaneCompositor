@@ -304,8 +304,10 @@ void XwaylandManager::updateXftDpi() {
 	if (!xwayland_ || !xwayland_->xwm || !xwayland_->display_name) {
 		return;
 	}
+	wlr_log(WLR_INFO, "Connecting to %s to update Xft.dpi", xwayland_->display_name);
 	xcb_connection_t* conn = xcb_connect(xwayland_->display_name, nullptr);
 	if (!conn || xcb_connection_has_error(conn)) {
+		wlr_log(WLR_ERROR, "Could not connect to Xwayland for Xft.dpi");
 		if (conn) xcb_disconnect(conn);
 		return;
 	}
@@ -316,17 +318,23 @@ void XwaylandManager::updateXftDpi() {
 		std::string existing;
 		xcb_get_property_cookie_t cookie = xcb_get_property(conn, 0, root,
 			XCB_ATOM_RESOURCE_MANAGER, XCB_ATOM_STRING, 0, 16384);
+		wlr_log(WLR_INFO, "Waiting for Xwayland RESOURCE_MANAGER reply");
 		xcb_get_property_reply_t* reply =
 			xcb_get_property_reply(conn, cookie, nullptr);
-		if (reply) {
-			const int len = xcb_get_property_value_length(reply);
-			if (len > 0) {
-				existing.assign(
-					static_cast<const char*>(xcb_get_property_value(reply)),
-					static_cast<std::size_t>(len));
-			}
+		if (!reply || reply->bytes_after != 0 ||
+				(reply->type != XCB_ATOM_NONE &&
+					(reply->type != XCB_ATOM_STRING || reply->format != 8))) {
+			wlr_log(WLR_ERROR, "Incomplete Xwayland RESOURCE_MANAGER, keeping Xft.dpi");
 			std::free(reply);
+			xcb_disconnect(conn);
+			return;
 		}
+		const int len = xcb_get_property_value_length(reply);
+		if (len > 0) {
+			existing.assign(static_cast<const char*>(xcb_get_property_value(reply)),
+				static_cast<std::size_t>(len));
+		}
+		std::free(reply);
 		std::string updated;
 		std::size_t pos = 0;
 		while (pos < existing.size()) {
@@ -348,8 +356,11 @@ void XwaylandManager::updateXftDpi() {
 		xcb_change_property(conn, XCB_PROP_MODE_REPLACE, root,
 			XCB_ATOM_RESOURCE_MANAGER, XCB_ATOM_STRING, 8,
 			static_cast<std::uint32_t>(updated.size()), updated.data());
-		xcb_flush(conn);
-		wlr_log(WLR_INFO, "Updated Xwayland Xft.dpi to %d", dpi);
+		if (xcb_flush(conn) > 0) {
+			wlr_log(WLR_INFO, "Sent Xwayland Xft.dpi update to %d", dpi);
+		} else {
+			wlr_log(WLR_ERROR, "Failed to flush Xwayland Xft.dpi update");
+		}
 	}
 	xcb_disconnect(conn);
 }

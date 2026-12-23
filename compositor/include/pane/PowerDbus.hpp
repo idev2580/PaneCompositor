@@ -2,14 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
-#include <cstdint>
-#include <memory>
+#include "pane/DbusWatch.hpp"
 
-struct sd_bus;
-struct sd_bus_message;
-struct sd_bus_error;
-struct sd_bus_slot;
-struct wl_event_source;
+#include <memory>
 
 namespace pane {
 
@@ -37,12 +32,7 @@ public:
 private:
 	explicit PowerDbus(Server& server) noexcept;
 	bool initialize();
-	void dispatch();
-	void rearm();
-	void process();
 
-	static int handleBusIo(int fd, std::uint32_t mask, void* data);
-	static int handleBusTimer(void* data);
 	static int methodGetPowerButtonAction(sd_bus_message* message,
 		void* userdata, sd_bus_error* retError);
 	static int methodSetPowerButtonAction(sd_bus_message* message,
@@ -67,8 +57,7 @@ private:
 	Server& server_;
 	sd_bus* bus_{};
 	sd_bus_slot* slot_{};
-	wl_event_source* ioSource_{};
-	wl_event_source* timerSource_{};
+	DbusWatch watch_;
 };
 
 } // namespace pane
