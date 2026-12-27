@@ -46,6 +46,7 @@ qt_add_qml_module(pane-osk
     NO_IMPORT_SCAN
     QML_FILES
         ui/OskWindow.qml
+        ui/KeyLayout.js
         ui/KeyButton.qml
         ui/Theme.qml
 )

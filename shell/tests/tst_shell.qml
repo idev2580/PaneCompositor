@@ -23,6 +23,9 @@ TestCase {
             favorites = items
             return true
         }
+        function desktopActions(id) { return [{key: "new", name: "New Window"}] }
+        property string action: ""
+        function launchAction(id, key) { action = id + "/" + key; return true }
         function launchId(id) { return launch(0) }
         function toggleFavorite(id) { favorites = favorites.length ? [] : [{appId: id, name: "Terminal", iconName: "utilities-terminal", iconSource: "", favorite: true}] }
         function application(id) { return {appId: id, name: "Terminal", iconName: "utilities-terminal", iconSource: ""} }
@@ -78,6 +81,7 @@ TestCase {
         property var targets: [{screen: null, name: "test", portrait: false, width: 1000}]
         property var configuredBars: []
         property var repositionedBars: []
+        function updateInput(bar) {}
         function configureBar(bar, screen) { configuredBars.push(bar) }
         function repositionBar(bar) { repositionedBars.push(bar) }
         function refresh() { }
@@ -854,6 +858,84 @@ TestCase {
         compare(applications.query, "Terminal")
         search.text = ""
     }
+    function test_desktopActions_data() {
+        return [{tag: "favorites-touch", favorite: true, touch: true},
+                {tag: "favorites-mouse", favorite: true, touch: false},
+                {tag: "all-touch", favorite: false, touch: true},
+                {tag: "all-mouse", favorite: false, touch: false}]
+    }
+    function test_desktopActions(data) {
+        applications.action = ""
+        applications.favorites = [{appId: "first", name: "Terminal", iconName: "", iconSource: "", favorite: true}]
+        shell.launcher.currentTab = data.favorite ? 0 : 1
+        toggleLauncher()
+        const tile = data.favorite ? findChild(findChild(shell.launcher, "favoritesView"), "favoriteTile-first")
+                                   : findChild(shell.launcher, "applicationsList").itemAtIndex(0)
+        if (data.touch) {
+            const touch = touchEvent(tile)
+            touch.press(0, tile).commit()
+            wait(1000)
+            touch.release(0, tile).commit()
+        } else mouseClick(tile, 20, 20, Qt.RightButton)
+        const menu = findChild(tile, "favoriteMenu")
+        tryCompare(menu, "opened", true)
+        compare(menu.itemAt(0).text, "New Window")
+        wait(250)
+        const action = menu.itemAt(0)
+        if (data.touch) {
+            const tap = touchEvent(action)
+            tap.press(0, action).commit()
+            tap.release(0, action).commit()
+        } else mouseClick(action)
+        compare(applications.action, data.favorite ? "first/new" : "terminal.desktop/new")
+        compare(applications.lastLaunchedRow, -1)
+    }
+    function test_fullscreenBar() {
+        const bar = shell.topBar
+        bar.show()
+        waitForRendering(bar.contentItem)
+        windows.windows = [{active: true, fullscreen: true, appId: "test"}]
+        verify(bar.concealed)
+        mouseClick(bar.contentItem, 400, 1)
+        verify(bar.concealed)
+        mouseDrag(bar.contentItem, 400, 1, 0, 24, Qt.LeftButton)
+        verify(!bar.concealed)
+        wait(1800)
+        mouseClick(bar.contentItem, 400, 20)
+        wait(1500)
+        verify(!bar.concealed)
+        tryCompare(bar, "concealed", true, 2000)
+        const touch = touchEvent(bar.contentItem)
+        touch.press(0, bar.contentItem, 400, 1).commit()
+        verify(bar.concealed)
+        touch.move(0, bar.contentItem, 400, 26).commit()
+        touch.release(0, bar.contentItem, 400, 26).commit()
+        verify(!bar.concealed)
+        toggleLauncher()
+        wait(3100)
+        verify(!bar.concealed)
+        toggleControls()
+        wait(3100)
+        verify(!bar.concealed)
+        shell.controls.hide()
+        tryCompare(bar, "concealed", true, 3500)
+        windows.windows = []
+        verify(!bar.concealed)
+    }
+    function test_levelToast() {
+        brightness.brightness = 0.72
+        tryCompare(shell.toast, "visible", true)
+        compare(shell.toast.level, 0.72)
+        wait(900)
+        audio.volume = 0.46
+        compare(shell.toast.level, 0.46)
+        wait(800)
+        verify(shell.toast.visible)
+        tryCompare(shell.toast, "visible", false, 1200)
+        audio.volume = 0.3
+        brightness.brightness = 0.5
+        shell.toast.hide()
+    }
     function test_favoriteContextMenu() {
         shell.launcher.currentTab = 1
         toggleLauncher()
@@ -1360,13 +1442,13 @@ TestCase {
         const darkPanelBg = Theme.panelBackground.toString()
         const controlSheet = findChild(shell.controls, "controlSheet")
         const separator = findChild(shell.controls, "notificationSeparator")
-        verify(Qt.colorEqual(shell.topBar.color, darkBackground))
+        verify(Qt.colorEqual(findChild(shell.topBar, "barBackground").color, darkBackground))
         verify(Qt.colorEqual(controlSheet.color, Theme.panelBackground))
         verify(Qt.colorEqual(separator.color, Theme.border))
         shellSettings.colorScheme = "light"
         verify(!Theme.dark)
         verify(!Qt.colorEqual(Theme.background, darkBackground))
-        verify(Qt.colorEqual(shell.topBar.color, Theme.background))
+        verify(Qt.colorEqual(findChild(shell.topBar, "barBackground").color, Theme.background))
         verify(Qt.colorEqual(controlSheet.color, Theme.panelBackground))
         verify(controlSheet.color.toString() !== darkPanelBg)
         verify(Qt.colorEqual(separator.color, Theme.border))
@@ -1374,7 +1456,7 @@ TestCase {
         verify(Qt.colorEqual(shell.controls.palette.dark, Theme.accent))
         shellSettings.colorScheme = "dark"
         verify(Theme.dark)
-        verify(Qt.colorEqual(shell.topBar.color, darkBackground))
+        verify(Qt.colorEqual(findChild(shell.topBar, "barBackground").color, darkBackground))
         verify(Qt.colorEqual(controlSheet.color, Theme.panelBackground))
         compare(controlSheet.color.toString(), darkPanelBg)
         // The main colour (purple by default) can be switched to blue.
@@ -1394,9 +1476,9 @@ TestCase {
         verify(reveal.progress < 1)
         const sheetColor = findChild(shell.launcher, "launcherSheet").color
         compare(sheetColor, Theme.launcherBackground)
-        compare(sheetColor.r, shell.topBar.color.r)
-        compare(sheetColor.g, shell.topBar.color.g)
-        compare(sheetColor.b, shell.topBar.color.b)
+        compare(sheetColor.r, findChild(shell.topBar, "barBackground").color.r)
+        compare(sheetColor.g, findChild(shell.topBar, "barBackground").color.g)
+        compare(sheetColor.b, findChild(shell.topBar, "barBackground").color.b)
         verify(sheetColor.a > 0.5 && sheetColor.a < 1)
         wait(40)
         verify(reveal.progress > 0 && reveal.progress < 1)

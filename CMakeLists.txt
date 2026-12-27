@@ -61,6 +61,8 @@ endif()
 
 if(PANE_INSTALL_SESSION)
     set(PANE_INSTALL_FULL_BINDIR "${CMAKE_INSTALL_FULL_BINDIR}")
+    set(PANE_SESSION_DATADIR "${CMAKE_INSTALL_FULL_DATADIR}")
+    set(PANE_SESSION_MENU_ROOT "${PANE_SESSION_DATADIR}/pane/xdg")
     set(PANE_SESSION_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/pane-session")
     set(PANE_COMPOSITOR_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/pane-compositor")
     set(PANE_SETTINGS_DAEMON_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/pane-settings-daemon")
@@ -91,6 +93,13 @@ if(PANE_INSTALL_SESSION)
         DESTINATION "${PANE_WAYLAND_SESSIONS_DIR}")
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/xdg-desktop-portal/pane-portals.conf"
         DESTINATION "${PANE_PORTAL_DATA_DIR}")
+    install(FILES packaging/pane-mimeapps.list DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    install(FILES packaging/applications.menu DESTINATION "${CMAKE_INSTALL_DATADIR}/pane/xdg/menus")
+    if(BUILD_TESTING)
+        add_test(NAME pane-session-environment COMMAND sh
+            "${CMAKE_CURRENT_SOURCE_DIR}/packaging/tests/SessionEnvironmentTest.sh"
+            "${CMAKE_CURRENT_SOURCE_DIR}/packaging")
+    endif()
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/xdg-desktop-portal/portals/pane.portal"
         DESTINATION "${PANE_PORTAL_DATA_DIR}/portals")
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/packaging/org.freedesktop.impl.portal.desktop.pane.service"

@@ -10,7 +10,43 @@ Rectangle {
     id: root
     required property var controller
     readonly property bool pinMode: controller.mode === "pin"
-    color: "#181a20"
+    readonly property var wallpaper: controller.status.wallpaper
+    readonly property int battery: controller.status.battery
+    color: wallpaper.Color || "#17122b"
+    focus: true
+
+    Image {
+        objectName: "lockWallpaper"
+        anchors.fill: parent
+        source: root.wallpaper.Type === "image" ? root.wallpaper.Path || "" : ""
+        asynchronous: true
+        clip: true
+        fillMode: {
+            switch (root.wallpaper.Fit) {
+            case "contain": return Image.PreserveAspectFit
+            case "stretch": return Image.Stretch
+            case "center": return Image.Pad
+            case "tile": return Image.Tile
+            default: return Image.PreserveAspectCrop
+            }
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        color: "#66000000"
+    }
+    Label {
+        objectName: "lockBattery"
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 16
+        visible: root.battery >= 0
+        text: root.battery + "%"
+        color: "white"
+        font.pixelSize: 17
+        padding: 8
+        background: Rectangle { radius: 10; color: "#9924465f" }
+    }
 
     property date now: new Date()
     Timer {
@@ -20,24 +56,40 @@ Rectangle {
         onTriggered: root.now = new Date()
     }
 
+    // Only this window owns the input. A non-editable label has no
+    // clipboard, undo history, selection or input method connection.
+    property string secret: ""
+    function append(value) {
+        if (controller.busy || !value || /[\x00-\x1f\x7f]/.test(value)) return
+        if (pinMode && (!/^[0-9]+$/.test(value) || secret.length + value.length > 32)) return
+        secret += value
+    }
+    function erase() {
+        if (controller.busy) return
+        secret = secret.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]$|.$/, "")
+    }
+    function reset() {
+        secret = ""
+        passwordPad.reset()
+    }
     function submit() {
-        if (field.text.length > 0) {
-            root.controller.submit(field.text)
-        }
+        if (!controller.busy && secret.length) controller.submit(secret)
+    }
+    Keys.onPressed: event => {
+        event.accepted = true
+        if (event.key === Qt.Key_Escape) reset()
+        else if (event.key === Qt.Key_Backspace) erase()
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) submit()
+        else if (!(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) append(event.text)
     }
 
     Connections {
         target: root.controller
-        function onAttemptChanged() { field.clear() }
-        function onModeChanged() {
-            field.clear()
-            showPassword.checked = false
-        }
+        function onAttemptChanged() { root.reset() }
+        function onBusyChanged() { if (root.controller.busy) root.reset() }
+        function onModeChanged() { root.reset() }
     }
 
-    // Space above the mode switch. On short screens the whole column is
-    // scaled down to fit, but not below 0.85 (keys stay usable); on a
-    // window under about 600 px it can then reach the switch.
     readonly property real available: height - (modeSwitch.visible
         ? modeSwitch.height + modeSwitch.anchors.bottomMargin + 12 : 12)
 
@@ -45,8 +97,7 @@ Rectangle {
         id: column
         anchors.horizontalCenter: parent.horizontalCenter
         transformOrigin: Item.Top
-        // Not below 0.85, so 52 px keys stay at 44 px or more.
-        scale: Math.min(1, Math.max(0.85, (root.available - 12) / implicitHeight))
+        scale: Math.min(1, (root.available - 12) / implicitHeight, (root.width - 12) / implicitWidth)
         y: Math.max(6, (root.available - implicitHeight * scale) / 2)
         spacing: 0
 
@@ -55,7 +106,7 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             text: Qt.formatDateTime(root.now, "HH:mm")
             color: "#ffffff"
-            font.pixelSize: 80
+            font.pixelSize: root.height < 760 ? 44 : 80
             font.weight: Font.Light
         }
         Label {
@@ -69,6 +120,7 @@ Rectangle {
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 28
+            visible: root.height >= 760
             width: 76
             height: 76
             radius: 38
@@ -108,41 +160,30 @@ Rectangle {
                 anchors.leftMargin: 8
                 anchors.rightMargin: 4
                 spacing: 2
-                TextField {
-                    id: field
+                Text {
                     objectName: "lockField"
                     Layout.fillWidth: true
-                    focus: true
-                    enabled: !root.controller.busy
-                    echoMode: root.pinMode || !showPassword.checked
-                        ? TextInput.Password : TextInput.Normal
-                    passwordCharacter: "\u25cf"
-                    inputMethodHints: root.pinMode
-                        ? Qt.ImhDigitsOnly | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                        : Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                    validator: RegularExpressionValidator {
-                        regularExpression: root.pinMode ? /[0-9]{0,32}/ : /.*/
-                    }
-                    horizontalAlignment: root.pinMode ? TextInput.AlignHCenter : TextInput.AlignLeft
-                    placeholderText: root.pinMode ? qsTr("PIN") : qsTr("Password")
-                    placeholderTextColor: "#bed6e7"
-                    color: "#ffffff"
-                    font.pixelSize: root.pinMode && text.length > 0 ? 22 : 16
+                    Layout.minimumWidth: 0
+                    textFormat: Text.PlainText
+                    elide: Text.ElideLeft
+                    text: !root.secret.length ? (root.pinMode ? qsTr("PIN") : qsTr("Password"))
+                        : showPassword.pressed && !root.pinMode ? root.secret
+                        : "\u25cf".repeat(root.secret.length)
+                    horizontalAlignment: root.pinMode ? Text.AlignHCenter : Text.AlignLeft
+                    color: root.secret.length ? "white" : "#bed6e7"
+                    font.pixelSize: root.pinMode && root.secret.length ? 22 : 16
                     font.letterSpacing: root.pinMode ? 6 : 0
-                    background: null
-                    onAccepted: root.submit()
-                    Keys.onEscapePressed: clear()
                 }
                 IconKey {
                     id: showPassword
                     objectName: "lockShowPassword"
                     visible: !root.pinMode
-                    checkable: true
+                    enabled: !root.controller.busy
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 44
                     fill: "transparent"
                     fillDown: "#2d5878"
-                    iconSource: checked ? Qt.resolvedUrl("icons/view-hidden.svg")
+                    iconSource: pressed ? Qt.resolvedUrl("icons/view-hidden.svg")
                                         : Qt.resolvedUrl("icons/view-visible.svg")
                     iconSize: 22
                 }
@@ -150,7 +191,7 @@ Rectangle {
                     objectName: "lockSubmit"
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 44
-                    enabled: !root.controller.busy && field.text.length > 0
+                    enabled: !root.controller.busy && root.secret.length > 0
                     fill: "#b0e1ff"
                     fillDown: "#d8ebfa"
                     iconSource: Qt.resolvedUrl("icons/go-next.svg")
@@ -173,14 +214,20 @@ Rectangle {
             Layout.topMargin: 4
             visible: root.pinMode
             enabled: !root.controller.busy
-            onDigitPressed: function(digit) {
-                if (field.text.length < 32) field.insert(field.length, digit)
-                field.forceActiveFocus()
-            }
-            onBackspacePressed: {
-                field.remove(field.length - 1, field.length)
-                field.forceActiveFocus()
-            }
+            onDigitPressed: digit => root.append(digit)
+            onBackspacePressed: root.erase()
+        }
+        PasswordPad {
+            id: passwordPad
+            objectName: "lockPasswordPad"
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: Math.min(620, root.width - 20)
+            Layout.topMargin: 6
+            visible: !root.pinMode
+            enabled: !root.controller.busy
+            onTyped: character => root.append(character)
+            onErase: root.erase()
+            onSubmit: root.submit()
         }
     }
 
@@ -204,7 +251,7 @@ Rectangle {
         text: root.pinMode ? qsTr("Use password") : qsTr("Use PIN")
         onClicked: {
             root.controller.setMode(root.pinMode ? "password" : "pin")
-            field.forceActiveFocus()
+            root.forceActiveFocus()
         }
     }
 }

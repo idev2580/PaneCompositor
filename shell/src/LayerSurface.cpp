@@ -56,6 +56,14 @@ void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position
         return;
     }
     layer->setLayer(Layer::LayerOverlay);
+    if (role == Role::Toast) {
+        layer->setScope(QStringLiteral("pane-level-toast"));
+        layer->setExclusiveZone(-1);
+        layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
+        layer->setAnchors(Layer::Anchors{});
+        layer->setDesiredSize(window.size());
+        return;
+    }
     layer->setExclusiveZone(0);
     layer->setKeyboardInteractivity(Layer::KeyboardInteractivityOnDemand);
     layer->setMargins(edgeMargins(position, barHeight));

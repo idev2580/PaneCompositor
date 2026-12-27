@@ -207,6 +207,36 @@ QVariantMap ApplicationModel::application(const QString& id) const {
     return {{"appId", id}, {"name", id.isEmpty() ? tr("Application") : id},
         {"iconName", "application-x-executable"}, {"iconSource", ""}};
 }
+QVariantList ApplicationModel::desktopActions(const QString& id) const {
+    QVariantList result;
+    for (const auto& entry : entries_) {
+        if (entry.id != id || !G_IS_DESKTOP_APP_INFO(entry.app.get())) continue;
+        auto* info = G_DESKTOP_APP_INFO(entry.app.get());
+        for (auto actions = g_desktop_app_info_list_actions(info); *actions; ++actions) {
+            auto* name = g_desktop_app_info_get_action_name(info, *actions);
+            result.append(QVariantMap{{"key", QString::fromUtf8(*actions)}, {"name", QString::fromUtf8(name)}});
+            g_free(name);
+        }
+        break;
+    }
+    return result;
+}
+
+bool ApplicationModel::launchAction(const QString& id, const QString& action) {
+    for (const auto& entry : entries_) {
+        if (entry.id != id || !G_IS_DESKTOP_APP_INFO(entry.app.get())) continue;
+        auto* info = G_DESKTOP_APP_INFO(entry.app.get());
+        for (auto actions = g_desktop_app_info_list_actions(info); *actions; ++actions) {
+            if (QString::fromUtf8(*actions) != action) continue;
+            g_desktop_app_info_launch_action(info, *actions, nullptr);
+            error_.clear();
+            Q_EMIT errorChanged();
+            return true;
+        }
+    }
+    return false;
+}
+
 bool ApplicationModel::launchId(const QString& id) {
     for (const auto& entry : entries_) if (entry.id == id) return launchEntry(entry);
     return false;

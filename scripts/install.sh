@@ -130,6 +130,8 @@ render_template() {
     local dst="$2"
     sed \
         -e "s|@PANE_INSTALL_FULL_BINDIR@|${BINDIR}|g" \
+        -e "s|@PANE_SESSION_DATADIR@|${APPLICATIONS_DIR%/applications}|g" \
+        -e "s|@PANE_SESSION_MENU_ROOT@|${PREFIX}/share/pane/xdg|g" \
         -e "s|@PANE_SESSION_EXEC@|${BINDIR}/pane-session|g" \
         -e "s|@PANE_COMPOSITOR_EXEC@|${BINDIR}/pane-compositor|g" \
         -e "s|@PANE_SETTINGS_DAEMON_EXEC@|${BINDIR}/pane-settings-daemon|g" \
@@ -162,6 +164,8 @@ ${SUDO} install -Dm 0644 "${TMPDIR}/pane-compositor.desktop" \
     "${DESTDIR_PREFIX}${WAYLAND_SESSIONS_DIR}/pane-compositor.desktop"
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/pane-settings.desktop" \
     "${DESTDIR_PREFIX}${APPLICATIONS_DIR}/pane-settings.desktop"
+${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/applications.menu" \
+    "${DESTDIR_PREFIX}${PREFIX}/share/pane/xdg/menus/applications.menu"
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/pane-mimeapps.list" \
     "${DESTDIR_PREFIX}${APPLICATIONS_DIR}/pane-mimeapps.list"
 ${SUDO} install -Dm 0644 "${REPO_ROOT}/packaging/xdg-desktop-portal/pane-portals.conf" \

@@ -13,18 +13,32 @@ esac
 
 export PATH="${PANE_BINDIR}/pane-compat:$PATH"
 
-case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
-    *":/usr/local/share:"*)
-        export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-        ;;
-    *)
-        export XDG_DATA_DIRS="/usr/local/share:${XDG_DATA_DIRS:-/usr/share}"
-        ;;
-esac
+# Keep custom locations first, then make the installed desktop files,
+# distribution MIME database and application handlers discoverable.
+for dir in "@PANE_SESSION_DATADIR@" /usr/local/share /usr/share; do
+    case ":${XDG_DATA_DIRS:-}:" in
+        *":$dir:"*) ;;
+        *) XDG_DATA_DIRS="${XDG_DATA_DIRS:+$XDG_DATA_DIRS:}$dir" ;;
+    esac
+done
+export XDG_DATA_DIRS
 
+# The display manager may have inherited another session's desktop/menu.
+# Use the unprefixed XDG menu. User and distribution menus take precedence.
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=Pane
 export XDG_SESSION_DESKTOP=Pane
+export XDG_MENU_PREFIX=""
+export DESKTOP_SESSION=pane-compositor
+# xdg-utils falls back to KDE_FULL_SESSION for unfamiliar desktop names.
+unset KDE_FULL_SESSION KDE_SESSION_VERSION
+menu_root="@PANE_SESSION_MENU_ROOT@"
+XDG_CONFIG_DIRS=${XDG_CONFIG_DIRS:-/etc/xdg}
+case ":$XDG_CONFIG_DIRS:" in
+    *":$menu_root:"*) ;;
+    *) XDG_CONFIG_DIRS="$XDG_CONFIG_DIRS:$menu_root" ;;
+esac
+export XDG_CONFIG_DIRS
 export GDK_BACKEND="${GDK_BACKEND:-wayland}"
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
 export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
@@ -80,7 +94,8 @@ systemctl --user stop pane-session.target || echo "pane-session: target stop fai
 # Only clean up if Pane still owns the activation environment.
 if systemctl --user show-environment | grep -qx 'XDG_CURRENT_DESKTOP=Pane'; then
     systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE \
-        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP QT_LINUX_ACCESSIBILITY_ALWAYS_ON \
+        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION XDG_MENU_PREFIX \
+        KDE_FULL_SESSION KDE_SESSION_VERSION QT_LINUX_ACCESSIBILITY_ALWAYS_ON \
         QT_ACCESSIBILITY ACCESSIBILITY_ENABLED GTK_A11Y ||
         echo "pane-session: could not clear activation environment" >&2
 fi

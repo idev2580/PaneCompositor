@@ -7,7 +7,60 @@ import QtQuick.Layouts
 PanelWindow {
     id: bar
     title: qsTr("Pane Shell Top Bar")
-    color: shellBackground
+    property bool panelOpen: false
+    readonly property bool autoHide: {
+        if (!positionTop) return false
+        const active = windows.windows.find(w => w.active && !w.minimized)
+        return active ? !!active.fullscreen : windows.windows.some(w => w.fullscreen && !w.minimized)
+    }
+    readonly property bool concealed: autoHide && !panelOpen && !expiry.running
+    // Request an alpha buffer before the Wayland surface is created.
+    color: "transparent"
+    Rectangle {
+        objectName: "barBackground"
+        anchors.fill: parent
+        color: bar.shellBackground
+        visible: !bar.concealed
+    }
+    onAutoHideChanged: expiry.stop()
+    onPanelOpenChanged: { if (autoHide) expiry.restart() }
+    Timer {
+        id: expiry
+        interval: 3000
+    }
+    Item {
+        anchors.fill: parent
+        z: 10
+        enabled: bar.autoHide
+        PointHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.TouchScreen
+            acceptedButtons: Qt.LeftButton
+            onPointChanged: {
+                if (active && (!bar.concealed || point.position.y - point.pressPosition.y >= 8))
+                    expiry.restart()
+            }
+            onActiveChanged: { if (!bar.concealed && bar.autoHide) expiry.restart() }
+        }
+        HoverHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            property point previous
+            onPointChanged: {
+                const current = point.position
+                if (hovered && bar.autoHide && !bar.concealed && current !== previous) expiry.restart()
+                previous = current
+            }
+        }
+        PointHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            acceptedButtons: Qt.RightButton | Qt.MiddleButton
+            onActiveChanged: { if (bar.autoHide && !bar.concealed) expiry.restart() }
+        }
+        WheelHandler {
+            enabled: !bar.concealed
+            blocking: false
+            onWheel: expiry.restart()
+        }
+    }
     required property var applications
     required property var windows
     // State shown in the status button: NetworkControl, BluetoothControl,
@@ -49,6 +102,7 @@ PanelWindow {
     // Apps and the taskbar on the left, up to the clock.
     RowLayout {
         objectName: "barLeftGroup"
+        visible: !bar.concealed
         anchors.left: parent.left
         anchors.right: clock.left
         anchors.top: parent.top
@@ -94,10 +148,12 @@ PanelWindow {
     // In the middle of the bar in both landscape and portrait (D50).
     ClockWidget {
         id: clock
+        visible: !bar.concealed
         anchors.centerIn: parent
     }
     RowLayout {
         id: barRightGroup
+        visible: !bar.concealed
         objectName: "barRightGroup"
         anchors.right: parent.right
         anchors.top: parent.top
@@ -193,6 +249,7 @@ PanelWindow {
     // washing the whole bar out with its border colour.
     Rectangle {
         objectName: "barEdgeLine"
+        visible: !bar.concealed
         y: bar.positionTop ? bar.height - height : 0
         width: parent.width
         height: 1

@@ -73,6 +73,10 @@ QtObject {
         delegate: TopBar {
             required property var modelData
             height: shell.barHeight
+            panelOpen: !!(shell.launcher?.visible || shell.controls?.visible ||
+                          shell.tasks?.visible || shell.portalPanel?.visible)
+            onConcealedChanged: shell.barScreens.updateInput(this)
+            onWidthChanged: { if (concealed) shell.barScreens.updateInput(this) }
             applications: shell.applications
             windows: shell.windows
             network: shell.network
@@ -90,6 +94,17 @@ QtObject {
             onWindowsRequested: function(appId) { shell.requestTasks(appId) }
         }
         onObjectAdded: function(index, object) { shell.barScreens.configureBar(object, model[index].screen) }
+    }
+    property LevelToast toast: LevelToast {}
+    property Connections volumeWatcher: Connections {
+        target: shell.audio
+        function onVolumeChanged() {
+            shell.toast.display(shell.audio.muted ? qsTr("Muted") : qsTr("Volume"), shell.audio.volume)
+        }
+    }
+    property Connections brightnessWatcher: Connections {
+        target: shell.brightness
+        function onBrightnessChanged() { shell.toast.display(qsTr("Brightness"), shell.brightness.brightness) }
     }
     property WindowList tasks: WindowList {
         applications: shell.applications

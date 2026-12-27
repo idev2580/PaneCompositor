@@ -8,7 +8,7 @@ find_package(PkgConfig REQUIRED)
 # WaylandClientPrivate: QtWaylandClient's shell integration API, the way
 # LayerShellQt attaches its own Wayland role to a Qt window.
 # 6.9: QWaylandWindow::updateExposure (used by the lock surface).
-find_package(Qt6 6.9 REQUIRED COMPONENTS Quick QuickControls2 WaylandClient)
+find_package(Qt6 6.9 REQUIRED COMPONENTS DBus Quick QuickControls2 WaylandClient)
 find_package(Qt6 6.8 REQUIRED COMPONENTS WaylandClientPrivate GuiPrivate)
 pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
 pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
@@ -38,6 +38,8 @@ qt_add_executable(pane-lockscreen
     src/SessionLockIntegration.cpp
     src/SessionLockSurface.cpp
     src/LockController.cpp
+    src/LockStatus.cpp
+    include/pane/lockscreen/LockStatus.hpp
     src/LockWindows.cpp
     include/pane/lockscreen/SessionLockIntegration.hpp
     include/pane/lockscreen/SessionLockSurface.hpp
@@ -54,6 +56,8 @@ qt_add_qml_module(pane-lockscreen
     QML_FILES
         ui/LockScreen.qml
         ui/PinPad.qml
+        ui/PasswordPad.qml
+        ui/KeyLayout.js
         ui/PadKey.qml
         ui/IconKey.qml
     RESOURCES
@@ -69,7 +73,7 @@ set_target_properties(pane-lockscreen PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(pane-lockscreen PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 target_compile_definitions(pane-lockscreen PRIVATE QT_NO_KEYWORDS)
 target_link_libraries(pane-lockscreen PRIVATE pane-lockscreen-auth
-    Qt6::Quick Qt6::QuickControls2 Qt6::WaylandClient
+    Qt6::DBus Qt6::Quick Qt6::QuickControls2 Qt6::WaylandClient
     Qt6::WaylandClientPrivate Qt6::GuiPrivate)
 install(TARGETS pane-lockscreen RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES pam/pane-lockscreen DESTINATION ${PANE_PAM_DIR})
@@ -83,4 +87,28 @@ if(BUILD_TESTING)
     target_compile_options(pane-lockscreen-pin-hash-test PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
     target_link_libraries(pane-lockscreen-pin-hash-test PRIVATE pane-lockscreen-auth Qt6::Test)
     add_test(NAME pane-lockscreen-pin-hash COMMAND pane-lockscreen-pin-hash-test)
+
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    add_executable(pane-lockscreen-ui-test
+        tests/LockScreenTest.cpp
+        src/LockController.cpp
+        src/LockStatus.cpp
+        include/pane/lockscreen/LockController.hpp
+        include/pane/lockscreen/LockStatus.hpp
+    )
+    target_link_libraries(pane-lockscreen-ui-test PRIVATE
+        pane-lockscreen-auth Qt6::Test Qt6::Quick Qt6::DBus)
+    add_test(NAME pane-lockscreen-ui
+        COMMAND pane-lockscreen-ui-test)
+    if(DBUS_RUN_SESSION)
+        add_test(NAME pane-lockscreen-settings
+            COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:pane-lockscreen-ui-test>)
+        set_tests_properties(pane-lockscreen-settings PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            SKIP_REGULAR_EXPRESSION "Failed to bind socket .*Operation not permitted"
+            ENVIRONMENT "LOCK_TEST_BUS=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic")
+    endif()
+    set_tests_properties(pane-lockscreen-ui PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        ENVIRONMENT "LOCK_TEST_BUS=0;DBUS_SESSION_BUS_ADDRESS=disabled:;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic")
 endif()

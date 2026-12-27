@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
+#include "pane/lockscreen/LockStatus.hpp"
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -14,6 +15,7 @@ namespace pane::lockscreen {
 // without a PIN only the password mode exists (answer 3).
 class LockController final : public QObject {
 	Q_OBJECT
+	Q_PROPERTY(LockStatus* status READ status CONSTANT)
 	Q_PROPERTY(QString userName READ userName CONSTANT)
 	Q_PROPERTY(QUrl userIcon READ userIcon CONSTANT)
 	Q_PROPERTY(bool pinAvailable READ pinAvailable NOTIFY pinAvailableChanged)
@@ -24,6 +26,7 @@ class LockController final : public QObject {
 
 public:
 	explicit LockController(QObject* parent = nullptr);
+	LockStatus* status() { return &status_; }
 
 	[[nodiscard]] QString userName() const;
 	[[nodiscard]] QUrl userIcon() const;
@@ -51,6 +54,7 @@ private:
 	void finishCheck(bool accepted);
 	void setError(const QString& error);
 
+	LockStatus status_{this};
 	bool pinAvailable_{false};
 	QString mode_;
 	bool busy_{false};

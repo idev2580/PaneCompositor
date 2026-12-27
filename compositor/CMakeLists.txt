@@ -384,6 +384,13 @@ if(BUILD_TESTING)
     find_program(DBUS_RUN_SESSION dbus-run-session)
     find_program(BUSCTL busctl)
     if(DBUS_RUN_SESSION AND BUSCTL)
+        find_program(DBUS_SEND dbus-send)
+        find_program(DBUS_UPDATE_ENV dbus-update-activation-environment)
+        if(DBUS_SEND AND DBUS_UPDATE_ENV)
+            add_test(NAME pane-session-activation COMMAND sh
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/SessionActivationTest.sh"
+                $<TARGET_FILE:pane-compositor>)
+        endif()
         add_test(NAME pane-session-logout
             COMMAND "${DBUS_RUN_SESSION}" -- sh
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/SessionLogoutTest.sh"

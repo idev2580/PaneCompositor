@@ -28,6 +28,8 @@ public:
     QString error() const { return error_; }
     void setQuery(const QString& query);
     Q_INVOKABLE bool launch(int row);
+    Q_INVOKABLE QVariantList desktopActions(const QString& id) const;
+    Q_INVOKABLE bool launchAction(const QString& id, const QString& action);
     Q_INVOKABLE bool launchId(const QString& id);
     Q_INVOKABLE void toggleFavorite(const QString& id);
     Q_INVOKABLE bool moveFavorite(const QString& id, const QString& targetId);

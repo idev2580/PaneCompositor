@@ -46,7 +46,7 @@ set_source_files_properties(ui/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(pane-shell
     URI PaneShell
     NO_IMPORT_SCAN
-    QML_FILES ui/Main.qml ui/DesktopBackground.qml ui/TopBar.qml ui/ClockWidget.qml
+    QML_FILES ui/Main.qml ui/LevelToast.qml ui/DesktopBackground.qml ui/TopBar.qml ui/ClockWidget.qml
               ui/LauncherPanel.qml ui/ControlPanel.qml ui/ControlPanelReveal.qml ui/ConnectivityTile.qml ui/PanelWindow.qml
               ui/Taskbar.qml ui/WindowList.qml ui/WindowListEntry.qml ui/LauncherHeader.qml
               ui/AppTile.qml ui/FavoritesView.qml ui/AllAppsView.qml

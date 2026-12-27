@@ -28,6 +28,7 @@ public:
     // the fallback. The result is always valid for non-empty names.
     static int primaryIndex(const QStringList& screenNames, const QString& compositorPrimary, int qtPrimary);
     Q_INVOKABLE void configureBar(QObject* bar, QObject* screen);
+    Q_INVOKABLE void updateInput(QObject* bar);
     Q_INVOKABLE void repositionBar(QObject* bar);
     Q_INVOKABLE void refresh();
 Q_SIGNALS:

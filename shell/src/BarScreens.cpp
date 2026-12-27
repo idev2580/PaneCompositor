@@ -76,7 +76,15 @@ void BarScreens::configureBar(QObject* bar, QObject* screen) {
     const int height = std::max(1, window->property("height").toInt());
     LayerSurface::configure(*window, LayerSurface::Role::TopBar, height,
         LayerSurface::positionFromString(settings_->barPosition()), target);
+    updateInput(bar);
     window->show();
+}
+void BarScreens::updateInput(QObject* bar) {
+    auto* window = qobject_cast<QWindow*>(bar);
+    if (!window) return;
+    // Keep layer geometry stable. Only the reveal strip receives input.
+    window->setMask(bar->property("concealed").toBool()
+        ? QRegion(0, 0, window->width(), 5) : QRegion{});
 }
 void BarScreens::repositionBar(QObject* bar) {
     auto* window = qobject_cast<QWindow*>(bar);

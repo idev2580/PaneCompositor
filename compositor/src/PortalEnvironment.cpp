@@ -60,6 +60,13 @@ void PortalEnvironment::configure(bool hasSession) {
 	::unsetenv("PANE_SESSION_LAUNCHER");
 	::setenv("XDG_SESSION_TYPE", "wayland", 1);
 	const char* desktop = std::getenv("XDG_CURRENT_DESKTOP");
+	if (hasSession) {
+		::setenv("XDG_SESSION_DESKTOP", "Pane", 1);
+		::setenv("DESKTOP_SESSION", "pane-compositor", 1);
+		::setenv("XDG_MENU_PREFIX", "", 1);
+		::unsetenv("KDE_FULL_SESSION");
+		::unsetenv("KDE_SESSION_VERSION");
+	}
 	if (hasSession || !desktop || *desktop == '\0') {
 		::setenv("XDG_CURRENT_DESKTOP", "Pane", 1);
 	}
@@ -72,8 +79,18 @@ void PortalEnvironment::configure(bool hasSession) {
 		"XDG_CURRENT_DESKTOP",
 		"XDG_SESSION_TYPE",
 	};
+	std::vector<std::string> missing;
+	for (const char* name : {"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CONFIG_DIRS",
+			"XDG_DATA_DIRS", "XDG_MENU_PREFIX", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION",
+			"KDE_FULL_SESSION", "KDE_SESSION_VERSION"}) {
+		if (std::getenv(name)) {
+			vars.emplace_back(name);
+		} else {
+			missing.emplace_back(name);
+		}
+	}
 	if (managed) {
-		vars.insert(vars.end(), {"XDG_SESSION_DESKTOP", "QT_LINUX_ACCESSIBILITY_ALWAYS_ON",
+		vars.insert(vars.end(), {"QT_LINUX_ACCESSIBILITY_ALWAYS_ON",
 			"QT_ACCESSIBILITY", "ACCESSIBILITY_ENABLED", "GTK_A11Y"});
 	}
 	if (const char* display = std::getenv("DISPLAY"); display && *display) {
@@ -85,7 +102,19 @@ void PortalEnvironment::configure(bool hasSession) {
 		"--systemd",
 	};
 	dbusCmd.insert(dbusCmd.end(), vars.begin(), vars.end());
+	// D-Bus cannot unset old activation variables. An empty value clears
+	// KDE detection and selects the XDG defaults for absent base paths.
+	for (const auto& name : missing) {
+		dbusCmd.push_back(name + "=");
+	}
 	if (!runHelper(dbusCmd)) {
+		if (!missing.empty()) {
+			std::vector<std::string> unsetCmd = {"systemctl", "--user", "unset-environment"};
+			unsetCmd.insert(unsetCmd.end(), missing.begin(), missing.end());
+			if (!runHelper(unsetCmd)) {
+				wlr_log(WLR_ERROR, "Failed to clear previous session variables");
+			}
+		}
 		std::vector<std::string> systemdCmd = {
 			"systemctl", "--user", "import-environment",
 		};

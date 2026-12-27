@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include <linux/input-event-codes.h>
 #include <ctime>
@@ -299,8 +300,13 @@ void Cursor::processMotion(std::uint32_t timeMsec) {
 	XwaylandManager* xwayland = server_.xwayland();
 	double ox = 0.0;
 	double oy = 0.0;
-	if (held && seat->pointer_state.button_count > 0 && xwayland &&
-			xwayland->isXwaylandSurface(held) &&
+	// A drag starting on the hidden TopBar leaves its five-pixel input
+	// region before the shell can recognize the downward gesture.
+	const auto* layer = held && seat->pointer_state.button_count > 0
+		? wlr_layer_surface_v1_try_from_wlr_surface(held) : nullptr;
+	const bool bar = layer && layer->namespace_ && std::string_view{layer->namespace_} == "pane-top-bar";
+	if (held && seat->pointer_state.button_count > 0 &&
+			(bar || (xwayland && xwayland->isXwaylandSurface(held))) &&
 			sceneSurfaceOrigin(server_.scene()->tree.node, held, ox, oy)) {
 		const double scale = server_.surfaceInputScale(held);
 		wlr_seat_pointer_notify_motion(seat, timeMsec,

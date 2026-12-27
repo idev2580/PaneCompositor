@@ -43,9 +43,25 @@ Button {
         onLongPressed: { tile.held = true; if (!tile.reorderable) favoriteMenu.open() }
         onTapped: function(eventPoint, button) { if (button === Qt.RightButton) favoriteMenu.open() }
     }
+    function openMenu() { favoriteMenu.open() }
     Menu {
         id: favoriteMenu
+        property bool populated: false
+        onAboutToShow: populated = true
         objectName: "favoriteMenu"
+        Instantiator {
+            active: favoriteMenu.populated
+            model: active ? tile.applications.desktopActions(tile.app.appId) : []
+            delegate: MenuItem {
+                required property var modelData
+                text: modelData.name
+                onTriggered: {
+                    if (tile.applications.launchAction(tile.app.appId, modelData.key)) tile.launched()
+                }
+            }
+            onObjectAdded: (index, item) => favoriteMenu.insertItem(index, item)
+            onObjectRemoved: (index, item) => favoriteMenu.removeItem(item)
+        }
         MenuItem {
             objectName: "favoriteAction"
             text: tile.app.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")

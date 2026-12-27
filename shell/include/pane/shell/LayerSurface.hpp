@@ -10,7 +10,7 @@ namespace pane::shell {
 // reposition(); the output cannot, so screens are fixed at configure time.
 class LayerSurface final {
 public:
-    enum class Role { TopBar, Launcher, Controls, Tasks, Background };
+    enum class Role { TopBar, Launcher, Controls, Tasks, Background, Toast };
     enum class Position { Top, Bottom };
     static Position positionFromString(const QString& position);
     static void configure(QWindow& window, Role role, int barHeight,

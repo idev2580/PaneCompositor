@@ -109,9 +109,11 @@ bool InputMethodRelay::isOwnVirtualKeyboard(
 		wl_resource_get_client(inputMethod_->resource);
 }
 
+// An IME may still hold its keyboard grab after text-input deactivation.
+// Lock input must stay with the lock surface, including modifiers.
 bool InputMethodRelay::forwardKey(wlr_keyboard* keyboard,
 		const wlr_keyboard_key_event& event) {
-	if (!keyboardGrab_ || !keyboard) {
+	if (!keyboardGrab_ || !keyboard || server_.sessionLocked()) {
 		return false;
 	}
 	if (keyboardGrab_->keyboard != keyboard) {
@@ -123,7 +125,7 @@ bool InputMethodRelay::forwardKey(wlr_keyboard* keyboard,
 }
 
 bool InputMethodRelay::forwardModifiers(wlr_keyboard* keyboard) {
-	if (!keyboardGrab_ || !keyboard) {
+	if (!keyboardGrab_ || !keyboard || server_.sessionLocked()) {
 		return false;
 	}
 	if (keyboardGrab_->keyboard != keyboard) {

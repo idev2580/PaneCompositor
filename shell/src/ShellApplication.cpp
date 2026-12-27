@@ -99,7 +99,8 @@ int ShellApplication::run(int argc, char** argv) {
     auto* controls = windowFor("controls");
     auto* tasks = windowFor("tasks");
     auto* portalPanel = windowFor("portalPanel");
-    if (!launcher || !controls || !tasks || !portalPanel) {
+    auto* toast = windowFor("toast");
+    if (!toast || !launcher || !controls || !tasks || !portalPanel) {
         qCritical("Shell UI is missing a required window.");
         return EXIT_FAILURE;
     }
@@ -113,6 +114,7 @@ int ShellApplication::run(int argc, char** argv) {
     const auto position = [&shellSettings] {
         return LayerSurface::positionFromString(shellSettings.barPosition());
     };
+    LayerSurface::configure(*toast, LayerSurface::Role::Toast, 0);
     LayerSurface::configure(*launcher, LayerSurface::Role::Launcher, barHeight, position());
     LayerSurface::configure(*controls, LayerSurface::Role::Controls, barHeight, position());
     LayerSurface::configure(*tasks, LayerSurface::Role::Tasks, barHeight, position());

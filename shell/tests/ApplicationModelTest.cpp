@@ -50,6 +50,9 @@ private Q_SLOTS:
         entry.write("[Desktop Entry]\nType=Application\nName=Pane Äpp\n"
                     "Icon=utilities-terminal\nCategories=Utility;Qt;\nComment=Discover web\n");
         entry.write("Exec=" + executable.fileName().toUtf8() + "\n");
+        const auto marker = directory.filePath("action-ran");
+        entry.write("Actions=Extra;\n\n[Desktop Action Extra]\nName=Extra Window\nExec=/usr/bin/touch " +
+            marker.toUtf8() + "\n");
         entry.close();
         for (const auto& name : QStringList{"0AD", "도움말 센터", "도구"}) {
             QFile extra{directory.filePath("applications/" + name + ".desktop")};
@@ -69,6 +72,13 @@ private Q_SLOTS:
             executable.fileName().toUtf8() + "\n");
         reverseDnsEntry.close();
         pane::shell::ApplicationModel model;
+        const QString id = QStringLiteral("pane-test.desktop");
+        const auto actions = model.desktopActions(id);
+        QCOMPARE(actions.size(), 1);
+        QCOMPARE(actions.first().toMap().value("name").toString(), "Extra Window");
+        QVERIFY(!model.launchAction(id, "Missing"));
+        QVERIFY(model.launchAction(id, "Extra"));
+        QTRY_VERIFY(QFile::exists(marker));
         QCOMPARE(model.rowCount(), 6);
         QCOMPARE(model.application("legacytoolwindow").value("appId").toString(),
             QString{"legacy-tool.desktop"});
