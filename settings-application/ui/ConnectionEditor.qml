@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 pragma ComponentBehavior: Bound
 import QtQuick
+import Pane.Input 1.0
 import QtQuick.Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -188,18 +189,21 @@ ColumnLayout {
             Kirigami.FormData.label: qsTr("General")
         }
         TextField {
+            background: ShellFieldBackground {}
             objectName: "connectionName"
             Kirigami.FormData.label: qsTr("Name:")
             text: editor.form.name || ""
             onTextEdited: editor.set("name", text)
         }
         CheckBox {
+            down: pressed || input1.pressed
+            ClickArea { id: input1; anchors.fill: parent; target: parent }
             objectName: "connectionAutoconnect"
             Kirigami.FormData.label: qsTr("Connect automatically:")
             checked: editor.form.autoconnect === true
             onToggled: editor.set("autoconnect", checked)
         }
-        SpinBox {
+        SettingsSpinBox {
             objectName: "connectionPriority"
             Kirigami.FormData.label: qsTr("Priority:")
             enabled: editor.form.autoconnect === true
@@ -209,12 +213,14 @@ ColumnLayout {
             onValueModified: editor.set("priority", value)
         }
         CheckBox {
+            down: pressed || input2.pressed
+            ClickArea { id: input2; anchors.fill: parent; target: parent }
             objectName: "connectionAllUsers"
             Kirigami.FormData.label: qsTr("All users may connect:")
             checked: editor.form.allUsers === true
             onToggled: editor.set("allUsers", checked)
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "connectionMetered"
             Kirigami.FormData.label: qsTr("Metered:")
             textRole: "text"
@@ -235,6 +241,7 @@ ColumnLayout {
             Kirigami.FormData.label: qsTr("Wi-Fi")
         }
         TextField {
+            background: ShellFieldBackground {}
             objectName: "connectionSsid"
             visible: editor.isWifi
             Kirigami.FormData.label: qsTr("Network name (SSID):")
@@ -246,12 +253,15 @@ ColumnLayout {
             }
         }
         CheckBox {
+            down: pressed || input3.pressed
+            ClickArea { id: input3; anchors.fill: parent; target: parent }
+            objectName: "connectionHidden"
             visible: editor.isWifi
             Kirigami.FormData.label: qsTr("Hidden network:")
             checked: editor.form.hidden === true
             onToggled: editor.set("hidden", checked)
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "connectionMac"
             visible: editor.form.type === "wifi" || editor.form.type === "ethernet"
             Kirigami.FormData.label: qsTr("MAC address:")
@@ -274,7 +284,7 @@ ColumnLayout {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Security")
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "connectionSecurity"
             visible: editor.isWifi
             Kirigami.FormData.label: qsTr("Security:")
@@ -291,7 +301,7 @@ ColumnLayout {
             currentIndex: Math.max(0, indexOfValue(editor.form.security))
             onActivated: editor.set("security", currentValue)
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "connectionEapMethod"
             visible: editor.isWifi && editor.form.security === "eap"
             Kirigami.FormData.label: qsTr("Authentication:")
@@ -305,7 +315,7 @@ ColumnLayout {
             currentIndex: Math.max(0, indexOfValue(editor.form.eapMethod))
             onActivated: editor.set("eapMethod", currentValue)
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "connectionPhase2"
             visible: editor.isWifi && editor.form.security === "eap" && editor.form.eapMethod !== "pwd"
             Kirigami.FormData.label: qsTr("Inner authentication:")
@@ -323,6 +333,7 @@ ColumnLayout {
             onActivated: editor.set("phase2", currentValue)
         }
         TextField {
+            background: ShellFieldBackground {}
             objectName: "connectionIdentity"
             visible: editor.isWifi && editor.form.security === "eap"
             Kirigami.FormData.label: qsTr("Username:")
@@ -330,12 +341,14 @@ ColumnLayout {
             onTextEdited: editor.set("identity", text)
         }
         TextField {
+            background: ShellFieldBackground {}
             visible: editor.isWifi && editor.form.security === "eap" && editor.form.eapMethod !== "pwd"
             Kirigami.FormData.label: qsTr("Anonymous identity:")
             text: editor.form.anonymousIdentity || ""
             onTextEdited: editor.set("anonymousIdentity", text)
         }
         TextField {
+            background: ShellFieldBackground {}
             visible: editor.isWifi && editor.form.security === "eap" && editor.form.eapMethod !== "pwd"
             Kirigami.FormData.label: qsTr("CA certificate file:")
             placeholderText: qsTr("/path/to/ca.pem (empty: do not check)")
@@ -343,6 +356,7 @@ ColumnLayout {
             onTextEdited: editor.set("caCert", text)
         }
         TextField {
+            background: ShellFieldBackground {}
             visible: editor.isWifi && editor.form.security === "eap" && editor.form.eapMethod !== "pwd"
             Kirigami.FormData.label: qsTr("Server domain:")
             text: editor.form.domain || ""
@@ -352,6 +366,7 @@ ColumnLayout {
             visible: editor.hasPassword
             Kirigami.FormData.label: qsTr("Password:")
             TextField {
+                background: ShellFieldBackground {}
                 id: passwordField
                 objectName: "connectionPassword"
                 // false once typed into after the saved password was shown.
@@ -361,20 +376,19 @@ ColumnLayout {
                 placeholderText: editor.isNew ? "" : qsTr("Unchanged")
                 onTextEdited: { edited = true; editor.error = "" }
             }
-            ToolButton {
+            ShellToolButton {
                 id: passwordReveal
                 objectName: "connectionPasswordReveal"
                 checkable: true
                 icon.source: checked ? "qrc:/pane/icons/visibility_off.svg" : "qrc:/pane/icons/visibility.svg"
                 display: AbstractButton.IconOnly
                 text: checked ? qsTr("Hide password") : qsTr("Show password")
-                ToolTip.visible: hovered
-                ToolTip.text: text
+                SettingsHint {}
                 onToggled: if (checked && !editor.isNew && !editor.passwordLoaded && passwordField.text === "")
                     editor.network.callLater("secret:" + editor.uuid, "GetConnectionSecret", [editor.uuid])
             }
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "connectionPasswordStorage"
             visible: editor.hasPassword
             Kirigami.FormData.label: qsTr("Store password:")
@@ -420,20 +434,20 @@ ColumnLayout {
             Layout.preferredWidth: Kirigami.Units.iconSizes.medium
             Layout.preferredHeight: Kirigami.Units.iconSizes.medium
         }
-        Button {
+        ShellButton {
             objectName: "connectionForget"
             visible: !editor.isNew
             icon.source: "qrc:/pane/icons/delete.svg"
             text: qsTr("Forget")
             onClicked: forgetDialog.open()
         }
-        Button {
+        ShellButton {
             objectName: "connectionCancel"
             icon.source: "qrc:/pane/icons/cancel.svg"
             text: qsTr("Cancel")
             onClicked: editor.closed()
         }
-        Button {
+        ShellButton {
             objectName: "connectionSave"
             enabled: !editor.saving
             icon.source: editor.isNew ? "qrc:/pane/icons/link.svg" : "qrc:/pane/icons/check.svg"
@@ -443,20 +457,31 @@ ColumnLayout {
     }
 
     Dialog {
+        background: ShellSurface {}
         id: forgetDialog
         objectName: "forgetDialog"
-        anchors.centerIn: Overlay.overlay
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 16, Kirigami.Units.gridUnit * 22)
         modal: true
         title: qsTr("Forget %1?").arg(editor.form.name || "")
-        Label { text: qsTr("The saved settings and password are deleted.") }
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("The saved settings and password are deleted.")
+            }
+        }
         footer: DialogButtonBox {
-            Button {
+            background: null
+            ShellButton {
                 objectName: "forgetConfirm"
                 icon.source: "qrc:/pane/icons/delete.svg"
                 text: qsTr("Forget")
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
-            Button {
+            ShellButton {
+                objectName: "forgetCancel"
                 icon.source: "qrc:/pane/icons/cancel.svg"
                 text: qsTr("Cancel")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 pragma ComponentBehavior: Bound
 import QtQuick
+import Pane.Input 1.0
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -76,25 +77,32 @@ PanelWindow {
         shown: panel.visible && panel.requestedOpen
         onClosed: { if (!panel.requestedOpen) panel.hide() }
         Rectangle {
+            id: sheet
             objectName: "controlSheet"
             anchors.fill: parent
             color: Qt.alpha(Theme.background, 1 - panel.transparency / 100)
-            // Subtle inner edge separating the sheet from the windows behind it.
-            Rectangle {
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                width: 1
-                color: Theme.border
-            }
+            radius: Theme.panelRadius
+            border.color: Theme.border
             // Presses on the panel's own empty space stay in the panel instead
             // of reaching the area that closes it.
             MouseArea { anchors.fill: parent }
+            HintSlot {
+                id: slot
+                objectName: "controlHintSlot"
+                panel: sheet
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 18
+                compact: sheet.height < 240
+                blocked: !reveal.shown || reveal.animating || pages.busy
+            }
             StackView {
                 id: pages
                 objectName: "controlPages"
                 anchors.fill: parent
                 anchors.margins: 18
+                anchors.bottomMargin: 18 + slot.height + 4
                 clip: true
                 initialItem: mainPage
                 // Back to the main page: a question kept waiting may be shown.
@@ -106,7 +114,7 @@ PanelWindow {
     Component {
         id: mainPage
         ColumnLayout {
-            spacing: 12
+            spacing: Theme.menuPadding
             // Pinned top header: title and Settings shortcut stay visible while
             // the quick controls and notifications scroll underneath.
             RowLayout {
@@ -114,14 +122,14 @@ PanelWindow {
                 Layout.fillWidth: true
                 Label { text: qsTr("Quick Controls"); font.bold: true; Layout.fillWidth: true }
                 // Replaces the former "Open Settings" button (D50).
-                ToolButton {
+                ShellToolButton {
                     id: settingsButton
                     objectName: "settingsButton"
                     hoverEnabled: true
                     padding: 8
                     background: Rectangle {
-                        color: "transparent"
-                        radius: 6
+                        color: settingsButton.down ? Theme.surfacePressed : Theme.surface
+                        radius: Theme.controlRadius
                         border.width: settingsButton.hovered || settingsButton.visualFocus ? 1 : 0
                         border.color: settingsButton.palette.buttonText
                     }
@@ -159,11 +167,11 @@ PanelWindow {
                 ColumnLayout {
                     id: scrollContent
                     width: Math.max(0, panelScroll.width - panelScrollBar.width)
-                    spacing: 12
+                    spacing: Theme.menuPadding
                     RowLayout {
                         Layout.fillWidth: true
                         Label { text: qsTr("Power profile"); Layout.fillWidth: true }
-                        ComboBox {
+                        ShellComboBox {
                             objectName: "powerProfileCombo"
                             Accessible.name: qsTr("Power profile")
                             property var profiles: panel.powerProfiles
@@ -174,7 +182,7 @@ PanelWindow {
                             onActivated: index => profiles.select(index)
                         }
                     }
-                    Switch {
+                    ShellSwitch {
                         objectName: "pauseAutoLock"
                         text: qsTr("Pause screen off, lock and suspend")
                         enabled: !!panel.autoLock?.daemonAvailable
@@ -225,8 +233,9 @@ PanelWindow {
                             onPowerRequested: value => panel.osk.toggleEnabled(value)
                             onPageRequested: pages.push(oskPage)
                         }
-                        Button {
+                        ShellButton {
                             objectName: "autoRotateToggle"
+                            filled: true
                             text: qsTr("Auto Rotate")
                             // Same pressed and focus colours as the Wi-Fi toggle.
                             palette.mid: checked ? Theme.accentPressed : Theme.surfacePressed
@@ -243,8 +252,8 @@ PanelWindow {
                         }
                         // Not implemented yet (D6); disabled so they do not look like
                         // working switches.
-                        Button { text: qsTr("Night Light"); enabled: false; Layout.fillWidth: true }
-                        Button { text: qsTr("Do Not Disturb"); enabled: false; Layout.fillWidth: true }
+                        ShellButton { filled: true; text: qsTr("Night Light"); enabled: false; Layout.fillWidth: true }
+                        ShellButton { filled: true; text: qsTr("Do Not Disturb"); enabled: false; Layout.fillWidth: true }
                     }
                     DeviceSlider {
                         objectName: "volumeSlider"

@@ -23,14 +23,13 @@ RowLayout {
     Layout.minimumWidth: 0
     spacing: Kirigami.Units.smallSpacing
 
-    ToolButton {
+    ShellToolButton {
         objectName: "backButton"
         visible: root.showBack
         icon.source: "qrc:/pane/icons/arrow_back.svg"
         display: AbstractButton.IconOnly
         text: qsTr("Back")
-        ToolTip.visible: hovered
-        ToolTip.text: text
+        SettingsHint {}
         onClicked: root.backRequested()
     }
     Kirigami.Heading {

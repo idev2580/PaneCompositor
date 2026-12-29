@@ -4,11 +4,13 @@ import QtQuick
 import QtQuick.Controls
 import QtTest
 import "../ui"
+import "../../osk/tests/ButtonInput.js" as Input
 
 TestCase {
     id: testCase
     name: "AuthenticationDialog"
     when: windowShown
+    SignalSpy { id: contexts; signalName: "contextRequested" }
 
     QtObject {
         id: request
@@ -25,10 +27,12 @@ TestCase {
         property string submitted: ""
         property int cancels: 0
         property int selected: -1
+        property int selections: 0
+        property int submissions: 0
         signal changed()
-        function submit(text) { submitted = text; waitingForResponse = false }
+        function submit(text) { ++submissions; submitted = text; waitingForResponse = false }
         function cancel() { cancels += 1 }
-        function selectIdentity(index) { selected = index }
+        function selectIdentity(index) { ++selections; selected = index; selectedIdentity = index }
     }
 
     QtObject {
@@ -39,6 +43,7 @@ TestCase {
 
     AuthenticationDialog {
         id: dialog
+        transientParent: null
         request: request
         width: 800
         height: 600
@@ -50,6 +55,7 @@ TestCase {
         request.submitted = ""
         request.cancels = 0
         request.waitingForResponse = true
+        request.selectedIdentity = 0
         request.identities = ["root"]
         dialog.visible = true
         tryCompare(dialog, "visible", true)
@@ -57,9 +63,54 @@ TestCase {
 
     // Restores the default scheme even when test_colorScheme fails halfway.
     function cleanup() {
+        find("identityChooser").popup.close()
+        tryCompare(find("identityChooser").popup, "visible", false)
         fakeColors.colorScheme = "dark"
         fakeColors.mainColor = "purple"
         dialog.colors = null
+    }
+
+    function test_controls_data() {
+        return ["authenticateButton", "cancelButton", "disabled", "identityChooser",
+                "identity0", "identity1"].map(tag => ({ tag }))
+    }
+
+    function test_controls(row) {
+        const name = row.tag
+        const chooser = find("identityChooser")
+        request.identities = ["Demo A", "Demo B"]
+        tryVerify(() => chooser.visible && chooser.width > 0)
+        verify(waitForPolish(chooser.parent))
+        const index = name === "identity0" ? 0 : name === "identity1" ? 1 : -1
+        function prepare() {
+            request.selectedIdentity = index === 0 ? 1 : 0
+            request.selected = -1
+            request.selections = request.submissions = request.cancels = 0
+            request.waitingForResponse = name !== "disabled"
+            request.submitted = ""
+            find("responseField").text = "test-only"
+            if (index >= 0) {
+                if (!chooser.popup.visible) mouseClick(chooser)
+                tryCompare(chooser.popup, "opened", true)
+                tryVerify(() => findChild(chooser.popup.contentItem, name) !== null)
+                return findChild(chooser.popup.contentItem, name)
+            }
+            if (chooser.popup.visible) chooser.popup.close()
+            tryCompare(chooser.popup, "visible", false)
+            return find(name === "disabled" ? "authenticateButton" : name)
+        }
+        function check(left) {
+            const submit = left && name === "authenticateButton"
+            compare(request.submissions, submit ? 1 : 0)
+            compare(request.submitted, submit ? "test-only" : "")
+            compare(find("responseField").text, submit ? "" : "test-only")
+            compare(request.cancels, left && name === "cancelButton" ? 1 : 0)
+            compare(request.selections, left && index >= 0 ? 1 : 0)
+            compare(request.selected, left ? index : -1)
+            tryCompare(chooser.popup, "visible", index >= 0 ? !left : left && name === "identityChooser")
+            compare(find("responseField").enabled, request.waitingForResponse && !chooser.popup.visible)
+        }
+        Input.exercise(testCase, prepare, check, name !== "disabled", contexts, name === "identityChooser")
     }
 
     function test_submitPassword() {
@@ -76,6 +127,21 @@ TestCase {
     function test_cancel() {
         mouseClick(find("cancelButton"))
         compare(request.cancels, 1)
+    }
+
+    function test_keyboard() {
+        dialog.requestActivate()
+        tryCompare(dialog, "active", true)
+        find("cancelButton").forceActiveFocus()
+        tryCompare(dialog, "activeFocusItem", find("cancelButton"))
+        keyClick(Qt.Key_Space)
+        compare(request.cancels, 1)
+        const field = find("responseField")
+        field.forceActiveFocus()
+        field.text = "test-only"
+        keyClick(Qt.Key_Return)
+        compare(request.submitted, "test-only")
+        compare(field.text, "")
     }
 
     function test_identityChooserOnlyForSeveral() {

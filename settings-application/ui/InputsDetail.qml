@@ -97,7 +97,7 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Touchpad")
         }
-        Switch {
+        SettingsSwitch {
             objectName: "tapToClickSwitch"
             Kirigami.FormData.label: qsTr("Tap to click:")
             enabled: root.inputClient.available
@@ -110,11 +110,29 @@ Kirigami.ScrollablePage {
             font.italic: true
             text: qsTr("One-finger tap clicks left, two-finger tap clicks right.")
         }
+        SettingsSwitch {
+            objectName: "touchpadNaturalScrollSwitch"
+            Kirigami.FormData.label: qsTr("Reverse scrolling:")
+            enabled: root.inputClient.available
+            checked: root.inputClient.touchpadNaturalScroll
+            onClicked: root.inputClient.setTouchpadNaturalScroll(checked)
+        }
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Mouse")
+        }
+        SettingsSwitch {
+            objectName: "mouseNaturalScrollSwitch"
+            Kirigami.FormData.label: qsTr("Reverse scrolling:")
+            enabled: root.inputClient.available
+            checked: root.inputClient.mouseNaturalScroll
+            onClicked: root.inputClient.setMouseNaturalScroll(checked)
+        }
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Virtual Keyboard")
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "virtualKeyboardCombo"
             Kirigami.FormData.label: qsTr("Input method:")
             enabled: root.inputClient.available
@@ -134,7 +152,7 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Key Remapping")
         }
-        ComboBox {
+        ShellComboBox {
             id: remapFromCombo
             objectName: "remapFromCombo"
             Kirigami.FormData.label: qsTr("Physical key:")
@@ -146,7 +164,7 @@ Kirigami.ScrollablePage {
         RowLayout {
             Kirigami.FormData.label: qsTr("Remap to:")
             spacing: Kirigami.Units.smallSpacing
-            ComboBox {
+            ShellComboBox {
                 id: remapToCombo
                 objectName: "remapToCombo"
                 enabled: root.inputClient.available
@@ -154,7 +172,7 @@ Kirigami.ScrollablePage {
                 valueRole: "id"
                 model: root.targetKeyOptions
             }
-            Button {
+            ShellButton {
                 objectName: "addKeyRemapButton"
                 enabled: root.inputClient.available
                 icon.source: "qrc:/pane/icons/add.svg"
@@ -177,13 +195,13 @@ Kirigami.ScrollablePage {
                         text: root.labelForSource(modelData.from) + " → " +
                               root.labelForTarget(modelData.to)
                     }
-                    ToolButton {
+                    ShellToolButton {
                         objectName: "removeKeyRemap-" + modelData.from
                         enabled: root.inputClient.available
                         icon.source: "qrc:/pane/icons/delete.svg"
                         display: AbstractButton.IconOnly
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Remove remapping")
+                        SettingsHint {}
+                        text: qsTr("Remove remapping")
                         onClicked: root.inputClient.removeKeyRemap(modelData.from)
                     }
                 }

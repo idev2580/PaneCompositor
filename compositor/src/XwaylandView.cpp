@@ -259,31 +259,16 @@ void XwaylandView::focus(wlr_surface* surface) {
 	// An exclusive layer surface (e.g. the polkit dialog) keeps the
 	// keyboard; windows cannot take it until that surface unmaps.
 	if (server_.exclusiveKeyboardSurface()) return;
-	wlr_surface* previous = server_.seat()->keyboard_state.focused_surface;
-	if (previous == surface) {
-		wlr_scene_node_raise_to_top(&sceneTree_->node);
-		// Keyboard focus can already be here when the window was rebuilt
-		// (override-redirect turned off) without being activated.
-		if (!active_) setActive(true);
-		return;
-	}
-	if (View* previousView = server_.viewForSurface(previous)) {
-		previousView->setActive(false);
-	}
-	wlr_scene_node_raise_to_top(&sceneTree_->node);
-	setActive(true);
-	// ICCCM "No Input" windows never take keyboard input.
+	// ICCCM No Input windows can be raised without taking the keyboard.
 	if (wlr_xwayland_surface_icccm_input_model(xsurface_) ==
 			WLR_ICCCM_INPUT_MODEL_NONE) {
+		wlr_scene_node_raise_to_top(&sceneTree_->node);
 		return;
 	}
-	if (wlr_keyboard* keyboard = wlr_seat_get_keyboard(server_.seat())) {
-		wlr_seat_keyboard_notify_enter(server_.seat(), surface,
-			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
-	} else {
-		wlr_keyboard_modifiers modifiers{};
-		wlr_seat_keyboard_notify_enter(server_.seat(), surface, nullptr, 0,
-			&modifiers);
+	server_.focusSurface(surface);
+	// A popup grab can keep the keyboard on the previous window.
+	if (surface && server_.seat()->keyboard_state.focused_surface == surface) {
+		wlr_scene_node_raise_to_top(&sceneTree_->node);
 	}
 }
 
@@ -484,6 +469,7 @@ void XwaylandView::setMinimized(bool minimized) {
 	minimized_ = minimized;
 	wlr_xwayland_surface_set_minimized(xsurface_, minimized);
 	if (minimized) {
+		server_.cursor().forgetTitleBarView(this);
 		if (server_.cursor().grabbedView() == this) {
 			server_.cursor().cancelInteractive();
 		}
@@ -631,6 +617,7 @@ void XwaylandView::updateDecoration() {
 	if (wanted) {
 		titleBar_ = std::make_unique<XwaylandTitleBar>(sceneTree_);
 	} else {
+		server_.cursor().forgetTitleBarView(this);
 		titleBar_.reset();
 	}
 	wlr_scene_node_set_position(&contentTree_->node, 0, titleHeight());
@@ -643,12 +630,17 @@ void XwaylandView::updateDecoration() {
 	}
 }
 
+void XwaylandView::refreshColors() {
+	updateTitleBar();
+}
+
 void XwaylandView::updateTitleBar() {
 	if (!titleBar_) return;
+	if (fullscreen_ && titleBar_->enabled()) server_.cursor().forgetTitleBarView(this);
 	titleBar_->setEnabled(!fullscreen_);
 	const char* text = title();
 	titleBar_->update(frameWidth(), text ? text : "", active_, maximized_,
-		manager_.outputScale());
+		manager_.outputScale(), server_.mainColor(), server_.colorScheme());
 }
 
 void XwaylandView::placeInitially() {

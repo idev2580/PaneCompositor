@@ -35,30 +35,30 @@ std::unique_ptr<Touch> Touch::create(Server& server, wlr_input_device* device) {
 	return touch;
 }
 
+std::unique_ptr<Touch> Touch::createRemote(Server& server) {
+	return std::unique_ptr<Touch>{new Touch{server, nullptr}};
+}
+
 bool Touch::isOwnEvent(const void* touch) const noexcept {
 	return touch == wlr_touch_from_input_device(device_);
 }
 
 Touch::~Touch() {
-	for (const auto& [localId, seatId] : points_) {
-		static_cast<void>(localId);
-		server_.forgetTouchPoint(seatId);
-	}
-	cancelPoints();
-	cancelTitleBarPoints();
+	cancelAll();
 }
 
 void Touch::cancelTitleBarPoints() noexcept {
 	auto& cursor = server_.cursor();
+	cursor.titlebarInput().forgetDevice(this);
 	for (const auto& [localId, point] : titleBarPoints_) {
 		static_cast<void>(localId);
 		if (cursor.touchDriver() == point.seatId) cursor.cancelTouchGrab();
-		cursor.cancelTouchTitleBar(point.seatId);
 	}
 	titleBarPoints_.clear();
 }
 
-bool Touch::beginTitleBarPoint(std::int32_t touchId, double lx, double ly) {
+bool Touch::beginTitleBarPoint(std::int32_t touchId, double lx, double ly,
+		std::uint32_t timeMs) {
 	auto& cursor = server_.cursor();
 	XwaylandTitleBar::Part part = XwaylandTitleBar::Part::None;
 	XwaylandView* view = cursor.titleBarAt(lx, ly, part);
@@ -70,7 +70,7 @@ bool Touch::beginTitleBarPoint(std::int32_t touchId, double lx, double ly) {
 		cursor.beginTouchInteractive(*view, CursorMode::Move, 0, lx, ly,
 			seatId, 0);
 	} else {
-		cursor.pressTouchTitleBar(seatId, *view, part);
+		cursor.titlebarInput().press({this, touchId}, view, part, lx, ly, timeMs);
 	}
 	return true;
 }
@@ -101,27 +101,30 @@ void Touch::cancelPoints() {
 void Touch::handleDown(wl_listener* listener, void* data) {
 	auto& touch = SignalListener::owner<Touch>(listener);
 	auto& event = *static_cast<wlr_touch_down_event*>(data);
-	// A touch while Win is held must not open the launcher on release.
-	touch.server_.shortcuts().cancelModifierOnly();
-	if (!touch.isOwnEvent(event.touch) ||
-		touch.points_.contains(event.touch_id) ||
-		touch.titleBarPoints_.contains(event.touch_id)) {
-		return;
-	}
-	// Screens are off: the touch only wakes them. The contact is never
-	// tracked, so its motion and up events are dropped too.
-	if (touch.server_.powerManager().wakeOnInput()) {
-		return;
-	}
-	double lx = 0.0, ly = 0.0, sx = 0.0, sy = 0.0;
+	if (!touch.isOwnEvent(event.touch)) return;
+	double lx = 0.0, ly = 0.0;
 	touch.server_.cursor().absoluteToLayout(touch.device_, event.x, event.y, lx, ly);
+	touch.down(event.touch_id, lx, ly, event.time_msec);
+}
+
+void Touch::down(std::int32_t id, double lx, double ly, std::uint32_t timeMs) {
+	if (points_.contains(id) || titleBarPoints_.contains(id)) return;
+	// A touch while Win is held must not open the launcher on release.
+	server_.shortcuts().cancelModifierOnly();
+	server_.cursor().titlebarInput().down({this, id});
+	// Screens are off: the touch only wakes them. No client or button
+	// receives the motion or up events either.
+	if (server_.powerManager().wakeOnInput()) {
+		return;
+	}
+	double sx = 0.0, sy = 0.0;
 	wlr_surface* surface = nullptr;
-	View* view = touch.server_.cursor().viewAt(lx, ly, surface, sx, sy);
-	wlr_log(WLR_DEBUG, "Touch down on %s at (%.3f,%.3f) -> layout (%.1f,%.1f) surface (%.1f,%.1f)%s",
-		touch.device_->name ? touch.device_->name : "(unnamed)", event.x,
-		event.y, lx, ly, sx, sy, surface ? "" : " (no surface)");
-	if (XwaylandManager* xwayland = touch.server_.xwayland();
-			!touch.server_.sessionLocked() && xwayland && !XwaylandManager::isXwaylandSurface(surface)) {
+	View* view = server_.cursor().viewAt(lx, ly, surface, sx, sy);
+	wlr_log(WLR_DEBUG, "Touch down on %s layout (%.1f,%.1f) surface (%.1f,%.1f)%s",
+		device_ ? (device_->name ? device_->name : "(unnamed)") : "EIS",
+		lx, ly, sx, sy, surface ? "" : " (no surface)");
+	if (XwaylandManager* xwayland = server_.xwayland();
+			!server_.sessionLocked() && xwayland && !XwaylandManager::isXwaylandSurface(surface)) {
 		// Same as Cursor::sendPressToXwaylandMenu(): an open X11 menu gets
 		// a touch outside every X11 window, so the app can close it.
 		double mx = 0.0;
@@ -134,23 +137,23 @@ void Touch::handleDown(wl_listener* listener, void* data) {
 		}
 	}
 	if (!surface) {
-		touch.beginTitleBarPoint(event.touch_id, lx, ly);
+		if (!server_.sessionLocked()) beginTitleBarPoint(id, lx, ly, timeMs);
 		return;
 	}
-	const auto seatId = touch.server_.allocateTouchId();
-	const auto serial = wlr_seat_touch_notify_down(touch.server_.seat(),
-		surface, event.time_msec, seatId, sx, sy);
-	auto* point = wlr_seat_touch_get_point(touch.server_.seat(), seatId);
+	const auto seatId = server_.allocateTouchId();
+	const auto serial = wlr_seat_touch_notify_down(server_.seat(),
+		surface, timeMs, seatId, sx, sy);
+	auto* point = wlr_seat_touch_get_point(server_.seat(), seatId);
 	if (!point) {
 		return;
 	}
-	touch.points_.emplace(event.touch_id, seatId);
-	touch.server_.rememberTouchPress(serial, point->client, seatId, lx, ly);
-	touch.server_.noteTouchPoint(seatId, point->client, lx, ly);
+	points_.emplace(id, seatId);
+	server_.rememberTouchPress(serial, point->client, seatId, lx, ly);
+	server_.noteTouchPoint(seatId, point->client, lx, ly);
 	if (view) {
 		view->focus(view->surface());
 	} else {
-		touch.server_.focusSurface(surface);
+		server_.focusSurface(surface);
 	}
 }
 
@@ -160,51 +163,56 @@ void Touch::handleMotion(wl_listener* listener, void* data) {
 	if (!touch.isOwnEvent(event.touch)) {
 		return;
 	}
-	if (const auto bar = touch.titleBarPoints_.find(event.touch_id);
-			bar != touch.titleBarPoints_.end()) {
-		double lx = 0.0, ly = 0.0;
-		touch.server_.cursor().absoluteToLayout(touch.device_, event.x,
-			event.y, lx, ly);
+	double lx = 0.0, ly = 0.0;
+	touch.server_.cursor().absoluteToLayout(touch.device_, event.x, event.y, lx, ly);
+	touch.motion(event.touch_id, lx, ly, event.time_msec);
+}
+
+void Touch::motion(std::int32_t id, double lx, double ly, std::uint32_t timeMs) {
+	if (const auto bar = titleBarPoints_.find(id); bar != titleBarPoints_.end()) {
 		bar->second.lx = lx;
 		bar->second.ly = ly;
-		if (touch.server_.cursor().touchDriver() == bar->second.seatId) {
-			touch.server_.cursor().driveTouchGrab(lx, ly, event.time_msec);
+		auto& cursor = server_.cursor();
+		if (cursor.touchDriver() == bar->second.seatId) {
+			cursor.driveTouchGrab(lx, ly, timeMs);
+		} else {
+			XwaylandTitleBar::Part part;
+			auto* view = cursor.titleBarAt(lx, ly, part);
+			cursor.titlebarInput().move({this, id}, view, part, lx, ly);
 		}
 		return;
 	}
-	touch.server_.powerManager().noteActivity();
-	const auto iterator = touch.points_.find(event.touch_id);
-	if (iterator == touch.points_.end()) {
+	server_.powerManager().noteActivity();
+	const auto iterator = points_.find(id);
+	if (iterator == points_.end()) {
 		return;
 	}
-	double lx = 0.0, ly = 0.0;
-	touch.server_.cursor().absoluteToLayout(touch.device_, event.x, event.y, lx, ly);
-	if (touch.server_.cursor().touchDriver() == iterator->second) {
+	if (server_.cursor().touchDriver() == iterator->second) {
 		// The finger drives a compositor move/resize. The client lost this
 		// touch when the grab began (xdg_toplevel.move/resize), and the
 		// window may be hidden behind its restore animation, so nothing
 		// below applies: only the grab follows the finger.
-		touch.server_.cursor().driveTouchGrab(lx, ly, event.time_msec);
+		server_.cursor().driveTouchGrab(lx, ly, timeMs);
 		return;
 	}
-	auto* point = wlr_seat_touch_get_point(touch.server_.seat(), iterator->second);
+	auto* point = wlr_seat_touch_get_point(server_.seat(), iterator->second);
 	if (!point || !point->surface) {
 		return;
 	}
 	// Use the surface the contact started on rather than hit-testing again:
 	// a contact stays with it, even outside its bounds or under another view.
 	double ox = 0.0, oy = 0.0;
-	if (!sceneSurfaceOrigin(touch.server_.scene()->tree.node, point->surface,
+	if (!sceneSurfaceOrigin(server_.scene()->tree.node, point->surface,
 			ox, oy)) {
-		wlr_seat_touch_notify_cancel(touch.server_.seat(), point->client);
+		wlr_seat_touch_notify_cancel(server_.seat(), point->client);
 		return;
 	}
 	// X11 surfaces take input in X pixels, which differ from layout
 	// coordinates when Xwayland scaling is in effect.
-	const double scale = touch.server_.surfaceInputScale(point->surface);
-	wlr_seat_touch_notify_motion(touch.server_.seat(), event.time_msec,
+	const double scale = server_.surfaceInputScale(point->surface);
+	wlr_seat_touch_notify_motion(server_.seat(), timeMs,
 		iterator->second, (lx - ox) * scale, (ly - oy) * scale);
-	touch.server_.noteTouchPoint(iterator->second, point->client, lx, ly);
+	server_.noteTouchPoint(iterator->second, point->client, lx, ly);
 }
 
 void Touch::handleUp(wl_listener* listener, void* data) {
@@ -213,30 +221,41 @@ void Touch::handleUp(wl_listener* listener, void* data) {
 	if (!touch.isOwnEvent(event.touch)) {
 		return;
 	}
-	if (const auto bar = touch.titleBarPoints_.find(event.touch_id);
-			bar != touch.titleBarPoints_.end()) {
+	touch.up(event.touch_id, event.time_msec);
+}
+
+void Touch::up(std::int32_t id, std::uint32_t timeMs) {
+	auto& cursor = server_.cursor();
+	const TitlebarInput::Contact contact{this, id};
+	if (const auto bar = titleBarPoints_.find(id); bar != titleBarPoints_.end()) {
 		const TitleBarPoint point = bar->second;
-		touch.titleBarPoints_.erase(bar);
-		auto& cursor = touch.server_.cursor();
+		titleBarPoints_.erase(bar);
 		if (cursor.touchDriver() == point.seatId) {
+			cursor.titlebarInput().end(contact);
 			cursor.finishTouchGrab();
 		} else {
-			cursor.releaseTouchTitleBar(point.seatId, point.lx, point.ly);
+			XwaylandTitleBar::Part part;
+			auto* view = cursor.titleBarAt(point.lx, point.ly, part);
+			const bool clicked = cursor.titlebarInput().release(contact, view, part,
+				point.lx, point.ly, timeMs);
+			cursor.titlebarInput().end(contact);
+			if (clicked && view && !server_.sessionLocked())
+				view->pressTitleBarButton(part);
 		}
 		return;
 	}
-	touch.server_.powerManager().noteActivity();
-	const auto iterator = touch.points_.find(event.touch_id);
-	if (iterator != touch.points_.end()) {
+	cursor.titlebarInput().end(contact);
+	server_.powerManager().noteActivity();
+	const auto iterator = points_.find(id);
+	if (iterator != points_.end()) {
 		const std::int32_t seatId = iterator->second;
-		if (wlr_seat_touch_get_point(touch.server_.seat(), seatId)) {
-			wlr_seat_touch_notify_up(touch.server_.seat(), event.time_msec,
-				seatId);
+		if (wlr_seat_touch_get_point(server_.seat(), seatId)) {
+			wlr_seat_touch_notify_up(server_.seat(), timeMs, seatId);
 		}
-		touch.points_.erase(iterator);
-		touch.server_.forgetTouchPoint(seatId);
-		if (touch.server_.cursor().touchDriver() == seatId) {
-			touch.server_.cursor().finishTouchGrab();
+		points_.erase(iterator);
+		server_.forgetTouchPoint(seatId);
+		if (cursor.touchDriver() == seatId) {
+			cursor.finishTouchGrab();
 		}
 	}
 }
@@ -247,35 +266,39 @@ void Touch::handleCancel(wl_listener* listener, void* data) {
 	if (!touch.isOwnEvent(event.touch)) {
 		return;
 	}
-	if (const auto bar = touch.titleBarPoints_.find(event.touch_id);
-			bar != touch.titleBarPoints_.end()) {
-		auto& cursor = touch.server_.cursor();
+	touch.cancel(event.touch_id);
+}
+
+void Touch::cancel(std::int32_t id) {
+	auto& cursor = server_.cursor();
+	cursor.titlebarInput().end({this, id});
+	if (const auto bar = titleBarPoints_.find(id); bar != titleBarPoints_.end()) {
 		if (cursor.touchDriver() == bar->second.seatId) cursor.cancelTouchGrab();
-		cursor.cancelTouchTitleBar(bar->second.seatId);
-		touch.titleBarPoints_.erase(bar);
+		titleBarPoints_.erase(bar);
 		return;
 	}
-	const auto iterator = touch.points_.find(event.touch_id);
-	if (iterator == touch.points_.end()) {
+	const auto iterator = points_.find(id);
+	if (iterator == points_.end()) {
 		return;
 	}
 	const std::int32_t seatId = iterator->second;
-	if (auto* point = wlr_seat_touch_get_point(touch.server_.seat(), seatId)) {
-		wlr_seat_touch_notify_cancel(touch.server_.seat(), point->client);
+	if (auto* point = wlr_seat_touch_get_point(server_.seat(), seatId)) {
+		wlr_seat_touch_notify_cancel(server_.seat(), point->client);
 	}
-	if (touch.server_.cursor().touchDriver() == seatId) {
-		touch.server_.cursor().cancelTouchGrab();
+	if (cursor.touchDriver() == seatId) {
+		cursor.cancelTouchGrab();
 	}
-	// A client cancellation also invalidates its other contacts. Drop their
-	// mappings without affecting contacts owned by other clients. A finger
-	// still driving a grab has no client point (the client lost it when the
-	// grab began) but keeps its mapping so its touch-up ends the grab.
-	const auto driver = touch.server_.cursor().touchDriver();
-	for (auto it = touch.points_.begin(); it != touch.points_.end();) {
+	// wl_touch.cancel invalidates all client points, but the device or
+	// EIS sender cancelled only this ID. Drop dead client mappings, not
+	// the other fingers in TitlebarInput: their own up/cancel ends them.
+	// A grab driver lost its client point when the grab began, but
+	// keeps its mapping so its touch-up ends the grab.
+	const auto driver = cursor.touchDriver();
+	for (auto it = points_.begin(); it != points_.end();) {
 		if (driver != it->second &&
-				!wlr_seat_touch_get_point(touch.server_.seat(), it->second)) {
-			touch.server_.forgetTouchPoint(it->second);
-			it = touch.points_.erase(it);
+				!wlr_seat_touch_get_point(server_.seat(), it->second)) {
+			server_.forgetTouchPoint(it->second);
+			it = points_.erase(it);
 		} else {
 			++it;
 		}

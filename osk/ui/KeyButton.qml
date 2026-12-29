@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
 import QtQuick.Layouts
+import Pane.Input 1.0
 
 // Single OSK keycap supporting touch/mouse presses, optional auto-repeat
 // (for Backspace and arrow keys), and active highlight for modifiers/Fn.
@@ -21,12 +22,14 @@ Rectangle {
     Layout.fillHeight: true
     Layout.preferredWidth: weight * 48
     Layout.minimumWidth: 20
-    radius: 6
+    radius: 8
     border.width: 1
     border.color: active ? Theme.accent : Theme.tileBorder
-    color: pressArea.pressed
+    color: pressArea.pressed || touch.pressed
         ? (active || accented ? Theme.accentPressed : Theme.surfacePressed)
-        : (active ? Theme.accent : (accented ? Theme.surfaceHover : Theme.surface))
+        : (active ? Theme.accent
+            : (accented ? (pressArea.containsMouse ? Theme.surfacePressed : Theme.surfaceHover)
+                : (pressArea.containsMouse ? Theme.surfaceHover : Theme.surface)))
 
     Column {
         anchors.centerIn: parent
@@ -65,6 +68,7 @@ Rectangle {
     MouseArea {
         id: pressArea
         anchors.fill: parent
+        hoverEnabled: true
         onPressed: {
             key.triggered()
             if (key.repeatable) {
@@ -78,6 +82,16 @@ Rectangle {
         onCanceled: {
             repeatDelay.stop()
             repeatTick.stop()
+        }
+    }
+
+    // Only a real mouse starts the repeat timers above.
+    ClickArea {
+        id: touch
+        anchors.fill: parent
+        mode: ClickArea.TouchOnly
+        onClicked: button => {
+            if (button === Qt.LeftButton) key.triggered()
         }
     }
 }

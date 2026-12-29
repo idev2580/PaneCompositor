@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Pane.Input 1.0
 
 // Full-screen overlay asking for the password polkit needs. The C++ side
 // makes this window a layer-shell overlay surface with exclusive
@@ -83,6 +84,8 @@ Window {
         height: content.implicitHeight + 48
         radius: 12
         color: palette.window
+        border.width: 1
+        border.color: Theme.border
 
         ColumnLayout {
             id: content
@@ -109,7 +112,24 @@ Window {
                 text: dialog.request.actionId
             }
             ComboBox {
+                id: chooser
                 objectName: "identityChooser"
+                ClickArea { anchors.fill: parent; target: chooser; mode: ClickArea.Combo }
+                delegate: ItemDelegate {
+                    required property int index
+                    required property string modelData
+                    objectName: "identity" + index
+                    // Some styles leave an interactive scroll bar over the
+                    // edge of the delegate even when all rows fit.
+                    readonly property var bar: chooser.popup.contentItem.ScrollBar.vertical
+                    readonly property real gutter: bar && bar.visible && bar.interactive ? bar.width : 0
+                    x: mirrored ? gutter : 0
+                    width: chooser.popup.availableWidth - gutter
+                    text: modelData
+                    highlighted: chooser.highlightedIndex === index
+                    down: pressed || rowArea.pressed
+                    ClickArea { id: rowArea; anchors.fill: parent; target: parent }
+                }
                 Layout.fillWidth: true
                 visible: dialog.request.identities.length > 1
                 model: dialog.request.identities
@@ -133,7 +153,9 @@ Window {
                 selectedTextColor: Theme.textOnAccent
                 objectName: "responseField"
                 Layout.fillWidth: true
-                enabled: dialog.request.waitingForResponse
+                // A context menu event can reach the field underneath the
+                // account rows even when the delegate grabs the mouse.
+                enabled: dialog.request.waitingForResponse && !chooser.popup.visible
                 echoMode: dialog.request.echo ? TextInput.Normal : TextInput.Password
                 onAccepted: authenticateButton.clicked()
             }
@@ -154,12 +176,24 @@ Window {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 Button {
+                    id: cancelButton
+                    down: pressed || cancelArea.pressed
+                    ClickArea { id: cancelArea; anchors.fill: parent; target: cancelButton }
                     objectName: "cancelButton"
                     text: qsTr("Cancel")
+                    background: Rectangle {
+                        radius: 8
+                        color: cancelButton.down ? Theme.surfacePressed
+                            : cancelButton.hovered ? Theme.surfaceHover : "transparent"
+                        border.width: cancelButton.activeFocus ? 1 : 0
+                        border.color: Theme.focusRing
+                    }
                     onClicked: dialog.request.cancel()
                 }
                 Button {
                     id: authenticateButton
+                    down: pressed || authenticateArea.pressed
+                    ClickArea { id: authenticateArea; anchors.fill: parent; target: authenticateButton }
                     objectName: "authenticateButton"
                     text: qsTr("Authenticate")
                     // The main action, drawn in the main colour.

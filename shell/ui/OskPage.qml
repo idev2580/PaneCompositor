@@ -38,13 +38,13 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        ToolButton {
+        ShellToolButton {
+            filled: true
             objectName: "oskBackButton"
             icon.source: "qrc:/pane/icons/arrow_back.svg"
             display: AbstractButton.IconOnly
             text: qsTr("Back")
-            ToolTip.visible: hovered
-            ToolTip.text: text
+            ShellToolTip {}
             onClicked: oskPage.backRequested()
         }
         Label {
@@ -73,7 +73,7 @@ ColumnLayout {
         spacing: 6
         model: oskPage.modes
 
-        delegate: ItemDelegate {
+        delegate: ShellItemDelegate {
             id: modeRow
             required property var modelData
             readonly property bool selected: oskPage.osk.mode === modelData.mode
@@ -81,6 +81,7 @@ ColumnLayout {
             objectName: "oskMode-" + modelData.mode
             width: ListView.view.width
             highlighted: selected
+            background: ShellButtonBackground { control: modeRow; selected: modeRow.selected }
             onClicked: oskPage.osk.setMode(modelData.mode)
 
             contentItem: RowLayout {

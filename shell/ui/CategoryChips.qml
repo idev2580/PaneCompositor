@@ -22,7 +22,7 @@ Flow {
     ButtonGroup { id: categories }
     Repeater {
         model: chips.options
-        Button {
+        ShellButton {
             id: chip
             required property string modelData
             objectName: "categoryChip-" + modelData
@@ -36,12 +36,7 @@ Flow {
             bottomPadding: 8
             onClicked: chips.applications.category = modelData
             palette.buttonText: checked ? Theme.textOnAccent : Theme.text
-            background: Rectangle {
-                radius: height / 2
-                color: chip.checked ? Theme.accent : chip.hovered ? Theme.surfaceHover : Theme.surface
-                border.color: chip.visualFocus ? Theme.focusRing : Theme.tileBorder
-                border.width: chip.visualFocus ? 2 : 1
-            }
+            background: ShellButtonBackground { control: chip; implicitHeight: 0 }
         }
     }
 }

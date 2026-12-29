@@ -11,13 +11,13 @@ const zwlr_foreign_toplevel_handle_v1_listener WindowConnection::windowListener_
     [](void*, auto*, wl_output*) {},
     [](void* data, auto*, wl_array* states) {
         auto& window = *static_cast<Window*>(data);
-        window.active = false;
+        window.pendingActive = false;
         window.maximized = false;
         window.minimized = false;
         window.fullscreen = false;
         const auto* values = static_cast<const uint32_t*>(states->data);
         for (std::size_t i = 0; i < states->size / sizeof(uint32_t); ++i) {
-            if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_ACTIVATED) window.active = true;
+            if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_ACTIVATED) window.pendingActive = true;
             if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_MAXIMIZED) window.maximized = true;
             if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_MINIMIZED) window.minimized = true;
             if (values[i] == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_FULLSCREEN) window.fullscreen = true;
@@ -25,6 +25,16 @@ const zwlr_foreign_toplevel_handle_v1_listener WindowConnection::windowListener_
     },
     [](void* data, auto*) {
         auto& window = *static_cast<Window*>(data);
+        // Only a completed state update can move the single seat's focus.
+        // A title-only done must never reclaim it from another handle.
+        if (window.pendingActive.has_value()) {
+            window.active = *window.pendingActive;
+            window.pendingActive.reset();
+            if (window.active) {
+                for (auto& other : window.connection->windows_)
+                    if (other.get() != &window) other->active = false;
+            }
+        }
         window.ready = true;
         Q_EMIT window.connection->model_.changed();
     },

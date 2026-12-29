@@ -23,7 +23,7 @@ LayerSurface::Position LayerSurface::positionFromString(const QString& position)
     return position == QStringLiteral("bottom") ? Position::Bottom : Position::Top;
 }
 
-void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position position, QScreen* screen) {
+void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position position, QScreen* screen, QPoint hintMargins) {
     using Layer = LayerShellQt::Window;
     auto* layer = Layer::get(&window);
     if (role == Role::Background) {
@@ -56,6 +56,19 @@ void LayerSurface::configure(QWindow& window, Role role, int barHeight, Position
         return;
     }
     layer->setLayer(Layer::LayerOverlay);
+    if (role == Role::ButtonHint) {
+        layer->setScope(QStringLiteral("pane-button-hint"));
+        layer->setScreen(screen);
+        layer->setExclusiveZone(-1);
+        layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
+        const auto edge = position == Position::Top ? Layer::AnchorTop : Layer::AnchorBottom;
+        layer->setAnchors(Layer::Anchors{edge} | Layer::AnchorLeft);
+        auto margins = edgeMargins(position, hintMargins.y());
+        margins.setLeft(hintMargins.x());
+        layer->setMargins(margins);
+        layer->setDesiredSize(window.size());
+        return;
+    }
     if (role == Role::Toast) {
         layer->setScope(QStringLiteral("pane-level-toast"));
         layer->setExclusiveZone(-1);

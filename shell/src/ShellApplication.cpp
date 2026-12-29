@@ -19,6 +19,7 @@
 #include "pane/shell/NotificationServer.hpp"
 #include "pane/shell/OskControl.hpp"
 #include "pane/shell/PortalStatusControl.hpp"
+#include "pane/shell/TrayWatcher.hpp"
 #include "pane/shell/RotationControl.hpp"
 #include "pane/shell/SettingsLauncher.hpp"
 #include <QDBusConnection>
@@ -65,6 +66,7 @@ int ShellApplication::run(int argc, char** argv) {
     notifications.start(QDBusConnection::sessionBus());
     SettingsLauncher settingsApp;
     PortalStatusControl portalStatus;
+    TrayWatcher tray;
     pane::PowerProfiles powerProfiles;
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("powerProfiles"), QVariant::fromValue(&powerProfiles)},
@@ -84,6 +86,7 @@ int ShellApplication::run(int argc, char** argv) {
         {QStringLiteral("battery"), QVariant::fromValue(&battery)},
         {QStringLiteral("notifications"), QVariant::fromValue(&notifications)},
         {QStringLiteral("settingsApp"), QVariant::fromValue(&settingsApp)},
+        {QStringLiteral("tray"), QVariant::fromValue(&tray)},
         {QStringLiteral("portalStatus"), QVariant::fromValue(&portalStatus)}});
     engine.loadFromModule(QStringLiteral("PaneShell"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
@@ -99,8 +102,9 @@ int ShellApplication::run(int argc, char** argv) {
     auto* controls = windowFor("controls");
     auto* tasks = windowFor("tasks");
     auto* portalPanel = windowFor("portalPanel");
+    auto* barPopup = windowFor("barPopup");
     auto* toast = windowFor("toast");
-    if (!toast || !launcher || !controls || !tasks || !portalPanel) {
+    if (!barPopup || !toast || !launcher || !controls || !tasks || !portalPanel) {
         qCritical("Shell UI is missing a required window.");
         return EXIT_FAILURE;
     }
@@ -117,12 +121,14 @@ int ShellApplication::run(int argc, char** argv) {
     LayerSurface::configure(*toast, LayerSurface::Role::Toast, 0);
     LayerSurface::configure(*launcher, LayerSurface::Role::Launcher, barHeight, position());
     LayerSurface::configure(*controls, LayerSurface::Role::Controls, barHeight, position());
+    LayerSurface::configure(*barPopup, LayerSurface::Role::Controls, barHeight, position());
     LayerSurface::configure(*tasks, LayerSurface::Role::Tasks, barHeight, position());
     LayerSurface::configure(*portalPanel, LayerSurface::Role::Tasks, barHeight, position());
     QObject::connect(&shellSettings, &ShellSettings::barPositionChanged, [&] {
         const auto next = position();
         LayerSurface::reposition(*launcher, LayerSurface::Role::Launcher, barHeight, next);
         LayerSurface::reposition(*controls, LayerSurface::Role::Controls, barHeight, next);
+        LayerSurface::reposition(*barPopup, LayerSurface::Role::Controls, barHeight, next);
         LayerSurface::reposition(*tasks, LayerSurface::Role::Tasks, barHeight, next);
         LayerSurface::reposition(*portalPanel, LayerSurface::Role::Tasks, barHeight, next);
     });

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
+import Pane.Input 1.0
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -67,12 +68,15 @@ GroupBox {
 
                 required property var modelData
                 property var info: modelData
+                objectName: "monitor-" + info.name
 
-                x: root.margin + (info.x - root.bounds.x) * root.fit
-                y: root.margin + (info.y - root.bounds.y) * root.fit
+                readonly property real layoutX: root.margin + (info.x - root.bounds.x) * root.fit
+                readonly property real layoutY: root.margin + (info.y - root.bounds.y) * root.fit
+                x: layoutX
+                y: layoutY
                 width: Math.max(root.logicalWidth(info) * root.fit, 48)
                 height: Math.max(root.logicalHeight(info) * root.fit, 32)
-                radius: 6
+                radius: Theme.controlRadius
                 color: info.enabled ? palette.highlight : palette.window
                 border.width: displayClient.selectedOutput === info.name ? 3 : 1
                 // The selected outline uses the text colour, which shows on
@@ -96,12 +100,28 @@ GroupBox {
                     text: (info.primary ? "★ " : "") + info.name + "\n" + info.width + "×" + info.height
                 }
 
-                MouseArea {
+                ClickArea {
+                    id: input
                     anchors.fill: parent
-                    drag.target: screen
-                    drag.axis: Drag.XAndYAxis
-                    onClicked: displayClient.selectOutput(info.name)
-                    onReleased: screen.applyPosition()
+                    onClicked: button => {
+                        if (button === Qt.LeftButton)
+                            displayClient.selectOutput(screen.info.name)
+                    }
+                }
+                DragHandler {
+                    // Once the shared hold fires, the passive handler must
+                    // not take over the remainder of that contact.
+                    enabled: !input.holdCommitted
+                    target: screen
+                    onGrabChanged: (transition, point) => {
+                        if (transition === PointerDevice.UngrabExclusive && !input.holdCommitted)
+                            screen.applyPosition()
+                        else if (transition === PointerDevice.CancelGrabExclusive) {
+                            screen.x = Qt.binding(() => screen.layoutX)
+                            screen.y = Qt.binding(() => screen.layoutY)
+                            root.displayClient.refresh()
+                        }
+                    }
                 }
             }
         }

@@ -76,6 +76,7 @@ public:
 	virtual void close() = 0;
 	virtual void setActive(bool active) = 0;
 	virtual void refreshLayout() = 0;
+	virtual void refreshColors() {}
 	virtual void setPosition(int x, int y) = 0;
 	virtual void maximize(wlr_output* output) = 0;
 	// Applies a foreign-toplevel (un)maximize request. Fullscreen wins:

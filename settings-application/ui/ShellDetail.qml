@@ -65,7 +65,7 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Top Bar")
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "barPositionCombo"
             Kirigami.FormData.label: qsTr("Bar position:")
             enabled: root.shellClient.available
@@ -78,7 +78,7 @@ Kirigami.ScrollablePage {
             currentValue: root.shellClient.barPosition
             onActivated: root.shellClient.setBarPosition(currentValue)
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "barMonitorsCombo"
             Kirigami.FormData.label: qsTr("Show bar on:")
             enabled: root.shellClient.available
@@ -101,7 +101,7 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Colors")
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "colorSchemeCombo"
             Kirigami.FormData.label: qsTr("Color scheme:")
             enabled: root.shellClient.available
@@ -114,7 +114,7 @@ Kirigami.ScrollablePage {
             currentValue: root.shellClient.colorScheme
             onActivated: root.shellClient.setColorScheme(currentValue)
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "mainColorCombo"
             Kirigami.FormData.label: qsTr("Main color:")
             enabled: root.shellClient.available
@@ -136,7 +136,7 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.label: qsTr("Preview:")
             implicitWidth: 240
             implicitHeight: 135
-            radius: 6
+            radius: Theme.controlRadius
             clip: true
             color: root.wallpaperColor
             border.color: Theme.border
@@ -167,7 +167,7 @@ Kirigami.ScrollablePage {
                 }
             }
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "wallpaperTypeCombo"
             Kirigami.FormData.label: qsTr("Type:")
             enabled: root.shellClient.available
@@ -186,6 +186,7 @@ Kirigami.ScrollablePage {
             spacing: 8
 
             TextField {
+                background: ShellFieldBackground {}
                 objectName: "wallpaperPathField"
                 Layout.fillWidth: true
                 readOnly: true
@@ -194,20 +195,20 @@ Kirigami.ScrollablePage {
                 selectionColor: Theme.accent
                 selectedTextColor: Theme.textOnAccent
             }
-            Button {
+            ShellButton {
                 objectName: "wallpaperBrowseButton"
                 enabled: root.shellClient.available
                 text: qsTr("Browse…")
                 onClicked: wallpaperFileDialog.open()
             }
-            Button {
+            ShellButton {
                 objectName: "wallpaperClearButton"
                 enabled: root.shellClient.available && root.wallpaperPath !== ""
                 text: qsTr("Clear")
                 onClicked: root.shellClient.setWallpaperPath("")
             }
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "wallpaperFitCombo"
             Kirigami.FormData.label: qsTr("Positioning:")
             visible: root.wallpaperType === "image"
@@ -231,7 +232,7 @@ Kirigami.ScrollablePage {
             Rectangle {
                 implicitWidth: 28
                 implicitHeight: 28
-                radius: 4
+                radius: Theme.controlRadius
                 color: root.wallpaperColor
                 border.color: Theme.border
                 border.width: 1
@@ -239,7 +240,7 @@ Kirigami.ScrollablePage {
             Label {
                 text: root.wallpaperColor
             }
-            Button {
+            ShellButton {
                 objectName: "wallpaperColorButton"
                 enabled: root.shellClient.available
                 text: qsTr("Choose Color…")
@@ -259,6 +260,7 @@ Kirigami.ScrollablePage {
 
     FileDialog {
         id: wallpaperFileDialog
+        objectName: "wallpaperFileDialog"
         title: qsTr("Choose Wallpaper Image")
         currentFolder: StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0]
         nameFilters: [
@@ -270,6 +272,7 @@ Kirigami.ScrollablePage {
 
     ColorDialog {
         id: wallpaperColorDialog
+        objectName: "wallpaperColorDialog"
         title: qsTr("Choose Background Color")
         onAccepted: root.shellClient.setWallpaperColor(selectedColor.toString())
     }

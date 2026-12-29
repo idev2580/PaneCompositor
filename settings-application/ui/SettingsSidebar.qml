@@ -48,6 +48,9 @@ Kirigami.ScrollablePage {
 
         section.property: "group"
         section.delegate: Kirigami.ListSectionHeader {
+            // Keep the full last row visible at the 480 px minimum height.
+            topPadding: 4
+            bottomPadding: 2
             required property string section
 
             objectName: "sectionHeader-" + section
@@ -55,12 +58,23 @@ Kirigami.ScrollablePage {
             text: qsTr(section)
         }
 
-        delegate: ItemDelegate {
+        delegate: ShellItemDelegate {
+            id: row
+            topPadding: 3
+            bottomPadding: 3
+            palette.text: highlighted ? Theme.textOnAccent : Theme.text
+            palette.highlightedText: Theme.textOnAccent
+            background: ShellButtonBackground {
+                control: row
+                implicitHeight: 28
+                selected: row.highlighted
+            }
             required property string categoryId
             required property string title
 
             objectName: "categoryRow-" + categoryId
-            width: sidebarList.width
+            // The scroll bar overlays the ListView even when inactive.
+            width: sidebarList.width - Kirigami.Units.gridUnit
             text: qsTr(title)
             highlighted: root.currentCategory === categoryId
             onClicked: root.selected(categoryId)

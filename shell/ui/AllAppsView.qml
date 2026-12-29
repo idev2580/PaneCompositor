@@ -15,6 +15,7 @@ ColumnLayout {
         id: search
         // Selection on the main colour: the palette's highlight is the focus
         // ring colour (PanelWindow.qml).
+        background: ShellFieldBackground {}
         selectionColor: Theme.accent
         selectedTextColor: Theme.textOnAccent
         objectName: "launcherSearch"
@@ -36,7 +37,7 @@ ColumnLayout {
         clip: true
         model: allApps.applications
         spacing: 4
-        ScrollBar.vertical: ScrollBar { }
+        ScrollBar.vertical: ScrollBar { id: scroll }
         section.property: "section"
         section.criteria: ViewSection.FullString
         section.delegate: Label {
@@ -57,7 +58,9 @@ ColumnLayout {
             required property string appId
             required property bool favorite
             required property string description
-            width: ListView.view.width
+            // Description wrapping changes row height and therefore scroll.size.
+            // Reserve the gutter independently of whether scrolling is needed.
+            width: Math.max(0, ListView.view.width - scroll.width)
             app: ({name: name, iconName: iconName, iconSource: iconSource, appId: appId, favorite: favorite, description: description})
             applications: allApps.applications
             windows: allApps.windows

@@ -31,6 +31,14 @@ void InputClient::subscribe() {
 		SIGNAL(tapToClickChanged()));
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("TouchpadNaturalScrollChanged"), this,
+		SIGNAL(touchpadNaturalScrollChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("MouseNaturalScrollChanged"), this,
+		SIGNAL(mouseNaturalScrollChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("VirtualKeyboardChanged"), this,
 		SIGNAL(virtualKeyboardChanged()));
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
@@ -69,6 +77,56 @@ bool InputClient::setTapToClick(bool enabled) {
 		iface_->call(QStringLiteral("SetTapToClick"), enabled);
 	if (!reply.isValid()) {
 		qWarning() << "SetTapToClick failed:" << reply.error().message();
+		return false;
+	}
+	return reply.value();
+}
+
+bool InputClient::touchpadNaturalScroll(bool* ok) {
+	const QDBusReply<bool> reply = iface_->call(QStringLiteral("GetTouchpadNaturalScroll"));
+	if (!reply.isValid()) {
+		qWarning() << "GetTouchpadNaturalScroll failed:" << reply.error().message();
+		if (ok) {
+			*ok = false;
+		}
+		return false;
+	}
+	if (ok) {
+		*ok = true;
+	}
+	return reply.value();
+}
+
+bool InputClient::setTouchpadNaturalScroll(bool enabled) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetTouchpadNaturalScroll"), enabled);
+	if (!reply.isValid()) {
+		qWarning() << "SetTouchpadNaturalScroll failed:" << reply.error().message();
+		return false;
+	}
+	return reply.value();
+}
+
+bool InputClient::mouseNaturalScroll(bool* ok) {
+	const QDBusReply<bool> reply = iface_->call(QStringLiteral("GetMouseNaturalScroll"));
+	if (!reply.isValid()) {
+		qWarning() << "GetMouseNaturalScroll failed:" << reply.error().message();
+		if (ok) {
+			*ok = false;
+		}
+		return false;
+	}
+	if (ok) {
+		*ok = true;
+	}
+	return reply.value();
+}
+
+bool InputClient::setMouseNaturalScroll(bool enabled) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetMouseNaturalScroll"), enabled);
+	if (!reply.isValid()) {
+		qWarning() << "SetMouseNaturalScroll failed:" << reply.error().message();
 		return false;
 	}
 	return reply.value();

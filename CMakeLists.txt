@@ -27,6 +27,25 @@ set(PANE_PORTAL_DATA_DIR "/usr/local/share/xdg-desktop-portal"
 set(PANE_DBUS_SERVICES_DIR "/usr/local/share/dbus-1/services"
     CACHE PATH "Directory for D-Bus session activation service files")
 
+if(BUILD_TESTING)
+    add_executable(pane-button-press-test common/tests/ButtonPress.cpp)
+    target_compile_features(pane-button-press-test PRIVATE cxx_std_20)
+    add_test(NAME pane-button-press COMMAND pane-button-press-test)
+
+    # Only report runtime coverage when all six UI test binaries are built.
+    find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+    set(PANE_COVERAGE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/common/tests/button_coverage.py")
+    if(PANE_BUILD_SHELL AND PANE_BUILD_SETTINGS_APPLICATION AND PANE_BUILD_POLKIT_AGENT
+            AND PANE_BUILD_PORTAL AND PANE_BUILD_LOCKSCREEN AND PANE_BUILD_OSK)
+        add_test(NAME pane-button-coverage COMMAND "${Python3_EXECUTABLE}" "${PANE_COVERAGE_SCRIPT}"
+            --build-dir "$<TARGET_FILE_DIR:pane-shell-ui-test>")
+        set_tests_properties(pane-button-coverage PROPERTIES TIMEOUT 7200)
+    else()
+        add_test(NAME pane-button-coverage-static
+            COMMAND "${Python3_EXECUTABLE}" "${PANE_COVERAGE_SCRIPT}" --static)
+    endif()
+endif()
+
 if(PANE_BUILD_COMPOSITOR)
     add_subdirectory(compositor)
 endif()

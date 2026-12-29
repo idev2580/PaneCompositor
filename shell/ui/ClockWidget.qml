@@ -3,13 +3,20 @@
 import QtQuick
 import QtQuick.Controls
 
-Label {
+ShellButton {
     id: clock
     objectName: "clock"
     property date currentTime: new Date()
     // YYYY-MM-DD(Day) HH:MI, e.g. 2026-12-20(Sun) 05:18 (D50).
     text: Qt.formatDateTime(currentTime, "yyyy-MM-dd(ddd) HH:mm")
-    font.bold: true
+    padding: 0
+    contentItem: Label {
+        text: clock.text
+        font.bold: true
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: Text.AlignHCenter
+        color: clock.highlighted ? Theme.textOnAccent : clock.palette.buttonText
+    }
     Timer {
         interval: 1000
         running: true

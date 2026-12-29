@@ -5,6 +5,7 @@
 #include <QString>
 #include <vector>
 #include <memory>
+#include <optional>
 #include "foreign-toplevel-client.h"
 namespace pane::shell {
 class WindowModel;
@@ -17,6 +18,7 @@ public:
         QString title;
         QString appId;
         bool active{};
+        std::optional<bool> pendingActive{};
         bool maximized{};
         bool minimized{};
         bool fullscreen{};

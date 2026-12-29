@@ -86,6 +86,7 @@ pane-osk (Qt Quick + LayerShellQt)
   - `VirtualKeyboardClient`: `QWaylandClientExtension`으로 `zwp_virtual_keyboard_manager_v1` 바인딩, `xkbcommon`으로 `us` keymap을 생성해 `memfd_create`로 전달. 모디파이어 활성 시 모디파이어 키코드(`KEY_LEFTSHIFT` 등)와 `zwp_virtual_keyboard_v1_modifiers`를 함께 전송.
   - `OskController`: `LayerShellQt::Window` (`LayerOverlay`, `AnchorBottom | AnchorLeft | AnchorRight`, `exclusiveZone = keyboardHeight`, `KeyboardInteractivityNone`) 및 `Theme` 동기화.
   - `OskWindow.qml` / `KeyButton.qml`: 화면 가로 폭 전체 5행 QWERTY + `Ctrl`/`Meta`/`Alt`/`Shift`/`Enter`/`Backspace`/`Space`/`한/영`(`KEY_HANGEUL`)/방향키/`Fn`(`Esc`, `F1`~`F12`).
+  - 2026-12-29: 키를 짧게 터치하면 손을 뗄 때 한 번 입력한다. 길게 터치하면 오른쪽 클릭으로 처리해 문자를 입력하거나 수정 키 상태를 바꾸지 않는다. 마우스 왼쪽 버튼은 누르는 즉시 입력하며, `Backspace`와 방향키는 누르고 있으면 반복 입력한다.
 - **Control Panel (`shell`)**:
   - `OskControl` + `ControlPanel.qml` (`ConnectivityTile`, `assets/icons/keyboard.svg`) + `OskPage.qml`: 타일 본체 클릭 시 `enabled` ↔ `disabled` 토글, 오른쪽 화살표 클릭 시 4가지 모드 및 물리 키보드 연결 상태 표시 페이지로 이동.
 

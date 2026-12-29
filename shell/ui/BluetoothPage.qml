@@ -17,13 +17,13 @@ ColumnLayout {
     Component.onDestruction: bluetooth.stopDiscovery()
     RowLayout {
         Layout.fillWidth: true
-        ToolButton {
+        ShellToolButton {
+            filled: true
             objectName: "bluetoothBackButton"
             icon.source: "qrc:/pane/icons/arrow_back.svg"
             display: AbstractButton.IconOnly
             text: qsTr("Back")
-            ToolTip.visible: hovered
-            ToolTip.text: text
+            ShellToolTip {}
             onClicked: bluetoothPage.backRequested()
         }
         Label { text: qsTr("Bluetooth"); font.bold: true; Layout.fillWidth: true }
@@ -39,7 +39,7 @@ ColumnLayout {
         Layout.fillHeight: true
         clip: true
         model: bluetoothPage.bluetooth.powered ? bluetoothPage.bluetooth.devices : []
-        delegate: ItemDelegate {
+        delegate: ShellItemDelegate {
             id: deviceRow
             required property var modelData
             width: ListView.view.width
@@ -59,14 +59,10 @@ ColumnLayout {
                 else if (modelData.paired) bluetoothPage.bluetooth.connectDevice(modelData.address)
                 else bluetoothPage.bluetooth.pair(modelData.address)
             }
-            TapHandler {
-                acceptedButtons: Qt.RightButton
-                onTapped: if (deviceRow.modelData.paired) forgetMenu.popup()
-            }
-            onPressAndHold: if (modelData.paired) forgetMenu.popup()
-            Menu {
+            inputArea.onContextRequested: if (deviceRow.modelData.paired) forgetMenu.popup()
+            ShellMenu {
                 id: forgetMenu
-                MenuItem {
+                ShellMenuItem {
                     icon.source: "qrc:/pane/icons/delete.svg"
                     text: qsTr("Forget")
                     onTriggered: bluetoothPage.bluetooth.forget(deviceRow.modelData.address)
@@ -105,6 +101,7 @@ ColumnLayout {
                 : qsTr("Pair with %1?").arg(pairingBox.request.name)
         }
         TextField {
+            background: ShellFieldBackground {}
             id: pairingCode
             // Selection on the main colour: the palette's highlight is the focus
             // ring colour (PanelWindow.qml).
@@ -122,13 +119,13 @@ ColumnLayout {
             onAccepted: pairButton.clicked()
         }
         RowLayout {
-            Button {
+            ShellButton {
                 objectName: "pairingCancel"
                 icon.source: "qrc:/pane/icons/cancel.svg"
                 text: qsTr("Cancel")
                 onClicked: bluetoothPage.bluetooth.replyPairing(false)
             }
-            Button {
+            ShellButton {
                 id: pairButton
                 objectName: "pairButton"
                 visible: pairingBox.request.kind !== "display"

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <string>
 #include <string_view>
 
 extern "C" {
@@ -19,6 +20,7 @@ namespace pane {
 
 class Keyboard;
 class Server;
+class Touch;
 
 // Injects emulated pointer, keyboard, and touch events into PaneCompositor's
 // seat and cursor pipeline (used by both libeis and legacy RemoteDesktop D-Bus
@@ -51,19 +53,21 @@ public:
 	void keyboardKeysym(std::uint32_t keysym, bool pressed,
 		std::uint32_t timeMsec);
 
-	void touchDown(std::uint32_t clientTouchId, double lx, double ly,
+	void touchDown(std::string_view session, std::uint32_t clientTouchId, double lx, double ly,
 		std::uint32_t timeMsec);
-	void touchDownOnOutput(std::string_view outputName,
+	void touchDownOnOutput(std::string_view session, std::string_view outputName,
 		std::uint32_t clientTouchId, double x, double y,
 		std::uint32_t timeMsec);
-	void touchMotion(std::uint32_t clientTouchId, double lx, double ly,
+	void touchMotion(std::string_view session, std::uint32_t clientTouchId, double lx, double ly,
 		std::uint32_t timeMsec);
-	void touchMotionOnOutput(std::string_view outputName,
+	void touchMotionOnOutput(std::string_view session, std::string_view outputName,
 		std::uint32_t clientTouchId, double x, double y,
 		std::uint32_t timeMsec);
-	void touchUp(std::uint32_t clientTouchId, bool cancel,
+	void touchUp(std::string_view session, std::uint32_t clientTouchId, bool cancel,
 		std::uint32_t timeMsec);
 	void touchFrame();
+	void cancelTouches(std::string_view session);
+	void cancelAllTouches();
 
 	[[nodiscard]] static std::uint32_t nowMsec() noexcept;
 
@@ -76,7 +80,7 @@ private:
 	bool keyboardInitialized_{};
 	std::unique_ptr<Keyboard> keyboardHandler_;
 	bool loggedKeyboardInput_{};
-	std::map<std::uint32_t, std::int32_t> touchPoints_;
+	std::map<std::string, std::unique_ptr<Touch>, std::less<>> touchDevices_;
 };
 
 } // namespace pane

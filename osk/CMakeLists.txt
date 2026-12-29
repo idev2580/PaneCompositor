@@ -11,6 +11,12 @@ pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
+if(PROJECT_IS_TOP_LEVEL)
+    include(CTest)
+endif()
+if(NOT TARGET pane-input)
+    add_subdirectory(../common pane-input)
+endif()
 
 set(VK_PROTOCOL "${CMAKE_CURRENT_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml")
 add_custom_command(
@@ -64,6 +70,7 @@ target_include_directories(pane-osk PRIVATE
     include
     "${CMAKE_CURRENT_BINARY_DIR}"
 )
+target_sources(pane-osk PRIVATE $<TARGET_OBJECTS:pane-input>)
 target_link_libraries(pane-osk PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
@@ -75,3 +82,14 @@ target_link_libraries(pane-osk PRIVATE
 )
 
 install(TARGETS pane-osk RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+if(BUILD_TESTING)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS QuickTest)
+    qt_add_executable(pane-osk-layout-test tests/main.cpp)
+    target_sources(pane-osk-layout-test PRIVATE $<TARGET_OBJECTS:pane-input>)
+    target_link_libraries(pane-osk-layout-test PRIVATE Qt6::QuickTest Qt6::Quick)
+    target_compile_definitions(pane-osk-layout-test PRIVATE
+        QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    add_test(NAME pane-osk-layout COMMAND pane-osk-layout-test -platform offscreen)
+    set_tests_properties(pane-osk-layout PROPERTIES ENVIRONMENT "QT_QUICK_BACKEND=software")
+endif()

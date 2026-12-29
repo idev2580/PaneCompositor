@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/InputDbus.hpp"
 
+#include "pane/InputManager.hpp"
 #include "pane/KeymapBuilder.hpp"
 #include "pane/Server.hpp"
 #include "pane/Wlroots.hpp"
@@ -31,6 +32,14 @@ bool InputDbus::initialize() {
 			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("SetTapToClick", "b", "b", methodSetTapToClick,
 			SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("GetTouchpadNaturalScroll", "", "b", methodGetTouchpadNaturalScroll,
+			SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("SetTouchpadNaturalScroll", "b", "b", methodSetTouchpadNaturalScroll,
+			SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("GetMouseNaturalScroll", "", "b", methodGetMouseNaturalScroll,
+			SD_BUS_VTABLE_UNPRIVILEGED),
+		SD_BUS_METHOD("SetMouseNaturalScroll", "b", "b", methodSetMouseNaturalScroll,
+			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("GetVirtualKeyboard", "", "s", methodGetVirtualKeyboard,
 			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_METHOD("SetVirtualKeyboard", "s", "b", methodSetVirtualKeyboard,
@@ -48,6 +57,8 @@ bool InputDbus::initialize() {
 		SD_BUS_METHOD("SetKeyRemaps", "a{sv}", "b", methodSetKeyRemaps,
 			SD_BUS_VTABLE_UNPRIVILEGED),
 		SD_BUS_SIGNAL("TapToClickChanged", "", 0),
+		SD_BUS_SIGNAL("TouchpadNaturalScrollChanged", "", 0),
+		SD_BUS_SIGNAL("MouseNaturalScrollChanged", "", 0),
 		SD_BUS_SIGNAL("VirtualKeyboardChanged", "", 0),
 		SD_BUS_SIGNAL("OskModeChanged", "", 0),
 		SD_BUS_SIGNAL("OskVisibleChanged", "b", 0),
@@ -179,6 +190,54 @@ int InputDbus::methodSetTapToClick(sd_bus_message* message, void* userdata,
 			"Expected tap-to-click enabled");
 	}
 	self.server_.setTapToClick(enabled != 0);
+	return sd_bus_reply_method_return(message, "b", 1);
+}
+
+int InputDbus::methodGetTouchpadNaturalScroll(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	static_cast<void>(retError);
+	auto& self = *static_cast<InputDbus*>(userdata);
+	return sd_bus_reply_method_return(message, "b",
+		self.server_.inputManager().touchpadNaturalScroll() ? 1 : 0);
+}
+
+int InputDbus::methodSetTouchpadNaturalScroll(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	auto& self = *static_cast<InputDbus*>(userdata);
+	int enabled = 0;
+	if (sd_bus_message_read(message, "b", &enabled) < 0) {
+		return sd_bus_error_setf(retError, SD_BUS_ERROR_INVALID_ARGS,
+			"Expected touchpad natural scrolling enabled");
+	}
+	self.server_.inputManager().setTouchpadNaturalScroll(enabled != 0);
+	if (sd_bus_emit_signal(self.bus_, objectPath, interfaceName,
+			"TouchpadNaturalScrollChanged", "") < 0) {
+		wlr_log(WLR_ERROR, "Failed to emit TouchpadNaturalScrollChanged");
+	}
+	return sd_bus_reply_method_return(message, "b", 1);
+}
+
+int InputDbus::methodGetMouseNaturalScroll(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	static_cast<void>(retError);
+	auto& self = *static_cast<InputDbus*>(userdata);
+	return sd_bus_reply_method_return(message, "b",
+		self.server_.inputManager().mouseNaturalScroll() ? 1 : 0);
+}
+
+int InputDbus::methodSetMouseNaturalScroll(sd_bus_message* message, void* userdata,
+	sd_bus_error* retError) {
+	auto& self = *static_cast<InputDbus*>(userdata);
+	int enabled = 0;
+	if (sd_bus_message_read(message, "b", &enabled) < 0) {
+		return sd_bus_error_setf(retError, SD_BUS_ERROR_INVALID_ARGS,
+			"Expected mouse natural scrolling enabled");
+	}
+	self.server_.inputManager().setMouseNaturalScroll(enabled != 0);
+	if (sd_bus_emit_signal(self.bus_, objectPath, interfaceName,
+			"MouseNaturalScrollChanged", "") < 0) {
+		wlr_log(WLR_ERROR, "Failed to emit MouseNaturalScrollChanged");
+	}
 	return sd_bus_reply_method_return(message, "b", 1);
 }
 

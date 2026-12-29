@@ -162,36 +162,12 @@ XwaylandView* Cursor::titleBarAt(double lx, double ly,
 	return part == XwaylandTitleBar::Part::None ? nullptr : view;
 }
 
-void Cursor::pressTouchTitleBar(std::int32_t seatTouchId, XwaylandView& view,
-		XwaylandTitleBar::Part part) {
-	touchTitleBarPresses_[seatTouchId] = TitleBarPress{&view, part};
-}
-
-bool Cursor::releaseTouchTitleBar(std::int32_t seatTouchId, double lx,
-		double ly) {
-	const auto iterator = touchTitleBarPresses_.find(seatTouchId);
-	if (iterator == touchTitleBarPresses_.end()) return false;
-	const TitleBarPress press = iterator->second;
-	touchTitleBarPresses_.erase(iterator);
-	XwaylandTitleBar::Part part = XwaylandTitleBar::Part::None;
-	if (titleBarAt(lx, ly, part) == press.view && part == press.part) {
-		press.view->pressTitleBarButton(part);
-	}
-	return true;
-}
-
-void Cursor::cancelTouchTitleBar(std::int32_t seatTouchId) noexcept {
-	touchTitleBarPresses_.erase(seatTouchId);
-}
-
 void Cursor::forgetTitleBarView(const XwaylandView* view) noexcept {
 	if (pressedTitleBarView_ == view) {
 		pressedTitleBarView_ = nullptr;
 		pressedTitleBarPart_ = XwaylandTitleBar::Part::None;
 	}
-	std::erase_if(touchTitleBarPresses_, [view](const auto& entry) {
-		return entry.second.view == view;
-	});
+	titlebarInput_.forgetView(view);
 }
 
 bool Cursor::sendPressToXwaylandMenu() {

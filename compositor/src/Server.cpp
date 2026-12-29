@@ -5,6 +5,7 @@
 #include "pane/BusWait.hpp"
 #include "pane/Cursor.hpp"
 #include "pane/DisplayDbus.hpp"
+#include "pane/EisInputBridge.hpp"
 #include "pane/EisServer.hpp"
 #include "pane/EventLoopMonitor.hpp"
 #include "pane/FallbackKeyboard.hpp"
@@ -71,6 +72,7 @@ Server::Server() noexcept
 	  newToplevelListener_{this, &Server::handleNewToplevel},
 	  newPopupListener_{this, &Server::handleNewPopup},
 	  newLayerSurfaceListener_{this, &Server::handleNewLayerSurface},
+	  keyboardFocusListener_{this, &Server::handleKeyboardFocusChange},
 	  requestSelectionListener_{this, &Server::handleRequestSelection},
 	  saveSessionOutputsListener_{this, &Server::saveSessionOutputs},
 	  sessionActiveListener_{this, &Server::handleSessionActive} {}
@@ -242,6 +244,7 @@ bool Server::initialize() {
 	newToplevelListener_.connect(xdgShell_->events.new_toplevel);
 	newPopupListener_.connect(xdgShell_->events.new_popup);
 	newLayerSurfaceListener_.connect(layerShell_->events.new_surface);
+	keyboardFocusListener_.connect(seat_->keyboard_state.events.focus_change);
 	requestSelectionListener_.connect(seat_->events.request_set_selection);
 	return true;
 }
@@ -313,6 +316,7 @@ Server::~Server() {
 	newToplevelListener_.disconnect();
 	newPopupListener_.disconnect();
 	newLayerSurfaceListener_.disconnect();
+	keyboardFocusListener_.disconnect();
 	requestSelectionListener_.disconnect();
 	if (sigintSource_) {
 		wl_event_source_remove(sigintSource_);
@@ -552,6 +556,18 @@ wlr_box Server::placementArea(wlr_output* output) const noexcept {
     return area;
 }
 
+void Server::setMainColor(MainColor color) {
+	if (mainColor_ == color) return;
+	mainColor_ = color;
+	for (const auto& view : views_) view->refreshColors();
+}
+
+void Server::setColorScheme(ColorScheme scheme) {
+	if (colorScheme_ == scheme) return;
+	colorScheme_ = scheme;
+	for (const auto& view : views_) view->refreshColors();
+}
+
 void Server::refreshViewLayouts() {
 	// Avoid moving windows onto the last remaining monitor or resetting
 	// X11 to scale 1 while DRM disconnects and rescans the connectors.
@@ -576,10 +592,10 @@ void Server::updateSeatCapabilities() noexcept {
 	// PANE_TEST_INPUT: each wtype/wlrctl run adds and removes its own
 	// virtual device. If the capability came and went with it, clients would
 	// bind wl_keyboard/wl_pointer only after the first event was sent and
-	// lose it, so the test session keeps both capabilities all the time.
+	// lose it. Keep touch available for emulated input on headless seats too.
 	if (testInput_) {
 		capabilities |= WL_SEAT_CAPABILITY_POINTER |
-			WL_SEAT_CAPABILITY_KEYBOARD;
+			WL_SEAT_CAPABILITY_KEYBOARD | WL_SEAT_CAPABILITY_TOUCH;
 	}
 	// A new client must get a keymap before focus and modifiers, even
 	// when the last device to type was a short-lived virtual keyboard.
@@ -588,6 +604,24 @@ void Server::updateSeatCapabilities() noexcept {
 		wlr_seat_set_keyboard(seat_, physical ? physical : fallbackKeyboard_->device());
 	}
 	wlr_seat_set_capabilities(seat_, capabilities);
+}
+
+void Server::handleKeyboardFocusChange(wl_listener* listener, void*) {
+	SignalListener::owner<Server>(listener).syncActiveView();
+}
+
+void Server::syncActiveView() {
+	// A keyboard grab can reject notify_enter or clear_focus. Publish only
+	// the actual seat owner, clearing any previous activation first.
+	View* focused = viewForSurface(seat_->keyboard_state.focused_surface);
+	for (const auto& view : views_) {
+		if (view.get() != focused && view->mapped() && view->active()) {
+			view->setActive(false);
+		}
+	}
+	if (focused && focused->mapped() && !focused->active()) {
+		focused->setActive(true);
+	}
 }
 
 void Server::focusSurface(wlr_surface* surface) {
@@ -619,9 +653,6 @@ void Server::focusSurface(wlr_surface* surface) {
 	wlr_surface* previous = seat_->keyboard_state.focused_surface;
 	if (previous == surface) {
 		return;
-	}
-	if (View* previousView = viewForSurface(previous)) {
-		previousView->setActive(false);
 	}
 	if (wlr_keyboard* keyboard = wlr_seat_get_keyboard(seat_)) {
 		wlr_seat_keyboard_notify_enter(seat_, surface, keyboard->keycodes,
@@ -720,11 +751,6 @@ void Server::clearFocus() {
 	if (wlr_surface* exclusive = exclusiveKeyboardSurface()) {
 		focusSurface(exclusive);
 		return;
-	}
-	if (View* previousView = viewForSurface(
-			seat_->keyboard_state.focused_surface);
-		previousView && previousView->mapped()) {
-		previousView->setActive(false);
 	}
 	wlr_seat_keyboard_notify_clear_focus(seat_);
 }
@@ -1048,9 +1074,7 @@ std::vector<Output*> Server::outputList() const {
 void Server::cancelTouchInput() {
 	cursor_->cancelTouchGrab();
 	cursor_->cancelInteractive();
-	for (const auto& touch : touches_) {
-		touch->cancelAll();
-	}
+	cancelAllTouches();
 }
 
 void Server::resendKeyboardModifiers() {
@@ -1081,6 +1105,8 @@ void Server::removeOutput(Output& output) {
 }
 void Server::addView(std::unique_ptr<View> view) {
 	views_.push_back(std::move(view));
+	// A reclassified Xwayland surface may have mapped before registration.
+	if (views_.back()->mapped()) syncActiveView();
 }
 void Server::removeView(View& view) { eraseOwned(views_, view); }
 
@@ -1500,6 +1526,7 @@ void Server::outputFramed(wlr_output* output) {
 }
 
 void Server::cancelAllTouches() {
+	if (eisServer_) eisServer_->bridge().cancelAllTouches();
 	for (const auto& touch : touches_) {
 		touch->cancelAll();
 	}

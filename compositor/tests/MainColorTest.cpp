@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/MainColor.hpp"
 
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 
@@ -17,6 +18,21 @@ void require(bool condition, const char* message) {
 bool premultiplied(const std::array<float, 4>& color) {
 	return color[0] <= color[3] && color[1] <= color[3] && color[2] <= color[3] &&
 		color[3] > 0.0F && color[3] <= 1.0F;
+}
+
+double linearChannel(double c) {
+	return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+}
+
+double luminance(const pane::RgbaColor& c) {
+	return 0.2126 * linearChannel(c.r) + 0.7152 * linearChannel(c.g) +
+		0.0722 * linearChannel(c.b);
+}
+
+double contrastRatio(const pane::RgbaColor& a, const pane::RgbaColor& b) {
+	const double l1 = luminance(a);
+	const double l2 = luminance(b);
+	return (std::max(l1, l2) + 0.05) / (std::min(l1, l2) + 0.05);
 }
 }
 
@@ -58,5 +74,28 @@ int main() {
 		require(dark.border[3] == 1.0F, "the preview edge must be opaque");
 		require(light.fill != dark.fill, "the inside tint must follow the scheme");
 	}
+
+	// Xwayland title bar colours follow all four Theme.qml combinations and
+	// preserve at least 4.5:1 contrast for active text and icons.
+	for (const auto scheme : {pane::ColorScheme::Dark, pane::ColorScheme::Light}) {
+		const auto purple = pane::titleBarColors(pane::MainColor::Purple, scheme);
+		const auto blue = pane::titleBarColors(pane::MainColor::Blue, scheme);
+		require(purple.activeBackground.r != blue.activeBackground.r ||
+				purple.activeBackground.g != blue.activeBackground.g ||
+				purple.activeBackground.b != blue.activeBackground.b,
+			"title bar surface must differ between purple and blue");
+		require(contrastRatio(purple.activeForeground, purple.activeBackground) >= 4.5,
+			"purple title bar active foreground must meet 4.5:1 contrast");
+		require(contrastRatio(blue.activeForeground, blue.activeBackground) >= 4.5,
+			"blue title bar active foreground must meet 4.5:1 contrast");
+		require(contrastRatio(purple.inactiveForeground, purple.inactiveBackground) >= 3.0,
+			"purple title bar inactive foreground must remain legible");
+		require(contrastRatio(blue.inactiveForeground, blue.inactiveBackground) >= 3.0,
+			"blue title bar inactive foreground must remain legible");
+	}
+	const auto darkPurple = pane::titleBarColors(pane::MainColor::Purple, pane::ColorScheme::Dark);
+	const auto lightPurple = pane::titleBarColors(pane::MainColor::Purple, pane::ColorScheme::Light);
+	require(luminance(darkPurple.activeBackground) < luminance(lightPurple.activeBackground),
+		"light title bar must be brighter than dark title bar");
 	return EXIT_SUCCESS;
 }

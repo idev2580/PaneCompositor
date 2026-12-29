@@ -13,6 +13,7 @@
 
 namespace pane::shell {
 ApplicationModel::ApplicationModel(QObject* parent) : QAbstractListModel{parent} {
+    pinnedIds_ = QSettings{}.value(QStringLiteral("taskbar/pinned")).toStringList();
     favoriteIds_ = QSettings{}.value(QStringLiteral("launcher/favorites")).toStringList();
     auto* watcher = new QFileSystemWatcher(this);
     auto* debounce = new QTimer(this);
@@ -110,6 +111,7 @@ void ApplicationModel::reload() {
     endResetModel();
     if (removed) Q_EMIT categoryChanged();
     Q_EMIT categoriesChanged();
+    Q_EMIT pinnedIdsChanged();
     Q_EMIT favoritesChanged();
 }
 int ApplicationModel::rowCount(const QModelIndex& parent) const {
@@ -177,6 +179,18 @@ QVariantMap ApplicationModel::entryData(const Entry& entry) const {
     return {{"appId", entry.id}, {"name", entry.name}, {"iconName", entry.iconName},
         {"iconSource", entry.iconSource}, {"favorite", favoriteIds_.contains(entry.id)},
         {"description", entry.description}, {"section", entry.section}};
+}
+QStringList ApplicationModel::pinnedIds() const {
+    QStringList result;
+    for (const auto& id : pinnedIds_) {
+        for (const auto& entry : entries_) if (entry.id == id) result.append(id);
+    }
+    return result;
+}
+void ApplicationModel::togglePin(const QString& id) {
+    if (!pinnedIds_.removeAll(id)) pinnedIds_.append(id);
+    QSettings{}.setValue(QStringLiteral("taskbar/pinned"), pinnedIds_);
+    Q_EMIT pinnedIdsChanged();
 }
 QVariantList ApplicationModel::favorites() const {
     QVariantList result;

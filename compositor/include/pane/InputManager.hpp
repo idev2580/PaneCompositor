@@ -8,12 +8,8 @@ struct wlr_input_device;
 
 namespace pane {
 
-// Global touchpad policy: tap-to-click on every capable pointer device.
-// Applied to each device when it appears and re-applied to all devices
-// when the setting changes. One finger taps left-click, two fingers
-// right-click (libinput LRM tap map); devices without tap support
-// (plain mice) are left alone. This is intentionally global, not
-// per-device; per-device overrides remain a future extension.
+// Apply tap-to-click and independent mouse and touchpad scroll settings
+// when devices appear and whenever the corresponding policy changes.
 class InputManager final {
 public:
 	InputManager() noexcept = default;
@@ -29,10 +25,23 @@ public:
 		return tapToClick_;
 	}
 
+	void setTouchpadNaturalScroll(bool enabled);
+	[[nodiscard]] bool touchpadNaturalScroll() const noexcept {
+		return touchpadNaturalScroll_;
+	}
+
+	void setMouseNaturalScroll(bool enabled);
+	[[nodiscard]] bool mouseNaturalScroll() const noexcept {
+		return mouseNaturalScroll_;
+	}
+
 private:
 	void applyTap(wlr_input_device* device) const;
+	void applyScroll(wlr_input_device* device) const;
 
 	bool tapToClick_{true};
+	bool touchpadNaturalScroll_{false};
+	bool mouseNaturalScroll_{false};
 	std::vector<wlr_input_device*> devices_;
 };
 

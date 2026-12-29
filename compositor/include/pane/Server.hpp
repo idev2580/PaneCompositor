@@ -192,9 +192,9 @@ public:
 	[[nodiscard]] wlr_keyboard* physicalKeyboard() const noexcept;
 	// Main colour and dark/light scheme, used by the maximize preview.
 	[[nodiscard]] MainColor mainColor() const noexcept { return mainColor_; }
-	void setMainColor(MainColor color) noexcept { mainColor_ = color; }
+	void setMainColor(MainColor color);
 	[[nodiscard]] ColorScheme colorScheme() const noexcept { return colorScheme_; }
-	void setColorScheme(ColorScheme scheme) noexcept { colorScheme_ = scheme; }
+	void setColorScheme(ColorScheme scheme);
 
 	wlr_foreign_toplevel_manager_v1* foreignToplevelManager() const { return foreignToplevelManager_; }
 	wlr_ext_foreign_toplevel_list_v1* extForeignToplevelList() const noexcept {
@@ -341,6 +341,8 @@ private:
 	static void handleNewPopup(wl_listener* listener, void* data);
 	static void handleNewToplevel(wl_listener* listener, void* data);
 	static void handleNewLayerSurface(wl_listener* listener, void* data);
+	void syncActiveView();
+	static void handleKeyboardFocusChange(wl_listener* listener, void* data);
 	static void handleRequestSelection(wl_listener* listener, void* data);
 	static int handleTerminateSignal(int signalNumber, void* data);
 
@@ -438,6 +440,7 @@ private:
 	SignalListener newToplevelListener_;
 	SignalListener newPopupListener_;
 	SignalListener newLayerSurfaceListener_;
+	SignalListener keyboardFocusListener_;
 	SignalListener requestSelectionListener_;
 	std::vector<SessionOutput> sessionOutputs_;
 	SignalListener saveSessionOutputsListener_;

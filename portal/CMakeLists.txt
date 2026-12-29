@@ -15,6 +15,12 @@ pkg_check_modules(WAYLAND_SCANNER REQUIRED wayland-scanner)
 pkg_get_variable(WAYLAND_SCANNER_BIN wayland-scanner wayland_scanner)
 
 qt_standard_project_setup(REQUIRES 6.8)
+if(PROJECT_IS_TOP_LEVEL)
+    include(CTest)
+endif()
+if(NOT TARGET pane-input)
+    add_subdirectory(../common pane-input)
+endif()
 
 set(PORTAL_PROTOCOLS_DIR "${CMAKE_CURRENT_BINARY_DIR}/protocols")
 file(MAKE_DIRECTORY "${PORTAL_PROTOCOLS_DIR}")
@@ -107,6 +113,7 @@ target_compile_options(pane-portal PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic -Wshadow -Wconversion>
 )
 target_include_directories(pane-portal PRIVATE include "${PORTAL_PROTOCOLS_DIR}")
+target_sources(pane-portal PRIVATE $<TARGET_OBJECTS:pane-input>)
 target_link_libraries(pane-portal PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
@@ -119,9 +126,6 @@ target_link_libraries(pane-portal PRIVATE
 
 install(TARGETS pane-portal RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-if(PROJECT_IS_TOP_LEVEL)
-    include(CTest)
-endif()
 if(BUILD_TESTING)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test QuickTest)
 
@@ -152,7 +156,8 @@ if(BUILD_TESTING)
     qt_add_executable(pane-portal-consent-dialog-test
         tests/ConsentDialogTestMain.cpp
     )
-    target_link_libraries(pane-portal-consent-dialog-test PRIVATE Qt6::QuickTest)
+    target_sources(pane-portal-consent-dialog-test PRIVATE $<TARGET_OBJECTS:pane-input>)
+    target_link_libraries(pane-portal-consent-dialog-test PRIVATE Qt6::QuickTest Qt6::Quick)
     target_compile_definitions(pane-portal-consent-dialog-test PRIVATE
         QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     add_test(NAME pane-portal-consent-dialog

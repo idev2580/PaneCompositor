@@ -18,6 +18,7 @@ class ApplicationModel final : public QAbstractListModel {
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QString category READ category WRITE setCategory NOTIFY categoryChanged)
     Q_PROPERTY(QStringList categories READ categories NOTIFY categoriesChanged)
+    Q_PROPERTY(QStringList pinnedIds READ pinnedIds NOTIFY pinnedIdsChanged)
     Q_PROPERTY(QVariantList favorites READ favorites NOTIFY favoritesChanged)
 public:
     explicit ApplicationModel(QObject* parent = nullptr);
@@ -31,6 +32,8 @@ public:
     Q_INVOKABLE QVariantList desktopActions(const QString& id) const;
     Q_INVOKABLE bool launchAction(const QString& id, const QString& action);
     Q_INVOKABLE bool launchId(const QString& id);
+    QStringList pinnedIds() const;
+    Q_INVOKABLE void togglePin(const QString& id);
     Q_INVOKABLE void toggleFavorite(const QString& id);
     Q_INVOKABLE bool moveFavorite(const QString& id, const QString& targetId);
     Q_INVOKABLE QVariantMap application(const QString& id) const;
@@ -43,6 +46,7 @@ Q_SIGNALS:
     void errorChanged();
     void categoriesChanged();
     void categoryChanged();
+    void pinnedIdsChanged();
     void favoritesChanged();
 private:
     struct Unref { void operator()(GAppInfo* app) const { g_object_unref(app); } };
@@ -71,6 +75,7 @@ private:
     QString error_;
     QString category_;
     QStringList categories_;
+    QStringList pinnedIds_;
     QStringList favoriteIds_;
 };
 } // namespace pane::shell

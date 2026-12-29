@@ -21,7 +21,11 @@ public:
 	void subscribe();
 
 	bool tapToClick(bool* ok = nullptr);
+	bool touchpadNaturalScroll(bool* ok = nullptr);
+	bool mouseNaturalScroll(bool* ok = nullptr);
 	bool setTapToClick(bool enabled);
+	bool setTouchpadNaturalScroll(bool enabled);
+	bool setMouseNaturalScroll(bool enabled);
 	QString virtualKeyboard(bool* ok = nullptr);
 	bool setVirtualKeyboard(const QString& desktopPath);
 	QString oskMode(bool* ok = nullptr);
@@ -32,6 +36,8 @@ public:
 
 signals:
 	void tapToClickChanged();
+	void touchpadNaturalScrollChanged();
+	void mouseNaturalScrollChanged();
 	void virtualKeyboardChanged();
 	void oskModeChanged();
 	void hasPhysicalKeyboardChanged(bool present);

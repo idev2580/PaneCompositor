@@ -1,0 +1,972 @@
+{
+  "sources": {
+    "lockscreen/ui/IconKey.qml": {
+      "IconKey.AbstractButton.1": "root id=button",
+      "IconKey.ClickArea.1": "id=area onPressedChanged"
+    },
+    "lockscreen/ui/LockForm.qml": {
+      "LockForm.IconKey.1": "id=showPassword objectName=\"lockShowPassword\"",
+      "LockForm.IconKey.2": "objectName=\"lockSubmit\" onClicked",
+      "LockForm.IconKey.3": "id=modeSwitch objectName=\"lockModeSwitch\" onClicked"
+    },
+    "lockscreen/ui/PadKey.qml": {
+      "PadKey.AbstractButton.1": "root id=key",
+      "PadKey.ClickArea.1": "id=area"
+    },
+    "lockscreen/ui/PasswordPad.qml": {
+      "PasswordPad.AbstractButton.1": "component:Key id=button",
+      "PasswordPad.ClickArea.1": "id=area",
+      "PasswordPad.Key.1": "objectName=\"key\"+modelData.label onClicked",
+      "PasswordPad.Key.2": "objectName=\"shift\" onClicked",
+      "PasswordPad.Key.3": "objectName=\"space\" onClicked",
+      "PasswordPad.IconKey.1": "objectName=\"erase\" onClicked",
+      "PasswordPad.IconKey.2": "objectName=\"enter\" onClicked"
+    },
+    "lockscreen/ui/PinPad.qml": {
+      "PinPad.PadKey.1": "objectName=\"padKey\"+modelData onClicked",
+      "PinPad.PadKey.2": "objectName=\"padKey0\" onClicked",
+      "PinPad.IconKey.1": "objectName=\"padBackspace\" onClicked"
+    },
+    "osk/ui/KeyButton.qml": {
+      "KeyButton.Rectangle.1": "root id=key",
+      "KeyButton.MouseArea.1": "id=pressArea onPressed onReleased",
+      "KeyButton.ClickArea.1": "id=touch mode=ClickArea.TouchOnly onClicked"
+    },
+    "osk/ui/OskWindow.qml": {
+      "OskWindow.KeyButton.1": "delegate objectName=\"code\"+modelData.code onTriggered",
+      "OskWindow.KeyButton.2": "objectName=\"keyBackspace\" onTriggered",
+      "OskWindow.KeyButton.3": "objectName=\"keyTab\" onTriggered",
+      "OskWindow.KeyButton.4": "delegate objectName=\"code\"+modelData.code onTriggered",
+      "OskWindow.KeyButton.5": "objectName=\"keyLeftShift\" onTriggered",
+      "OskWindow.KeyButton.6": "delegate objectName=\"code\"+modelData.code onTriggered",
+      "OskWindow.KeyButton.7": "objectName=\"keyEnter\" onTriggered",
+      "OskWindow.KeyButton.8": "objectName=\"keyShiftLower\" onTriggered",
+      "OskWindow.KeyButton.9": "delegate objectName=\"code\"+modelData.code onTriggered",
+      "OskWindow.KeyButton.10": "objectName=\"keyUp\" onTriggered",
+      "OskWindow.KeyButton.11": "objectName=\"keyRightShift\" onTriggered",
+      "OskWindow.KeyButton.12": "objectName=\"keyFn\" onTriggered",
+      "OskWindow.KeyButton.13": "objectName=\"keyCtrl\" onTriggered",
+      "OskWindow.KeyButton.14": "objectName=\"keyMeta\" onTriggered",
+      "OskWindow.KeyButton.15": "objectName=\"keyAlt\" onTriggered",
+      "OskWindow.KeyButton.16": "objectName=\"keySpace\" onTriggered",
+      "OskWindow.KeyButton.17": "objectName=\"keyHangeul\" onTriggered",
+      "OskWindow.KeyButton.18": "objectName=\"keyLeft\" onTriggered",
+      "OskWindow.KeyButton.19": "objectName=\"keyDown\" onTriggered",
+      "OskWindow.KeyButton.20": "objectName=\"keyRight\" onTriggered"
+    },
+    "polkit-agent/ui/AuthenticationDialog.qml": {
+      "AuthenticationDialog.ComboBox.1": "id=chooser objectName=\"identityChooser\"",
+      "AuthenticationDialog.ClickArea.1": "mode=ClickArea.Combo",
+      "AuthenticationDialog.ItemDelegate.1": "delegate objectName=\"identity\"+index",
+      "AuthenticationDialog.ClickArea.2": "id=rowArea",
+      "AuthenticationDialog.Button.1": "id=cancelButton objectName=\"cancelButton\" onClicked",
+      "AuthenticationDialog.ClickArea.3": "id=cancelArea",
+      "AuthenticationDialog.Button.2": "id=authenticateButton objectName=\"authenticateButton\" onClicked",
+      "AuthenticationDialog.ClickArea.4": "id=authenticateArea"
+    },
+    "portal/ui/ConsentDialog.qml": {
+      "ConsentDialog.Button.1": "component:ConsentButton",
+      "ConsentDialog.ClickArea.1": "id=area",
+      "ConsentDialog.CheckBox.1": "component:ConsentCheck",
+      "ConsentDialog.ClickArea.2": "id=area",
+      "ConsentDialog.ConsentButton.1": "objectName=\"monitorTabButton\" onClicked",
+      "ConsentDialog.ConsentButton.2": "objectName=\"windowTabButton\" onClicked",
+      "ConsentDialog.ItemDelegate.1": "delegate id=sourceItem objectName=\"source\"+index onClicked",
+      "ConsentDialog.ClickArea.3": "id=sourceArea",
+      "ConsentDialog.ConsentCheck.1": "objectName=\"keyboardCheck\" onToggled",
+      "ConsentDialog.ConsentCheck.2": "objectName=\"pointerCheck\" onToggled",
+      "ConsentDialog.ConsentCheck.3": "objectName=\"touchCheck\" onToggled",
+      "ConsentDialog.ConsentCheck.4": "objectName=\"rememberCheck\" onToggled",
+      "ConsentDialog.ConsentButton.3": "id=cancelButton objectName=\"cancelButton\" onClicked",
+      "ConsentDialog.ConsentButton.4": "objectName=\"allowButton\" onClicked"
+    },
+    "settings-application/ui/ApplicationPicker.qml": {
+      "ApplicationPicker.ShellComboBox.1": "id=picker objectName=(root.singleType?\"single-\":\"app-\")+root.types"
+    },
+    "settings-application/ui/BluetoothDetail.qml": {
+      "BluetoothDetail.DetailTitle.1": "titleDelegate",
+      "BluetoothDetail.SettingsSwitch.1": "objectName=\"bluetoothPower\" onToggled",
+      "BluetoothDetail.ShellToolButton.1": "id=renameAdapter objectName=\"bluetoothAdapterRename\" onClicked",
+      "BluetoothDetail.SettingsSwitch.2": "objectName=\"bluetoothDiscoverable\" onToggled",
+      "BluetoothDetail.ShellItemDelegate.1": "id=deviceButton objectName=\"deviceButton\" onClicked",
+      "BluetoothDetail.ShellToolButton.2": "objectName=\"deviceConnect\" onClicked",
+      "BluetoothDetail.ShellToolButton.3": "objectName=\"deviceMore\" onToggled",
+      "BluetoothDetail.ShellToolButton.4": "id=renameDevice objectName=\"deviceRename\" onClicked",
+      "BluetoothDetail.CheckBox.1": "objectName=\"deviceTrusted\" onToggled",
+      "BluetoothDetail.ClickArea.1": "id=input1",
+      "BluetoothDetail.CheckBox.2": "objectName=\"deviceBlocked\" onToggled",
+      "BluetoothDetail.ClickArea.2": "id=input2",
+      "BluetoothDetail.ShellButton.1": "objectName=\"deviceForget\" onClicked"
+    },
+    "settings-application/ui/BrightnessDetail.qml": {
+      "BrightnessDetail.DetailTitle.1": "titleDelegate"
+    },
+    "settings-application/ui/ConnectionEditor.qml": {
+      "ConnectionEditor.CheckBox.1": "objectName=\"connectionAutoconnect\" onToggled",
+      "ConnectionEditor.ClickArea.1": "id=input1",
+      "ConnectionEditor.SettingsSpinBox.1": "objectName=\"connectionPriority\"",
+      "ConnectionEditor.CheckBox.2": "objectName=\"connectionAllUsers\" onToggled",
+      "ConnectionEditor.ClickArea.2": "id=input2",
+      "ConnectionEditor.ShellComboBox.1": "objectName=\"connectionMetered\"",
+      "ConnectionEditor.CheckBox.3": "objectName=\"connectionHidden\" onToggled",
+      "ConnectionEditor.ClickArea.3": "id=input3",
+      "ConnectionEditor.ShellComboBox.2": "objectName=\"connectionMac\"",
+      "ConnectionEditor.ShellComboBox.3": "objectName=\"connectionSecurity\"",
+      "ConnectionEditor.ShellComboBox.4": "objectName=\"connectionEapMethod\"",
+      "ConnectionEditor.ShellComboBox.5": "objectName=\"connectionPhase2\"",
+      "ConnectionEditor.ShellToolButton.1": "id=passwordReveal objectName=\"connectionPasswordReveal\" onToggled",
+      "ConnectionEditor.ShellComboBox.6": "objectName=\"connectionPasswordStorage\"",
+      "ConnectionEditor.IpSettings.1": "objectName=\"ipv4Settings\" prefix=\"ipv4\"",
+      "ConnectionEditor.IpSettings.2": "objectName=\"ipv6Settings\" prefix=\"ipv6\"",
+      "ConnectionEditor.ShellButton.1": "objectName=\"connectionForget\" onClicked",
+      "ConnectionEditor.ShellButton.2": "objectName=\"connectionCancel\" onClicked",
+      "ConnectionEditor.ShellButton.3": "objectName=\"connectionSave\" onClicked",
+      "ConnectionEditor.DialogButtonBox.1": "footer",
+      "ConnectionEditor.ShellButton.4": "objectName=\"forgetConfirm\" buttonRole=DialogButtonBox.AcceptRole",
+      "ConnectionEditor.ShellButton.5": "objectName=\"forgetCancel\" buttonRole=DialogButtonBox.RejectRole"
+    },
+    "settings-application/ui/DefaultApplicationsDetail.qml": {
+      "DefaultApplicationsDetail.DetailTitle.1": "titleDelegate",
+      "DefaultApplicationsDetail.ShellButton.1": "objectName=\"refreshApplications\" onClicked",
+      "DefaultApplicationsDetail.ApplicationPicker.1": "delegate",
+      "DefaultApplicationsDetail.ShellComboBox.1": "objectName=\"mimeTypePicker\"",
+      "DefaultApplicationsDetail.ApplicationPicker.2": "singleType=true"
+    },
+    "settings-application/ui/DetailTitle.qml": {
+      "DetailTitle.ShellToolButton.1": "objectName=\"backButton\" onClicked"
+    },
+    "settings-application/ui/DisplayDetail.qml": {
+      "DisplayDetail.DetailTitle.1": "titleDelegate",
+      "DisplayDetail.MonitorCanvas.1": "objectName=\"monitorCanvas\"",
+      "DisplayDetail.MonitorForm.1": "objectName=\"monitorForm\"",
+      "DisplayDetail.MonitorCanvas.2": "objectName=\"narrowMonitorCanvas\"",
+      "DisplayDetail.MonitorForm.2": "objectName=\"narrowMonitorForm\""
+    },
+    "settings-application/ui/InputsDetail.qml": {
+      "InputsDetail.DetailTitle.1": "titleDelegate",
+      "InputsDetail.SettingsSwitch.1": "objectName=\"tapToClickSwitch\" onClicked",
+      "InputsDetail.SettingsSwitch.2": "objectName=\"touchpadNaturalScrollSwitch\" onClicked",
+      "InputsDetail.SettingsSwitch.3": "objectName=\"mouseNaturalScrollSwitch\" onClicked",
+      "InputsDetail.ShellComboBox.1": "objectName=\"virtualKeyboardCombo\"",
+      "InputsDetail.ShellComboBox.2": "id=remapFromCombo objectName=\"remapFromCombo\"",
+      "InputsDetail.ShellComboBox.3": "id=remapToCombo objectName=\"remapToCombo\"",
+      "InputsDetail.ShellButton.1": "objectName=\"addKeyRemapButton\" onClicked",
+      "InputsDetail.ShellToolButton.1": "objectName=\"removeKeyRemap-\"+modelData.from onClicked"
+    },
+    "settings-application/ui/IpSettings.qml": {
+      "IpSettings.ShellComboBox.1": "objectName=ip.prefix+\"Method\"",
+      "IpSettings.CheckBox.1": "objectName=ip.prefix+\"IgnoreAutoDns\" onToggled",
+      "IpSettings.ClickArea.1": "id=input1"
+    },
+    "settings-application/ui/LockDetail.qml": {
+      "LockDetail.DetailTitle.1": "titleDelegate",
+      "LockDetail.ShellButton.1": "objectName=\"setPinButton\" onClicked",
+      "LockDetail.ShellButton.2": "objectName=\"changePinButton\" onClicked",
+      "LockDetail.ShellButton.3": "objectName=\"removePinButton\" onClicked",
+      "LockDetail.SettingsSwitch.1": "objectName=\"lockAfterScreenOffSwitch\" onToggled",
+      "LockDetail.SettingsSpinBox.1": "id=delaySpin objectName=\"lockDelaySpin\"",
+      "LockDetail.DialogButtonBox.1": "footer",
+      "LockDetail.ShellButton.4": "objectName=\"pinDialogCancel\" buttonRole=DialogButtonBox.RejectRole",
+      "LockDetail.ShellButton.5": "objectName=\"pinDialogOk\" onClicked"
+    },
+    "settings-application/ui/MonitorCanvas.qml": {
+      "MonitorCanvas.ClickArea.1": "id=input onClicked",
+      "MonitorCanvas.DragHandler.1": "DragHandler"
+    },
+    "settings-application/ui/MonitorForm.qml": {
+      "MonitorForm.ShellComboBox.1": "objectName=\"outputCombo\"",
+      "MonitorForm.SettingsSwitch.1": "objectName=\"outputEnabled\" onClicked",
+      "MonitorForm.ShellButton.1": "objectName=\"makePrimary\" onClicked",
+      "MonitorForm.ShellComboBox.2": "objectName=\"resolutionCombo\"",
+      "MonitorForm.ShellComboBox.3": "objectName=\"refreshCombo\"",
+      "MonitorForm.ShellComboBox.4": "objectName=\"orientationCombo\"",
+      "MonitorForm.SettingsSpinBox.1": "objectName=\"scaleSpinBox\"",
+      "MonitorForm.ShellButton.2": "delegate objectName=\"scalePreset-\"+modelData onClicked",
+      "MonitorForm.ShellButton.3": "objectName=\"applyRecommendedScaleButton\" onClicked",
+      "MonitorForm.SettingsSpinBox.2": "id=xSpin objectName=\"xSpin\"",
+      "MonitorForm.SettingsSpinBox.3": "id=ySpin objectName=\"ySpin\"",
+      "MonitorForm.SettingsSwitch.2": "objectName=\"autoRotateSwitch\" onClicked",
+      "MonitorForm.ShellComboBox.5": "objectName=\"rotationOffsetCombo\"",
+      "MonitorForm.ShellComboBox.6": "id=touchCombo objectName=\"touchCombo\"",
+      "MonitorForm.SettingsSwitch.3": "objectName=\"autoHiDpiSwitch\" onClicked",
+      "MonitorForm.ShellComboBox.7": "objectName=\"xwaylandScaleCombo\""
+    },
+    "settings-application/ui/NetworkDetail.qml": {
+      "NetworkDetail.DetailTitle.1": "titleDelegate",
+      "NetworkDetail.SettingsSwitch.1": "objectName=\"networkWifiSwitch\" onToggled",
+      "NetworkDetail.ShellItemDelegate.1": "delegate id=savedRow objectName=\"connection-\"+modelData onClicked",
+      "NetworkDetail.ShellToolButton.1": "objectName=\"connectionToggle\" onClicked",
+      "NetworkDetail.ShellToolButton.2": "objectName=\"connectionEdit\" onClicked",
+      "NetworkDetail.ShellToolButton.3": "id=rescan objectName=\"networkRescan\" onClicked",
+      "NetworkDetail.ShellItemDelegate.2": "delegate id=newRow objectName=\"newNetwork-\"+modelData onClicked",
+      "NetworkDetail.ShellToolButton.4": "objectName=\"newNetworkAdd\" onClicked",
+      "NetworkDetail.ShellButton.1": "objectName=\"addHiddenNetwork\" onClicked"
+    },
+    "settings-application/ui/NoDaemonPage.qml": {
+      "NoDaemonPage.ShellButton.1": "objectName=\"retryAction\" onClicked"
+    },
+    "settings-application/ui/PowerDetail.qml": {
+      "PowerDetail.DetailTitle.1": "titleDelegate",
+      "PowerDetail.ShellComboBox.1": "objectName=\"powerProfileCombo\"",
+      "PowerDetail.ShellComboBox.2": "id=buttonCombo objectName=\"powerButtonCombo\"",
+      "PowerDetail.ShellComboBox.3": "id=lidCombo objectName=\"lidCloseCombo\"",
+      "PowerDetail.ShellComboBox.4": "id=timeoutCombo objectName=\"screenOffTimeoutCombo\"",
+      "PowerDetail.ShellComboBox.5": "id=suspendCombo objectName=\"autoSuspendTimeoutCombo\"",
+      "PowerDetail.SettingsSwitch.1": "objectName=\"showBatteryPercentageSwitch\" onClicked"
+    },
+    "settings-application/ui/SettingsSidebar.qml": {
+      "SettingsSidebar.ShellItemDelegate.1": "delegate id=row objectName=\"categoryRow-\"+categoryId onClicked"
+    },
+    "settings-application/ui/SettingsSpinBox.qml": {
+      "SettingsSpinBox.SpinBox.1": "root id=control",
+      "SettingsSpinBox.ClickArea.1": "mode=ClickArea.SpinUp",
+      "SettingsSpinBox.ClickArea.2": "mode=ClickArea.SpinDown"
+    },
+    "settings-application/ui/SettingsSwitch.qml": {
+      "SettingsSwitch.Switch.1": "root id=control",
+      "SettingsSwitch.ClickArea.1": "id=input mode=ClickArea.Switch"
+    },
+    "settings-application/ui/ShellDetail.qml": {
+      "ShellDetail.DetailTitle.1": "titleDelegate",
+      "ShellDetail.ShellComboBox.1": "objectName=\"barPositionCombo\"",
+      "ShellDetail.ShellComboBox.2": "objectName=\"barMonitorsCombo\"",
+      "ShellDetail.ShellComboBox.3": "objectName=\"colorSchemeCombo\"",
+      "ShellDetail.ShellComboBox.4": "objectName=\"mainColorCombo\"",
+      "ShellDetail.ShellComboBox.5": "objectName=\"wallpaperTypeCombo\"",
+      "ShellDetail.ShellButton.1": "objectName=\"wallpaperBrowseButton\" onClicked",
+      "ShellDetail.ShellButton.2": "objectName=\"wallpaperClearButton\" onClicked",
+      "ShellDetail.ShellComboBox.6": "objectName=\"wallpaperFitCombo\"",
+      "ShellDetail.ShellButton.3": "objectName=\"wallpaperColorButton\" onClicked"
+    },
+    "settings-application/ui/ShortcutsDetail.qml": {
+      "ShortcutsDetail.DetailTitle.1": "titleDelegate",
+      "ShortcutsDetail.ShellToolButton.1": "objectName=\"dismissShortcutMessage\" onClicked",
+      "ShortcutsDetail.ShellToolButton.2": "objectName=\"addKey-\"+row.modelData.id onClicked",
+      "ShortcutsDetail.ShellToolButton.3": "objectName=\"resetKeys-\"+row.modelData.id onClicked",
+      "ShortcutsDetail.Chip.1": "Chip",
+      "ShortcutsDetail.ShellToolButton.4": "objectName=\"remove-\"+chip.objectName onClicked",
+      "ShortcutsDetail.ShellToolButton.5": "objectName=\"cancelCapture-\"+row.modelData.id onClicked",
+      "ShortcutsDetail.DialogButtonBox.1": "footer",
+      "ShortcutsDetail.ShellButton.1": "objectName=\"confirmMove\" buttonRole=DialogButtonBox.AcceptRole",
+      "ShortcutsDetail.ShellButton.2": "objectName=\"cancelMove\" buttonRole=DialogButtonBox.RejectRole"
+    },
+    "settings-application/ui/SoundDetail.qml": {
+      "SoundDetail.DetailTitle.1": "titleDelegate",
+      "SoundDetail.SoundDeviceList.1": "id=outputList objectName=\"soundOutputs\"",
+      "SoundDetail.SoundDeviceList.2": "id=inputList objectName=\"soundInputs\""
+    },
+    "settings-application/ui/SoundDeviceList.qml": {
+      "SoundDeviceList.RadioButton.1": "objectName=\"soundDefault\" onToggled",
+      "SoundDeviceList.ClickArea.1": "id=input1",
+      "SoundDeviceList.SettingsSwitch.1": "objectName=\"soundMute\" onToggled"
+    },
+    "shell/ui/AllAppsView.qml": {
+      "AllAppsView.AppListEntry.1": "delegate"
+    },
+    "shell/ui/AppListEntry.qml": {
+      "AppListEntry.AppTile.1": "root id=entry",
+      "AppListEntry.ToolButton.1": "ToolButton"
+    },
+    "shell/ui/AppTile.qml": {
+      "AppTile.ShellButton.1": "root id=tile objectName=\"applicationButton\" onClicked mode=reorderable onContextRequested",
+      "AppTile.ShellMenu.1": "id=favoriteMenu objectName=\"favoriteMenu\"",
+      "AppTile.ShellMenuItem.1": "delegate onTriggered",
+      "AppTile.ShellMenuItem.2": "objectName=\"pinAction\" onTriggered",
+      "AppTile.ShellMenuItem.3": "objectName=\"favoriteAction\" onTriggered"
+    },
+    "shell/ui/BarPopup.qml": {
+      "BarPopup.DismissArea.1": "DismissArea",
+      "BarPopup.MouseArea.1": "MouseArea"
+    },
+    "shell/ui/BluetoothPage.qml": {
+      "BluetoothPage.ShellToolButton.1": "objectName=\"bluetoothBackButton\" onClicked",
+      "BluetoothPage.ShellItemDelegate.1": "delegate id=deviceRow onClicked onContextRequested",
+      "BluetoothPage.ShellMenu.1": "id=forgetMenu",
+      "BluetoothPage.ShellMenuItem.1": "onTriggered text=\"Forget\"",
+      "BluetoothPage.ShellButton.1": "objectName=\"pairingCancel\" onClicked",
+      "BluetoothPage.ShellButton.2": "id=pairButton objectName=\"pairButton\" onClicked"
+    },
+    "shell/ui/CategoryChips.qml": {
+      "CategoryChips.ShellButton.1": "id=chip objectName=\"categoryChip-\"+modelData onClicked"
+    },
+    "shell/ui/ClockPanel.qml": {
+      "ClockPanel.ShellToolButton.1": "onClicked text=\"‹\" name=\"Previous month\"",
+      "ClockPanel.ShellToolButton.2": "onClicked name=\"Today\"",
+      "ClockPanel.ShellToolButton.3": "objectName=\"nextMonth\" onClicked"
+    },
+    "shell/ui/ClockWidget.qml": {
+      "ClockWidget.ShellButton.1": "root id=clock objectName=\"clock\""
+    },
+    "shell/ui/ConnectivityTile.qml": {
+      "ConnectivityTile.ShellButton.1": "id=toggle objectName=tile.key+\"Toggle\" onToggled",
+      "ConnectivityTile.ShellButton.2": "id=arrow objectName=tile.key+\"PageButton\" onClicked"
+    },
+    "shell/ui/ControlPanel.qml": {
+      "ControlPanel.DismissArea.1": "objectName=\"controlPanelOutside\"",
+      "ControlPanel.ControlPanelReveal.1": "id=reveal",
+      "ControlPanel.MouseArea.1": "MouseArea",
+      "ControlPanel.ShellToolButton.1": "id=settingsButton objectName=\"settingsButton\" onClicked",
+      "ControlPanel.ShellComboBox.1": "objectName=\"powerProfileCombo\"",
+      "ControlPanel.ShellSwitch.1": "objectName=\"pauseAutoLock\" onToggled",
+      "ControlPanel.ConnectivityTile.1": "key=\"wifi\"",
+      "ControlPanel.ConnectivityTile.2": "key=\"bluetooth\"",
+      "ControlPanel.ConnectivityTile.3": "key=\"osk\"",
+      "ControlPanel.ShellButton.1": "objectName=\"autoRotateToggle\" onToggled",
+      "ControlPanel.ShellButton.2": "text=\"Night Light\"",
+      "ControlPanel.ShellButton.3": "text=\"Do Not Disturb\"",
+      "ControlPanel.DeviceSlider.1": "objectName=\"volumeSlider\"",
+      "ControlPanel.DeviceSlider.2": "objectName=\"brightnessSlider\""
+    },
+    "shell/ui/ControlPanelReveal.qml": {
+      "ControlPanelReveal.Item.1": "root id=reveal objectName=\"controlPanelReveal\"",
+      "ControlPanelReveal.MouseArea.1": "MouseArea"
+    },
+    "shell/ui/DeviceSlider.qml": {
+      "DeviceSlider.ShellToolButton.1": "objectName=\"deviceMenuButton\" onClicked",
+      "DeviceSlider.ShellMenu.1": "id=deviceMenu objectName=\"deviceMenu\"",
+      "DeviceSlider.ShellMenuItem.1": "delegate onTriggered"
+    },
+    "shell/ui/DismissArea.qml": {
+      "DismissArea.MouseArea.1": "root id=area onPressed onClicked"
+    },
+    "shell/ui/FavoriteTile.qml": {
+      "FavoriteTile.AppTile.1": "root id=tile"
+    },
+    "shell/ui/FavoritesView.qml": {
+      "FavoritesView.FavoriteTile.1": "id=tile objectName=\"favoriteTile-\"+modelData.appId",
+      "FavoritesView.AppTile.1": "sourceComponent",
+      "FavoritesView.ShellButton.1": "onClicked text=\"Browse all apps\""
+    },
+    "shell/ui/HiddenNetworkForm.qml": {
+      "HiddenNetworkForm.ShellComboBox.1": "id=securityBox objectName=\"hiddenSecurity\"",
+      "HiddenNetworkForm.ShellButton.1": "objectName=\"hiddenCancel\" onClicked",
+      "HiddenNetworkForm.ShellButton.2": "objectName=\"hiddenConnect\" onClicked"
+    },
+    "shell/ui/LauncherExitZone.qml": {
+      "LauncherExitZone.ClickArea.1": "root id=zone onClicked objectName=\"launcherExitZone\""
+    },
+    "shell/ui/LauncherHeader.qml": {
+      "LauncherHeader.PowerMenu.1": "PowerMenu",
+      "LauncherHeader.Dialog.1": "id=confirmation objectName=\"sessionConfirmation\" standardButtons=Dialog.Ok|Dialog.Cancel",
+      "LauncherHeader.DialogButtonBox.1": "footer",
+      "LauncherHeader.ShellButton.1": "delegate"
+    },
+    "shell/ui/LauncherPanel.qml": {
+      "LauncherPanel.LauncherExitZone.1": "LauncherExitZone"
+    },
+    "shell/ui/LauncherTabs.qml": {
+      "LauncherTabs.ShellButton.1": "id=chip objectName=\"launcherTab-\"+index onClicked"
+    },
+    "shell/ui/NotificationList.qml": {
+      "NotificationList.ShellButton.1": "objectName=\"clearNotifications\" onClicked",
+      "NotificationList.ShellToolButton.1": "objectName=\"dismissNotification\" onClicked"
+    },
+    "shell/ui/OskPage.qml": {
+      "OskPage.ShellToolButton.1": "objectName=\"oskBackButton\" onClicked",
+      "OskPage.ShellItemDelegate.1": "delegate id=modeRow objectName=\"oskMode-\"+modelData.mode onClicked"
+    },
+    "shell/ui/PortalStatusPanel.qml": {
+      "PortalStatusPanel.ShellButton.1": "objectName=\"stopAllPortalButton\" onClicked",
+      "PortalStatusPanel.ShellButton.2": "onClicked text=\"Close\"",
+      "PortalStatusPanel.ShellButton.3": "onClicked text=\"Stop\""
+    },
+    "shell/ui/PowerMenu.qml": {
+      "PowerMenu.ShellButton.1": "root id=power objectName=\"powerButton\" onClicked",
+      "PowerMenu.ShellMenu.1": "id=powerOptions objectName=\"powerMenu\"",
+      "PowerMenu.ShellMenuItem.1": "objectName=\"logoutAction\" onTriggered",
+      "PowerMenu.ShellMenuItem.2": "objectName=\"suspendAction\" onTriggered",
+      "PowerMenu.ShellMenuItem.3": "objectName=\"rebootAction\" onTriggered",
+      "PowerMenu.ShellMenuItem.4": "objectName=\"poweroffAction\" onTriggered"
+    },
+    "shell/ui/ShellButton.qml": {
+      "ShellButton.Button.1": "root id=button",
+      "ShellButton.ClickArea.1": "id=input"
+    },
+    "shell/ui/ShellComboBox.qml": {
+      "ShellComboBox.ComboBox.1": "root id=combo",
+      "ShellComboBox.ClickArea.1": "mode=ClickArea.Combo",
+      "ShellComboBox.ShellItemDelegate.1": "delegate"
+    },
+    "shell/ui/ShellItemDelegate.qml": {
+      "ShellItemDelegate.ItemDelegate.1": "root id=button",
+      "ShellItemDelegate.ClickArea.1": "id=input"
+    },
+    "shell/ui/ShellMenu.qml": {
+      "ShellMenu.Menu.1": "root",
+      "ShellMenu.ShellMenuItem.1": "delegate"
+    },
+    "shell/ui/ShellMenuItem.qml": {
+      "ShellMenuItem.MenuItem.1": "root id=button",
+      "ShellMenuItem.ClickArea.1": "id=input onPressedChanged"
+    },
+    "shell/ui/ShellSwitch.qml": {
+      "ShellSwitch.Switch.1": "root id=control",
+      "ShellSwitch.ClickArea.1": "id=input mode=ClickArea.Switch"
+    },
+    "shell/ui/ShellToolButton.qml": {
+      "ShellToolButton.ToolButton.1": "root id=button",
+      "ShellToolButton.ClickArea.1": "id=input"
+    },
+    "shell/ui/Taskbar.qml": {
+      "Taskbar.ShellButton.1": "id=activityButton objectName=\"activeAppsButton\" onClicked",
+      "Taskbar.ShellButton.2": "delegate id=appButton objectName=\"taskbarApp-\"+group.appId onClicked onContextRequested",
+      "Taskbar.ShellMenu.1": "id=pinMenu objectName=\"taskbarPinMenu\"",
+      "Taskbar.ShellMenuItem.1": "onTriggered text=\"Unpin from taskbar\"",
+      "Taskbar.ShellMenu.2": "id=iconMenu objectName=\"taskbarIconMenu\"",
+      "Taskbar.ShellMenuItem.2": "objectName=\"menuMinimize\" onTriggered",
+      "Taskbar.ShellMenuItem.3": "objectName=\"menuMaximize\" onTriggered",
+      "Taskbar.ShellMenuItem.4": "objectName=\"menuClose\" onTriggered",
+      "Taskbar.ShellMenuItem.5": "objectName=\"menuCenter\" onTriggered",
+      "Taskbar.ShellMenu.3": "id=groupMenu objectName=\"taskbarGroupMenu\"",
+      "Taskbar.ShellMenu.4": "delegate objectName=\"iconMenuSub-\"+modelData.id",
+      "Taskbar.ShellMenuItem.6": "objectName=\"menuMinimize-\"+modelData.id onTriggered",
+      "Taskbar.ShellMenuItem.7": "objectName=\"menuMaximize-\"+modelData.id onTriggered",
+      "Taskbar.ShellMenuItem.8": "objectName=\"menuClose-\"+modelData.id onTriggered",
+      "Taskbar.ShellMenuItem.9": "objectName=\"menuCenter-\"+modelData.id onTriggered"
+    },
+    "shell/ui/TopBar.qml": {
+      "TopBar.PointHandler.1": "PointHandler",
+      "TopBar.PointHandler.2": "PointHandler",
+      "TopBar.ShellButton.1": "id=launcherButton objectName=\"launcherButton\" onClicked",
+      "TopBar.ClockWidget.1": "id=clock onClicked",
+      "TopBar.ShellButton.2": "id=portalStatusButton objectName=\"portalStatusButton\" onClicked",
+      "TopBar.ShellButton.3": "id=controlsButton objectName=\"controlsButton\" onClicked"
+    },
+    "shell/ui/TrayMenu.qml": {
+      "TrayMenu.ShellToolButton.1": "header objectName=\"trayBack\" onClicked",
+      "TrayMenu.ShellToolButton.2": "objectName=\"trayAction\"+modelData.id onClicked"
+    },
+    "shell/ui/TrayStrip.qml": {
+      "TrayStrip.ShellToolButton.1": "delegate id=button objectName=\"trayButton\" onClicked onContextRequested"
+    },
+    "shell/ui/WifiNetworkDetails.qml": {
+      "WifiNetworkDetails.ShellButton.1": "objectName=\"networkDisconnect\" onClicked",
+      "WifiNetworkDetails.ShellButton.2": "objectName=\"networkForget\" onClicked",
+      "WifiNetworkDetails.ShellButton.3": "objectName=\"networkSettings\" onClicked"
+    },
+    "shell/ui/WifiPage.qml": {
+      "WifiPage.ShellToolButton.1": "objectName=\"wifiBackButton\" onClicked",
+      "WifiPage.ShellToolButton.2": "id=refreshButton objectName=\"wifiRefreshButton\" onClicked",
+      "WifiPage.ShellSwitch.1": "objectName=\"wifiPageSwitch\" onToggled",
+      "WifiPage.WifiPasswordBox.1": "objectName=\"wifiPasswordTop\"",
+      "WifiPage.ColumnLayout.1": "delegate id=networkRow onClicked",
+      "WifiPage.ShellItemDelegate.1": "id=rowButton onClicked",
+      "WifiPage.ShellToolButton.3": "objectName=\"networkSetup\" onClicked",
+      "WifiPage.ShellToolButton.4": "objectName=\"networkMore\" onToggled",
+      "WifiPage.WifiPasswordBox.2": "WifiPasswordBox",
+      "WifiPage.ShellButton.1": "objectName=\"hiddenNetworkButton\" onClicked"
+    },
+    "shell/ui/WifiPasswordBox.qml": {
+      "WifiPasswordBox.ShellToolButton.1": "id=reveal objectName=\"wifiPasswordReveal\"",
+      "WifiPasswordBox.ShellButton.1": "objectName=\"wifiPasswordCancel\" onClicked",
+      "WifiPasswordBox.ShellButton.2": "id=connectButton objectName=\"wifiConnectButton\" onClicked"
+    },
+    "shell/ui/WindowList.qml": {
+      "WindowList.ShellButton.1": "onClicked text=\"Close\"",
+      "WindowList.WindowListEntry.1": "delegate"
+    },
+    "shell/ui/WindowListEntry.qml": {
+      "WindowListEntry.ShellItemDelegate.1": "root id=entry onClicked",
+      "WindowListEntry.ShellToolButton.1": "ShellToolButton",
+      "WindowListEntry.ShellButton.1": "objectName=\"windowMinimize\" onClicked",
+      "WindowListEntry.ShellButton.2": "objectName=\"windowMaximize\" onClicked",
+      "WindowListEntry.ShellButton.3": "objectName=\"windowClose\" onClicked",
+      "WindowListEntry.ShellButton.4": "objectName=\"windowCenter\" onClicked"
+    }
+  },
+  "branches": {
+    "osk": "Backspace Tab Enter Up Space Hangeul Left Down Right LeftShift ShiftLower RightShift Fn Ctrl Meta Alt",
+    "portal": "monitorTabButton windowTabButton keyboardCheck pointerCheck touchCheck rememberCheck cancelButton allowButton monitor0 monitor1 window0 window1 noDevices noSources capture",
+    "polkit-agent": "authenticateButton cancelButton disabled identityChooser identity0 identity1",
+    "lockscreen": "shift space erase enter lockShowPassword lockShowPassword-busy",
+    "settingsComboChoices": {
+      "display/outputCombo": 2,
+      "display/resolutionCombo": 2,
+      "display/refreshCombo": 1,
+      "display/orientationCombo": 8,
+      "display/rotationOffsetCombo": 4,
+      "display/touchCombo": 2,
+      "display/xwaylandScaleCombo": 2,
+      "display/narrow/resolutionCombo": 2,
+      "display/narrow/outputCombo": 2,
+      "inputs/virtualKeyboardCombo": 2,
+      "inputs/remapFromCombo": 14,
+      "inputs/remapToCombo": 23,
+      "shell/barPositionCombo": 2,
+      "shell/barMonitorsCombo": 2,
+      "shell/colorSchemeCombo": 2,
+      "shell/mainColorCombo": 2,
+      "shell/wallpaperTypeCombo": 2,
+      "shell/wallpaperFitCombo": 5,
+      "power/powerProfileCombo": 2,
+      "power/powerButtonCombo": 2,
+      "power/lidCloseCombo": 3,
+      "power/screenOffTimeoutCombo": 7,
+      "power/autoSuspendTimeoutCombo": 8,
+      "default-apps/mimeTypePicker": 2,
+      "default-apps/single-text/plain": 3,
+      "default-apps/app-text/plain": 3,
+      "default-apps/app-x-scheme-handler/http": 1,
+      "default-apps/app-x-scheme-handler/mailto": 1,
+      "default-apps/app-inode/directory": 1,
+      "default-apps/app-application/pdf": 1,
+      "default-apps/app-image/png": 1,
+      "default-apps/app-audio/mpeg": 1,
+      "default-apps/app-video/mp4": 1,
+      "network/editor/connectionMetered": 3,
+      "network/editor/connectionMac": 5,
+      "network/editor/connectionSecurity": 6,
+      "network/editor/connectionPasswordStorage": 3,
+      "network/editor/ipv4Method": 5,
+      "network/editor/ipv6Method": 7,
+      "network/enterprise/connectionEapMethod": 3,
+      "network/enterprise/connectionPhase2": 6
+    },
+    "settings-application": {
+      "sidebar": "categoryRow-display categoryRow-inputs categoryRow-sound categoryRow-brightness categoryRow-network categoryRow-bluetooth categoryRow-shell categoryRow-shortcuts categoryRow-default-apps categoryRow-lock categoryRow-power",
+      "unavailable": "retryAction",
+      "display": "monitor-HDMI-A-1 monitor-eDP-1 outputCombo outputEnabled makePrimary resolutionCombo refreshCombo orientationCombo scaleSpinBox.up scaleSpinBox.down xSpin.up xSpin.down ySpin.up ySpin.down autoRotateSwitch rotationOffsetCombo touchCombo autoHiDpiSwitch xwaylandScaleCombo applyRecommendedScaleButton scalePreset-100 scalePreset-125 scalePreset-150 scalePreset-175 scalePreset-200",
+      "display/narrow": "monitor-HDMI-A-1 monitor-eDP-1 resolutionCombo outputCombo",
+      "inputs": "tapToClickSwitch touchpadNaturalScrollSwitch mouseNaturalScrollSwitch virtualKeyboardCombo remapFromCombo remapToCombo addKeyRemapButton",
+      "shell": "barPositionCombo barMonitorsCombo colorSchemeCombo mainColorCombo wallpaperTypeCombo wallpaperBrowseButton wallpaperClearButton wallpaperFitCombo wallpaperColorButton",
+      "power": "powerProfileCombo powerButtonCombo lidCloseCombo screenOffTimeoutCombo autoSuspendTimeoutCombo showBatteryPercentageSwitch",
+      "default-apps": "refreshApplications mimeTypePicker single-text/plain app-text/plain app-x-scheme-handler/http app-x-scheme-handler/mailto app-inode/directory app-application/pdf app-image/png app-audio/mpeg app-video/mp4",
+      "shortcuts": "confirmMove cancelMove dismissShortcutMessage remove-keyChip-launcher.toggle-Super remove-keyChip-window.focus_next-Alt+F1 remove-keyChip-session.quit-Alt+Escape",
+      "network": "networkWifiSwitch connection-u-home connection-u-wired newNetwork-Corp addHiddenNetwork",
+      "network/editor": "connectionAutoconnect connectionPriority.up connectionPriority.down connectionAllUsers connectionMetered connectionHidden connectionMac connectionSecurity connectionPasswordStorage ipv4Method ipv6Method ipv4IgnoreAutoDns ipv6IgnoreAutoDns connectionForget connectionCancel connectionSave forgetConfirm forgetCancel",
+      "network/enterprise": "connectionEapMethod connectionPhase2 connectionSave",
+      "bluetooth": "bluetoothPower bluetoothDiscoverable deviceTrusted deviceBlocked deviceForget",
+      "bluetooth/device-AA": "deviceButton",
+      "bluetooth/device-BB": "deviceButton",
+      "sound/sound-sink1": "soundDefault soundMute",
+      "sound/sound-sink2": "soundDefault soundMute",
+      "sound/sound-source1": "soundDefault soundMute",
+      "lock": "setPinButton changePinButton removePinButton lockAfterScreenOffSwitch lockDelaySpin.up lockDelaySpin.down",
+      "lock/set": "pinDialogOk pinDialogCancel",
+      "lock/change": "pinDialogOk pinDialogCancel",
+      "lock/remove": "pinDialogOk pinDialogCancel"
+    },
+    "shell": {
+      "test_shellButtonInput": "controlsButton clock launcherButton activeAppsButton portalStatusButton previous today nextMonth stopAllPortalButton Close Stop",
+      "test_launcherButtonInput": "browse launcherTab-0 launcherTab-1 categoryChip- categoryChip-Game categoryChip-Utility powerButton logoutAction suspendAction rebootAction poweroffAction cancel launcherExitZone desktop pinAction favoriteAction",
+      "test_controlButtonInput": "settingsButton pauseAutoLock wifiToggle bluetoothToggle oskToggle autoRotateToggle night dnd powerProfileCombo volumeSlider brightnessSlider oskMode-disabled oskMode-auto oskMode-enabled oskMode-pinned pairingCancel pairButton pair connect disconnect forget",
+      "test_wifiButtonInput": "wifiPageSwitch row hiddenNetworkButton hiddenCancel hiddenConnect hiddenSecurity wifiPasswordCancel wifiConnectButton topCancel topConnect networkDisconnect networkForget networkSettings",
+      "test_windowButtonInput": "row Close windowMinimize windowMaximize windowClose windowCenter",
+      "test_taskbarMenuInput": "0-unpin 1-menuMinimize 1-menuMaximize 1-menuClose 1-menuCenter 2-menuMinimize 2-menuMaximize 2-menuClose 2-menuCenter"
+    }
+  },
+  "runtime": {
+    "lockscreen/tests/LockScreenTest.cpp": {
+      "buttons": {
+        "IconKey.AbstractButton.1": ["data:lockShowPassword", "data:lockSubmit", "data:lockModeSwitch", "clicks"],
+        "IconKey.ClickArea.1": ["data:lockSubmit", "contextRequested", "contexts"],
+        "LockForm.IconKey.1": ["data:lockShowPassword", "lockField"],
+        "LockForm.IconKey.2": ["data:lockSubmit", "submits"],
+        "LockForm.IconKey.3": ["data:lockModeSwitch", "switches"],
+        "PadKey.AbstractButton.1": ["data:padKey", "clicks"],
+        "PadKey.ClickArea.1": ["data:padKey", "contexts"],
+        "PasswordPad.AbstractButton.1": ["data:key", "data:shift", "data:space", "clicks"],
+        "PasswordPad.ClickArea.1": ["data:key", "contexts"],
+        "PasswordPad.IconKey.1": ["data:erase", "secret"],
+        "PasswordPad.IconKey.2": ["data:enter", "submits"],
+        "PasswordPad.Key.1": ["data:`1234567890-=qwertyuiop[]\\\\asdfghjkl;'zxcvbnm,./", "data:keya", "secret"],
+        "PasswordPad.Key.2": ["data:shift", "shifted"],
+        "PasswordPad.Key.3": ["data:space", "secret"],
+        "PinPad.IconKey.1": ["data:padBackspace", "secret"],
+        "PinPad.PadKey.1": ["data:padKey", "data:0123456789", "secret"],
+        "PinPad.PadKey.2": ["data:padKey0", "secret"]
+      }
+    },
+    "osk/tests/tst_layout.qml": {
+      "test_keys": {
+        "KeyButton.ClickArea.1": ["touchClicks", "contextRequested", "LeftButton", "signalArguments"],
+        "KeyButton.MouseArea.1": ["mousePress", "mouseRelease", "sent", "triggered"],
+        "KeyButton.Rectangle.1": ["findChild", "triggered", "key", "sent"],
+        "OskWindow.KeyButton.1": ["data:code", "data:41", "data:2", "data:3", "data:4", "data:5", "data:6", "data:7", "data:8", "data:9", "data:10", "data:11", "data:12", "data:13", "data:fn", "data:1", "data:59", "data:60", "data:61", "data:62", "data:63", "data:64", "data:65", "data:66", "data:67", "data:68", "data:87", "data:88"],
+        "OskWindow.KeyButton.10": ["data:Up", "data:103"],
+        "OskWindow.KeyButton.11": ["data:RightShift"],
+        "OskWindow.KeyButton.12": ["data:Fn"],
+        "OskWindow.KeyButton.13": ["data:Ctrl"],
+        "OskWindow.KeyButton.14": ["data:Meta"],
+        "OskWindow.KeyButton.15": ["data:Alt"],
+        "OskWindow.KeyButton.16": ["data:Space", "data:57"],
+        "OskWindow.KeyButton.17": ["data:Hangeul", "data:122"],
+        "OskWindow.KeyButton.18": ["data:Left", "data:105"],
+        "OskWindow.KeyButton.19": ["data:Down", "data:108"],
+        "OskWindow.KeyButton.2": ["data:Backspace", "data:14"],
+        "OskWindow.KeyButton.20": ["data:Right", "data:106"],
+        "OskWindow.KeyButton.3": ["data:Tab", "data:15"],
+        "OskWindow.KeyButton.4": ["data:code", "data:16", "data:17", "data:18", "data:19", "data:20", "data:21", "data:22", "data:23", "data:24", "data:25", "data:26", "data:27", "data:43"],
+        "OskWindow.KeyButton.5": ["data:LeftShift"],
+        "OskWindow.KeyButton.6": ["data:code", "data:30", "data:31", "data:32", "data:33", "data:34", "data:35", "data:36", "data:37", "data:38", "data:39", "data:40"],
+        "OskWindow.KeyButton.7": ["data:Enter", "data:28"],
+        "OskWindow.KeyButton.8": ["data:ShiftLower"],
+        "OskWindow.KeyButton.9": ["data:code", "data:44", "data:45", "data:46", "data:47", "data:48", "data:49", "data:50", "data:51", "data:52", "data:53"]
+      }
+    },
+    "polkit-agent/tests/tst_dialog.qml": {
+      "test_controls": {
+        "AuthenticationDialog.Button.1": ["data:cancelButton", "cancels"],
+        "AuthenticationDialog.Button.2": ["data:authenticateButton", "data:disabled", "submissions", "submitted"],
+        "AuthenticationDialog.ClickArea.1": ["data:identityChooser", "exercise"],
+        "AuthenticationDialog.ClickArea.2": ["data:identity0", "data:identity1", "exercise"],
+        "AuthenticationDialog.ClickArea.3": ["data:cancelButton", "exercise"],
+        "AuthenticationDialog.ClickArea.4": ["data:authenticateButton", "exercise"],
+        "AuthenticationDialog.ComboBox.1": ["data:identityChooser", "popup", "visible"],
+        "AuthenticationDialog.ItemDelegate.1": ["data:identity0", "data:identity1", "selections", "selected"]
+      }
+    },
+    "portal/tests/tst_consent_dialog.qml": {
+      "test_controls": {
+        "ConsentDialog.Button.1": ["data:monitorTabButton", "data:windowTabButton", "data:cancelButton", "data:allowButton"],
+        "ConsentDialog.CheckBox.1": ["data:keyboardCheck", "data:pointerCheck", "data:touchCheck", "data:rememberCheck"],
+        "ConsentDialog.ClickArea.1": ["clicks", "exercise", "selectedKind", "accepts", "rejects"],
+        "ConsentDialog.ClickArea.2": ["exercise", "grantKeyboard", "grantPointer", "grantTouch", "rememberCheck"],
+        "ConsentDialog.ClickArea.3": ["sourceList", "selectedIndex", "exercise"],
+        "ConsentDialog.ConsentButton.1": ["data:monitorTabButton", "selectedKind"],
+        "ConsentDialog.ConsentButton.2": ["data:windowTabButton", "selectedKind"],
+        "ConsentDialog.ConsentButton.3": ["data:cancelButton", "rejects"],
+        "ConsentDialog.ConsentButton.4": ["data:allowButton", "data:noDevices", "data:noSources", "data:capture", "accepts", "acceptedTarget"],
+        "ConsentDialog.ConsentCheck.1": ["data:keyboardCheck", "grantKeyboard"],
+        "ConsentDialog.ConsentCheck.2": ["data:pointerCheck", "grantPointer"],
+        "ConsentDialog.ConsentCheck.3": ["data:touchCheck", "grantTouch"],
+        "ConsentDialog.ConsentCheck.4": ["data:rememberCheck", "rememberCheck"],
+        "ConsentDialog.ItemDelegate.1": ["data:monitor0", "data:monitor1", "data:window0", "data:window1", "sourceList", "itemAtIndex"]
+      }
+    },
+    "settings-application/tests/tst_navigation.qml": {
+      "test_button+test_tap+test_firstClick": {
+        "ApplicationPicker.ShellComboBox.1": ["data:single-text/plain", "data:app-text/plain", "data:app-x-scheme-handler/http", "data:app-x-scheme-handler/mailto", "data:app-inode/directory", "data:app-application/pdf", "data:app-image/png", "data:app-audio/mpeg", "data:app-video/mp4"],
+        "BluetoothDetail.CheckBox.1": ["data:deviceTrusted"],
+        "BluetoothDetail.CheckBox.2": ["data:deviceBlocked"],
+        "BluetoothDetail.ClickArea.1": ["data:deviceTrusted"],
+        "BluetoothDetail.ClickArea.2": ["data:deviceBlocked"],
+        "BluetoothDetail.DetailTitle.1": ["hint:settings.bluetooth.back"],
+        "BluetoothDetail.SettingsSwitch.1": ["data:bluetoothPower"],
+        "BluetoothDetail.SettingsSwitch.2": ["data:bluetoothDiscoverable"],
+        "BluetoothDetail.ShellButton.1": ["data:deviceForget"],
+        "BluetoothDetail.ShellItemDelegate.1": ["data:deviceButton", "data:AA", "data:BB"],
+        "BluetoothDetail.ShellToolButton.1": ["hint:adapter.rename", "hint:adapter.blank", "hint:adapter.unchanged", "hint:adapter.off"],
+        "BluetoothDetail.ShellToolButton.2": ["hint:device.pair", "hint:device.connect", "hint:device.disconnect"],
+        "BluetoothDetail.ShellToolButton.3": ["hint:device.details"],
+        "BluetoothDetail.ShellToolButton.4": ["hint:device.rename", "hint:device.unchanged", "hint:device.blank"],
+        "BrightnessDetail.DetailTitle.1": ["hint:settings.brightness.back"],
+        "ConnectionEditor.CheckBox.1": ["data:connectionAutoconnect"],
+        "ConnectionEditor.CheckBox.2": ["data:connectionAllUsers"],
+        "ConnectionEditor.CheckBox.3": ["data:connectionHidden"],
+        "ConnectionEditor.ClickArea.1": ["data:connectionAutoconnect"],
+        "ConnectionEditor.ClickArea.2": ["data:connectionAllUsers"],
+        "ConnectionEditor.ClickArea.3": ["data:connectionHidden"],
+        "ConnectionEditor.DialogButtonBox.1": ["data:forgetConfirm", "data:forgetCancel"],
+        "ConnectionEditor.IpSettings.1": ["data:ipv4Method", "data:ipv4IgnoreAutoDns"],
+        "ConnectionEditor.IpSettings.2": ["data:ipv6Method", "data:ipv6IgnoreAutoDns"],
+        "ConnectionEditor.SettingsSpinBox.1": ["data:connectionPriority.up", "data:connectionPriority.down"],
+        "ConnectionEditor.ShellButton.1": ["data:connectionForget"],
+        "ConnectionEditor.ShellButton.2": ["data:connectionCancel"],
+        "ConnectionEditor.ShellButton.3": ["data:connectionSave"],
+        "ConnectionEditor.ShellButton.4": ["data:forgetConfirm"],
+        "ConnectionEditor.ShellButton.5": ["data:forgetCancel"],
+        "ConnectionEditor.ShellComboBox.1": ["data:connectionMetered"],
+        "ConnectionEditor.ShellComboBox.2": ["data:connectionMac"],
+        "ConnectionEditor.ShellComboBox.3": ["data:connectionSecurity"],
+        "ConnectionEditor.ShellComboBox.4": ["data:connectionEapMethod"],
+        "ConnectionEditor.ShellComboBox.5": ["data:connectionPhase2"],
+        "ConnectionEditor.ShellComboBox.6": ["data:connectionPasswordStorage"],
+        "ConnectionEditor.ShellToolButton.1": ["hint:connection.show", "hint:connection.hide"],
+        "DefaultApplicationsDetail.ApplicationPicker.1": ["data:app-text/plain", "data:app-x-scheme-handler/http", "data:app-x-scheme-handler/mailto", "data:app-inode/directory", "data:app-application/pdf", "data:app-image/png", "data:app-audio/mpeg", "data:app-video/mp4"],
+        "DefaultApplicationsDetail.ApplicationPicker.2": ["data:single-text/plain"],
+        "DefaultApplicationsDetail.DetailTitle.1": ["hint:settings.defaults.back"],
+        "DefaultApplicationsDetail.ShellButton.1": ["data:refreshApplications"],
+        "DefaultApplicationsDetail.ShellComboBox.1": ["data:mimeTypePicker"],
+        "DetailTitle.ShellToolButton.1": ["hint:settings.back", "hint:settings.editor.back"],
+        "DisplayDetail.DetailTitle.1": ["hint:settings.display.back"],
+        "DisplayDetail.MonitorCanvas.1": ["data:monitor-HDMI-A-1", "data:monitor-eDP-1"],
+        "DisplayDetail.MonitorCanvas.2": ["data:narrow", "narrowMonitorCanvas", "data:monitor-HDMI-A-1", "data:monitor-eDP-1"],
+        "DisplayDetail.MonitorForm.1": ["data:resolutionCombo", "data:outputCombo"],
+        "DisplayDetail.MonitorForm.2": ["data:narrow", "narrowMonitorForm", "data:resolutionCombo", "data:outputCombo"],
+        "InputsDetail.DetailTitle.1": ["hint:settings.back"],
+        "InputsDetail.SettingsSwitch.1": ["data:tapToClickSwitch"],
+        "InputsDetail.SettingsSwitch.2": ["data:touchpadNaturalScrollSwitch"],
+        "InputsDetail.SettingsSwitch.3": ["data:mouseNaturalScrollSwitch"],
+        "InputsDetail.ShellButton.1": ["data:addKeyRemapButton"],
+        "InputsDetail.ShellComboBox.1": ["data:virtualKeyboardCombo"],
+        "InputsDetail.ShellComboBox.2": ["data:remapFromCombo"],
+        "InputsDetail.ShellComboBox.3": ["data:remapToCombo"],
+        "InputsDetail.ShellToolButton.1": ["hint:input.remove", "hint:input.unavailable"],
+        "IpSettings.CheckBox.1": ["data:ipv4IgnoreAutoDns", "data:ipv6IgnoreAutoDns"],
+        "IpSettings.ClickArea.1": ["data:ipv4IgnoreAutoDns", "data:ipv6IgnoreAutoDns"],
+        "IpSettings.ShellComboBox.1": ["data:ipv4Method", "data:ipv6Method"],
+        "LockDetail.DetailTitle.1": ["hint:settings.lock.back"],
+        "LockDetail.DialogButtonBox.1": ["data:pinDialogCancel", "data:pinDialogOk", "data:set", "data:change", "data:remove"],
+        "LockDetail.SettingsSpinBox.1": ["data:lockDelaySpin.up", "data:lockDelaySpin.down"],
+        "LockDetail.SettingsSwitch.1": ["data:lockAfterScreenOffSwitch"],
+        "LockDetail.ShellButton.1": ["data:setPinButton"],
+        "LockDetail.ShellButton.2": ["data:changePinButton"],
+        "LockDetail.ShellButton.3": ["data:removePinButton"],
+        "LockDetail.ShellButton.4": ["data:pinDialogCancel"],
+        "LockDetail.ShellButton.5": ["data:pinDialogOk"],
+        "MonitorCanvas.ClickArea.1": ["data:monitor-HDMI-A-1", "data:monitor-eDP-1"],
+        "MonitorForm.SettingsSpinBox.1": ["data:scaleSpinBox.up", "data:scaleSpinBox.down"],
+        "MonitorForm.SettingsSpinBox.2": ["data:xSpin.up", "data:xSpin.down"],
+        "MonitorForm.SettingsSpinBox.3": ["data:ySpin.up", "data:ySpin.down"],
+        "MonitorForm.SettingsSwitch.1": ["data:outputEnabled"],
+        "MonitorForm.SettingsSwitch.2": ["data:autoRotateSwitch"],
+        "MonitorForm.SettingsSwitch.3": ["data:autoHiDpiSwitch"],
+        "MonitorForm.ShellButton.1": ["data:makePrimary"],
+        "MonitorForm.ShellButton.2": ["data:scalePreset-", "data:100", "data:125", "data:150", "data:175", "data:200"],
+        "MonitorForm.ShellButton.3": ["data:applyRecommendedScaleButton"],
+        "MonitorForm.ShellComboBox.1": ["data:outputCombo"],
+        "MonitorForm.ShellComboBox.2": ["data:resolutionCombo"],
+        "MonitorForm.ShellComboBox.3": ["data:refreshCombo"],
+        "MonitorForm.ShellComboBox.4": ["data:orientationCombo"],
+        "MonitorForm.ShellComboBox.5": ["data:rotationOffsetCombo"],
+        "MonitorForm.ShellComboBox.6": ["data:touchCombo"],
+        "MonitorForm.ShellComboBox.7": ["data:xwaylandScaleCombo"],
+        "NetworkDetail.DetailTitle.1": ["hint:settings.network.back"],
+        "NetworkDetail.SettingsSwitch.1": ["data:networkWifiSwitch"],
+        "NetworkDetail.ShellButton.1": ["data:addHiddenNetwork"],
+        "NetworkDetail.ShellItemDelegate.1": ["data:connection-u-home", "data:connection-u-wired"],
+        "NetworkDetail.ShellItemDelegate.2": ["data:newNetwork-Corp"],
+        "NetworkDetail.ShellToolButton.1": ["hint:network.disconnect", "hint:network.connect"],
+        "NetworkDetail.ShellToolButton.2": ["hint:network.edit", "data:connectionEdit"],
+        "NetworkDetail.ShellToolButton.3": ["hint:network.scan"],
+        "NetworkDetail.ShellToolButton.4": ["hint:network.add", "data:newNetworkAdd"],
+        "NoDaemonPage.ShellButton.1": ["data:retryAction"],
+        "PowerDetail.DetailTitle.1": ["hint:settings.power.back"],
+        "PowerDetail.SettingsSwitch.1": ["data:showBatteryPercentageSwitch"],
+        "PowerDetail.ShellComboBox.1": ["data:powerProfileCombo"],
+        "PowerDetail.ShellComboBox.2": ["data:powerButtonCombo"],
+        "PowerDetail.ShellComboBox.3": ["data:lidCloseCombo"],
+        "PowerDetail.ShellComboBox.4": ["data:screenOffTimeoutCombo"],
+        "PowerDetail.ShellComboBox.5": ["data:autoSuspendTimeoutCombo"],
+        "SettingsSidebar.ShellItemDelegate.1": ["data:categoryRow-", "data:display", "data:inputs", "data:sound", "data:brightness", "data:network", "data:bluetooth", "data:shell", "data:shortcuts", "data:default-apps", "data:lock", "data:power"],
+        "SettingsSpinBox.ClickArea.1": ["data:scaleSpinBox.up"],
+        "SettingsSpinBox.ClickArea.2": ["data:scaleSpinBox.down"],
+        "SettingsSpinBox.SpinBox.1": ["data:scaleSpinBox.up", "data:scaleSpinBox.down"],
+        "SettingsSwitch.ClickArea.1": ["data:bluetoothPower"],
+        "SettingsSwitch.Switch.1": ["data:bluetoothPower"],
+        "ShellDetail.DetailTitle.1": ["hint:settings.shell.back"],
+        "ShellDetail.ShellButton.1": ["data:wallpaperBrowseButton"],
+        "ShellDetail.ShellButton.2": ["data:wallpaperClearButton"],
+        "ShellDetail.ShellButton.3": ["data:wallpaperColorButton"],
+        "ShellDetail.ShellComboBox.1": ["data:barPositionCombo"],
+        "ShellDetail.ShellComboBox.2": ["data:barMonitorsCombo"],
+        "ShellDetail.ShellComboBox.3": ["data:colorSchemeCombo"],
+        "ShellDetail.ShellComboBox.4": ["data:mainColorCombo"],
+        "ShellDetail.ShellComboBox.5": ["data:wallpaperTypeCombo"],
+        "ShellDetail.ShellComboBox.6": ["data:wallpaperFitCombo"],
+        "ShortcutsDetail.Chip.1": ["data:remove-keyChip-launcher.toggle-Super", "data:remove-keyChip-window.focus_next-Alt+F1", "data:remove-keyChip-session.quit-Alt+Escape"],
+        "ShortcutsDetail.DetailTitle.1": ["hint:settings.shortcuts.back"],
+        "ShortcutsDetail.DialogButtonBox.1": ["data:confirmMove", "data:cancelMove"],
+        "ShortcutsDetail.ShellButton.1": ["data:confirmMove"],
+        "ShortcutsDetail.ShellButton.2": ["data:cancelMove"],
+        "ShortcutsDetail.ShellToolButton.1": ["data:dismissShortcutMessage"],
+        "ShortcutsDetail.ShellToolButton.2": ["hint:shortcut.add", "hint:shortcut.busy", "hint:shortcut.unavailable"],
+        "ShortcutsDetail.ShellToolButton.3": ["hint:shortcut.reset", "hint:shortcut.default", "hint:shortcut.reset.busy", "hint:shortcut.reset.unavailable"],
+        "ShortcutsDetail.ShellToolButton.4": ["data:remove-keyChip-launcher.toggle-Super", "data:remove-keyChip-window.focus_next-Alt+F1", "data:remove-keyChip-session.quit-Alt+Escape"],
+        "ShortcutsDetail.ShellToolButton.5": ["hint:shortcut.cancel"],
+        "SoundDetail.DetailTitle.1": ["hint:settings.sound.back"],
+        "SoundDetail.SoundDeviceList.1": ["data:sink1", "data:sink2"],
+        "SoundDetail.SoundDeviceList.2": ["data:source1"],
+        "SoundDeviceList.ClickArea.1": ["data:soundDefault", "data:sink1", "data:sink2", "data:source1"],
+        "SoundDeviceList.RadioButton.1": ["data:soundDefault", "data:sink1", "data:sink2", "data:source1"],
+        "SoundDeviceList.SettingsSwitch.1": ["data:soundMute", "data:sink1", "data:sink2", "data:source1"]
+      },
+      "test_comboChoices+test_comboEdges": {
+        "MonitorForm.ShellComboBox.1": ["data:outputCombo", "choice", "activations", "effect", "comboRow"]
+      },
+      "test_narrowDialog": {
+        "ConnectionEditor.DialogButtonBox.1": ["data:forgetConfirm", "data:forgetCancel", "data:narrowDialog"],
+        "ShortcutsDetail.DialogButtonBox.1": ["data:confirmMove", "data:cancelMove", "data:narrowDialog"],
+        "LockDetail.DialogButtonBox.1": ["data:pinDialogOk", "data:pinDialogCancel", "data:narrowDialog"]
+      },
+      "test_replaceHint": {
+        "NetworkDetail.ShellToolButton.1": ["data:network.disconnect", "data:network.connect", "previous"],
+        "BluetoothDetail.ShellToolButton.2": ["data:device.pair", "data:device.connect", "data:device.disconnect"],
+        "ConnectionEditor.ShellToolButton.1": ["data:connection.show", "data:connection.hide", "after"]
+      },
+      "test_monitorDrag": {
+        "MonitorCanvas.ClickArea.1": ["holdCommitted", "rights", "selectionCount"],
+        "MonitorCanvas.DragHandler.1": ["data:wide", "data:narrow", "monitor-HDMI-A-1", "mouseDrag", "holdCommitted", "cancelTouch", "configCount", "selectionCount"]
+      }
+    },
+    "shell/tests/tst_shell.qml": {
+      "test_overflowTaskbar": {
+        "Taskbar.ShellButton.2": ["taskbarApps", "showHintAt", "hintWindow", "mouseDrag", "activatedIds", "atXEnd"]
+      },
+      "test_taskbarVisibleHintAndFirstClick": {
+        "Taskbar.ShellButton.2": ["taskbarApp-", "showHint", "hintWindow", "Terminal \u00b7 1", "Files \u00b7 1", "activatedIds"]
+      },
+      "test_taskbarExternalFocusAndRightClick": {
+        "Taskbar.ShellButton.2": ["taskbarApp-terminal.desktop", "taskbarGroupMenu", "RightButton", "activatedIds"]
+      },
+      "test_taskbarTouchShortLongAndCancel": {
+        "Taskbar.ShellButton.2": ["taskbarApp-terminal.desktop", "taskbarGroupMenu", "menuOpenCount", "activatedIds", "press", "release"]
+      },
+      "test_taskbarPressReplacementAndCancellation": {
+        "Taskbar.ShellButton.2": ["stationary", "replacement", "showHint", "mouseClick", "activatedIds"]
+      },
+      "test_trayMenuInput": {
+        "TrayMenu.ShellToolButton.1": ["trayMenu", "headerItem", "load"],
+        "TrayMenu.ShellToolButton.2": ["trayAction", "trayAction3", "trayAction4", "trigger"]
+      },
+      "test_trayInput": {
+        "TrayStrip.ShellToolButton.1": ["data:menuOnly", "data:hasMenu", "menuOnly", "hasMenu", "short", "long", "left", "right", "middle", "SecondaryActivate", "ContextMenu", "Activate", "trayButton"]
+      },
+      "test_shellHover+test_shellHintInput": {
+        "AllAppsView.AppListEntry.1": ["hint:launcher.list"],
+        "AppListEntry.AppTile.1": ["hint:launcher.list"],
+        "AppTile.ShellButton.1": ["hint:launcher.list", "hint:launcher.grid"],
+        "BluetoothPage.ShellToolButton.1": ["hint:bluetooth.back"],
+        "ConnectivityTile.ShellButton.2": ["hint:tile.wifi", "hint:tile.bluetooth", "hint:tile.osk", "hint:tile.wifi.disabled", "hint:tile.bluetooth.disabled", "hint:tile.osk.disabled"],
+        "FavoriteTile.AppTile.1": ["hint:launcher.grid"],
+        "FavoritesView.AppTile.1": ["hint:launcher.preview"],
+        "FavoritesView.FavoriteTile.1": ["hint:launcher.grid"],
+        "NotificationList.ShellButton.1": ["hint:notifications.clear", "hint:notifications.empty"],
+        "NotificationList.ShellToolButton.1": ["hint:notifications.dismiss"],
+        "OskPage.ShellToolButton.1": ["hint:osk.back"],
+        "Taskbar.ShellButton.1": ["hint:activity.compact", "hint:activity.full"],
+        "Taskbar.ShellButton.2": ["hint:taskbar.pinned", "hint:taskbar.single", "hint:taskbar.group", "hint:taskbar.long"],
+        "TopBar.ShellButton.1": ["hint:apps.compact", "hint:apps.full"],
+        "TopBar.ShellButton.2": ["hint:sharing.active"],
+        "WifiPage.ShellToolButton.1": ["hint:wifi.back"],
+        "WifiPage.ShellToolButton.2": ["hint:wifi.scan"],
+        "WifiPage.ShellToolButton.3": ["hint:wifi.setup"],
+        "WifiPage.ShellToolButton.4": ["hint:wifi.details"],
+        "WifiPage.WifiPasswordBox.1": ["hint:wifi.top.show", "hint:wifi.top.hide"],
+        "WifiPage.WifiPasswordBox.2": ["hint:wifi.row.show", "hint:wifi.row.hide"],
+        "WifiPasswordBox.ShellToolButton.1": ["hint:wifi.top.show", "hint:wifi.top.hide", "hint:wifi.row.show", "hint:wifi.row.hide"]
+      },
+      "test_shellHover": {
+        "TrayStrip.ShellToolButton.1": ["hint:tray.normal", "hint:tray.menu", "hint:tray.long", "hint:tray.fallback"]
+      },
+      "test_shellButtonInput": {
+        "ClockPanel.ShellToolButton.1": ["data:previous"],
+        "ClockPanel.ShellToolButton.2": ["data:today"],
+        "ClockPanel.ShellToolButton.3": ["data:nextMonth"],
+        "ClockWidget.ShellButton.1": ["data:clock"],
+        "PortalStatusPanel.ShellButton.1": ["data:stopAllPortalButton"],
+        "PortalStatusPanel.ShellButton.2": ["data:Close"],
+        "PortalStatusPanel.ShellButton.3": ["data:Stop"],
+        "ShellButton.Button.1": ["data:controlsButton", "exercise"],
+        "ShellButton.ClickArea.1": ["data:controlsButton", "exercise"],
+        "ShellToolButton.ClickArea.1": ["data:nextMonth"],
+        "ShellToolButton.ToolButton.1": ["data:nextMonth"],
+        "TopBar.ClockWidget.1": ["data:clock"],
+        "TopBar.ShellButton.3": ["data:controlsButton", "exercise"]
+      },
+      "test_launcherButtonInput": {
+        "AppListEntry.ToolButton.1": ["icon", "enabled", "applicationsList"],
+        "AppTile.ShellMenu.1": ["favoriteMenu"],
+        "AppTile.ShellMenuItem.1": ["data:desktop", "action"],
+        "AppTile.ShellMenuItem.2": ["data:pinAction", "pinnedIds"],
+        "AppTile.ShellMenuItem.3": ["data:favoriteAction", "favorites"],
+        "CategoryChips.ShellButton.1": ["data:categoryChip-", "data:categoryChip-Game", "data:categoryChip-Utility"],
+        "FavoritesView.ShellButton.1": ["data:browse"],
+        "LauncherExitZone.ClickArea.1": ["data:launcherExitZone", "requestedOpen", "countRight", "rights", "touchButton"],
+        "LauncherHeader.Dialog.1": ["data:cancel", "sessionConfirmation", "standardButton", "Ok", "Cancel"],
+        "LauncherHeader.DialogButtonBox.1": ["data:cancel", "sessionConfirmation", "standardButton", "Ok", "Cancel"],
+        "LauncherHeader.PowerMenu.1": ["data:powerButton", "powerMenu"],
+        "LauncherHeader.ShellButton.1": ["data:cancel", "sessionConfirmation", "standardButton", "Ok", "Cancel"],
+        "LauncherPanel.LauncherExitZone.1": ["data:launcherExitZone", "requestedOpen"],
+        "LauncherTabs.ShellButton.1": ["data:launcherTab-0", "data:launcherTab-1"],
+        "PowerMenu.ShellButton.1": ["data:powerButton", "powerMenu"],
+        "PowerMenu.ShellMenu.1": ["data:powerButton", "powerMenu"],
+        "PowerMenu.ShellMenuItem.1": ["data:logoutAction"],
+        "PowerMenu.ShellMenuItem.2": ["data:suspendAction"],
+        "PowerMenu.ShellMenuItem.3": ["data:rebootAction"],
+        "PowerMenu.ShellMenuItem.4": ["data:poweroffAction"]
+      },
+      "test_bluetoothContext": {
+        "BluetoothPage.ShellItemDelegate.1": ["data:connected-right", "data:connected-hold", "data:paired-right", "data:paired-hold", "data:unpaired-right", "data:unpaired-hold", "contextRequested", "clicks", "calls"],
+        "BluetoothPage.ShellMenu.1": ["aboutToShow", "openings", "opened", "visible"],
+        "BluetoothPage.ShellMenuItem.1": ["itemAt", "Forget"]
+      },
+      "test_controlButtonInput": {
+        "BluetoothPage.ShellButton.1": ["data:pairingCancel"],
+        "BluetoothPage.ShellButton.2": ["data:pairButton"],
+        "BluetoothPage.ShellItemDelegate.1": ["data:pair", "data:connect", "data:disconnect"],
+        "BluetoothPage.ShellMenu.1": ["data:forget", "Forget"],
+        "BluetoothPage.ShellMenuItem.1": ["data:forget", "Forget"],
+        "ConnectivityTile.ShellButton.1": ["data:wifiToggle", "data:bluetoothToggle", "data:oskToggle"],
+        "ControlPanel.ConnectivityTile.1": ["data:wifiToggle"],
+        "ControlPanel.ConnectivityTile.2": ["data:bluetoothToggle"],
+        "ControlPanel.ConnectivityTile.3": ["data:oskToggle"],
+        "ControlPanel.DeviceSlider.1": ["data:volumeSlider"],
+        "ControlPanel.DeviceSlider.2": ["data:brightnessSlider"],
+        "ControlPanel.ShellButton.1": ["data:autoRotateToggle"],
+        "ControlPanel.ShellButton.2": ["data:night"],
+        "ControlPanel.ShellButton.3": ["data:dnd"],
+        "ControlPanel.ShellComboBox.1": ["data:powerProfileCombo", "selectCombo", "itemAtIndex", "currentIndex"],
+        "ControlPanel.ShellSwitch.1": ["data:pauseAutoLock"],
+        "ControlPanel.ShellToolButton.1": ["data:settingsButton"],
+        "DeviceSlider.ShellMenu.1": ["deviceMenu", "itemAt", "devices", "selected"],
+        "DeviceSlider.ShellMenuItem.1": ["deviceMenu", "itemAt", "devices", "selected"],
+        "DeviceSlider.ShellToolButton.1": ["deviceMenuButton"],
+        "OskPage.ShellItemDelegate.1": ["data:oskMode-disabled", "data:oskMode-auto", "data:oskMode-enabled", "data:oskMode-pinned"],
+        "ShellComboBox.ClickArea.1": ["data:powerProfileCombo", "selectCombo", "itemAtIndex", "currentIndex"],
+        "ShellComboBox.ComboBox.1": ["data:powerProfileCombo", "selectCombo", "itemAtIndex", "currentIndex"],
+        "ShellComboBox.ShellItemDelegate.1": ["data:powerProfileCombo", "selectCombo", "itemAtIndex", "currentIndex"],
+        "ShellItemDelegate.ClickArea.1": ["data:oskMode-disabled", "data:oskMode-auto", "data:oskMode-enabled", "data:oskMode-pinned"],
+        "ShellItemDelegate.ItemDelegate.1": ["data:oskMode-disabled", "data:oskMode-auto", "data:oskMode-enabled", "data:oskMode-pinned"],
+        "ShellSwitch.ClickArea.1": ["data:pauseAutoLock"],
+        "ShellSwitch.Switch.1": ["data:pauseAutoLock"]
+      },
+      "test_wifiButtonInput": {
+        "HiddenNetworkForm.ShellButton.1": ["data:hiddenCancel"],
+        "HiddenNetworkForm.ShellButton.2": ["data:hiddenConnect"],
+        "HiddenNetworkForm.ShellComboBox.1": ["data:hiddenSecurity"],
+        "WifiNetworkDetails.ShellButton.1": ["data:networkDisconnect"],
+        "WifiNetworkDetails.ShellButton.2": ["data:networkForget"],
+        "WifiNetworkDetails.ShellButton.3": ["data:networkSettings"],
+        "WifiPage.ColumnLayout.1": ["data:row", "pendingSsid"],
+        "WifiPage.ShellButton.1": ["data:hiddenNetworkButton"],
+        "WifiPage.ShellItemDelegate.1": ["data:row", "pendingSsid"],
+        "WifiPage.ShellSwitch.1": ["data:wifiPageSwitch"],
+        "WifiPasswordBox.ShellButton.1": ["data:wifiPasswordCancel", "data:topCancel"],
+        "WifiPasswordBox.ShellButton.2": ["data:wifiConnectButton", "data:topConnect"]
+      },
+      "test_backgroundInput": {
+        "BarPopup.DismissArea.1": ["barPopupContent", "visible"],
+        "BarPopup.MouseArea.1": ["barPopupContent", "visible"],
+        "ControlPanel.ControlPanelReveal.1": ["controlPanelOutside", "mouseDrag", "requestedOpen"],
+        "ControlPanel.DismissArea.1": ["controlPanelOutside", "mouseDrag", "requestedOpen"],
+        "ControlPanel.MouseArea.1": ["controlHintSlot", "requestedOpen"],
+        "ControlPanelReveal.Item.1": ["controlPanelOutside", "mouseDrag", "requestedOpen"],
+        "ControlPanelReveal.MouseArea.1": ["controlPanelOutside", "mouseDrag", "requestedOpen"],
+        "DismissArea.MouseArea.1": ["barPopupContent", "visible"],
+        "TopBar.PointHandler.1": ["concealed", "RightButton"],
+        "TopBar.PointHandler.2": ["concealed", "RightButton"]
+      },
+      "test_windowButtonInput": {
+        "WindowList.ShellButton.1": ["data:Close"],
+        "WindowList.WindowListEntry.1": ["data:row", "activatedIds"],
+        "WindowListEntry.ShellButton.1": ["data:windowMinimize"],
+        "WindowListEntry.ShellButton.2": ["data:windowMaximize"],
+        "WindowListEntry.ShellButton.3": ["data:windowClose"],
+        "WindowListEntry.ShellButton.4": ["data:windowCenter"],
+        "WindowListEntry.ShellItemDelegate.1": ["data:row", "activatedIds"],
+        "WindowListEntry.ShellToolButton.1": ["iconActions", "enabled"]
+      },
+      "test_taskbarMenuInput": {
+        "ShellMenu.Menu.1": ["iconMenuSub-2", "itemAt", "exercise"],
+        "ShellMenu.ShellMenuItem.1": ["iconMenuSub-2", "itemAt", "exercise"],
+        "ShellMenuItem.ClickArea.1": ["iconMenuSub-2", "itemAt", "exercise"],
+        "ShellMenuItem.MenuItem.1": ["iconMenuSub-2", "itemAt", "exercise"],
+        "Taskbar.ShellMenu.1": ["data:unpin", "taskbarPinMenu"],
+        "Taskbar.ShellMenu.2": ["taskbarIconMenu"],
+        "Taskbar.ShellMenu.3": ["taskbarGroupMenu"],
+        "Taskbar.ShellMenu.4": ["iconMenuSub-2", "itemAt", "exercise"],
+        "Taskbar.ShellMenuItem.1": ["data:unpin", "taskbarPinMenu"],
+        "Taskbar.ShellMenuItem.2": ["data:menuMinimize", "taskbarIconMenu"],
+        "Taskbar.ShellMenuItem.3": ["data:menuMaximize", "taskbarIconMenu"],
+        "Taskbar.ShellMenuItem.4": ["data:menuClose", "taskbarIconMenu"],
+        "Taskbar.ShellMenuItem.5": ["data:menuCenter", "taskbarIconMenu"],
+        "Taskbar.ShellMenuItem.6": ["data:menuMinimize", "iconMenuSub-2"],
+        "Taskbar.ShellMenuItem.7": ["data:menuMaximize", "iconMenuSub-2"],
+        "Taskbar.ShellMenuItem.8": ["data:menuClose", "iconMenuSub-2"],
+        "Taskbar.ShellMenuItem.9": ["data:menuCenter", "iconMenuSub-2"]
+      }
+    }
+  }
+}

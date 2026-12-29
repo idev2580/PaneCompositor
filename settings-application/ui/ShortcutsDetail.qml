@@ -211,14 +211,23 @@ Kirigami.ScrollablePage {
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
-        Kirigami.InlineMessage {
+        RowLayout {
             objectName: "shortcutMessage"
             Layout.fillWidth: true
-            type: Kirigami.MessageType.Warning
-            showCloseButton: true
             visible: root.message !== ""
-            onVisibleChanged: if (!visible) root.message = ""
-            text: root.message
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                type: Kirigami.MessageType.Warning
+                visible: root.message !== ""
+                text: root.message
+            }
+            ShellToolButton {
+                objectName: "dismissShortcutMessage"
+                text: qsTr("Close")
+                display: AbstractButton.IconOnly
+                icon.source: "qrc:/pane/icons/cancel.svg"
+                onClicked: root.message = ""
+            }
         }
 
         Label {
@@ -249,17 +258,16 @@ Kirigami.ScrollablePage {
                         font.bold: true
                         text: row.modelData.label
                     }
-                    ToolButton {
+                    ShellToolButton {
                         objectName: "addKey-" + row.modelData.id
                         icon.name: "list-add"
                         display: AbstractButton.IconOnly
                         text: qsTr("Add key")
                         enabled: root.shortcutClient.available && !root.shortcutClient.capturing
                         onClicked: root.startCapture(row.modelData.id)
-                        ToolTip.visible: hovered
-                        ToolTip.text: text
+                        SettingsHint {}
                     }
-                    ToolButton {
+                    ShellToolButton {
                         objectName: "resetKeys-" + row.modelData.id
                         icon.name: "edit-undo"
                         display: AbstractButton.IconOnly
@@ -270,8 +278,7 @@ Kirigami.ScrollablePage {
                             root.message = ""
                             root.resetKeys(row.modelData.id)
                         }
-                        ToolTip.visible: hovered
-                        ToolTip.text: text
+                        SettingsHint {}
                     }
                 }
 
@@ -282,17 +289,25 @@ Kirigami.ScrollablePage {
                     Repeater {
                         model: row.modelData.keys
 
-                        delegate: Kirigami.Chip {
+                        delegate: RowLayout {
+                            id: chip
                             required property string modelData
-
                             objectName: "keyChip-" + row.modelData.id + "-" + modelData
-                            text: root.displayKey(modelData)
-                            // Only the close button (its own icon) is clickable.
-                            interactive: false
-                            checkable: false
-                            closable: true
+                            spacing: 0
                             enabled: !root.shortcutClient.capturing
-                            onRemoved: root.removeKey(row.modelData.id, modelData)
+                            Kirigami.Chip {
+                                text: root.displayKey(chip.modelData)
+                                interactive: false
+                                checkable: false
+                                closable: false
+                            }
+                            ShellToolButton {
+                                objectName: "remove-" + chip.objectName
+                                text: qsTr("Remove %1").arg(root.displayKey(chip.modelData))
+                                display: AbstractButton.IconOnly
+                                icon.source: "qrc:/pane/icons/cancel.svg"
+                                onClicked: root.removeKey(row.modelData.id, chip.modelData)
+                            }
                         }
                     }
 
@@ -314,14 +329,13 @@ Kirigami.ScrollablePage {
                         Label {
                             text: qsTr("Press the new key combination…")
                         }
-                        ToolButton {
+                        ShellToolButton {
                             objectName: "cancelCapture-" + row.modelData.id
                             icon.name: "dialog-cancel"
                             display: AbstractButton.IconOnly
                             text: qsTr("Cancel")
                             onClicked: root.shortcutClient.cancelCapture()
-                            ToolTip.visible: hovered
-                            ToolTip.text: text
+                            SettingsHint {}
                         }
                     }
                 }
@@ -334,32 +348,38 @@ Kirigami.ScrollablePage {
         }
     }
 
-    Kirigami.PromptDialog {
+    Dialog {
         id: confirmDialog
-
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(parent.width - 16, Kirigami.Units.gridUnit * 24)
+        background: ShellSurface {}
         objectName: "confirmDialog"
         title: qsTr("Key already in use")
-        subtitle: root.confirmText
-        standardButtons: Kirigami.Dialog.NoButton
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                text: root.confirmText
+                wrapMode: Text.Wrap
+            }
+        }
         onRejected: root.pendingChanges = null
-        customFooterActions: [
-            Kirigami.Action {
+        onAccepted: root.confirmPending()
+        footer: DialogButtonBox {
+            background: null
+            ShellButton {
                 objectName: "confirmMove"
                 text: qsTr("Move")
                 icon.name: "dialog-ok-apply"
-                onTriggered: {
-                    root.confirmPending()
-                    confirmDialog.close()
-                }
-            },
-            Kirigami.Action {
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+            ShellButton {
+                objectName: "cancelMove"
                 text: qsTr("Cancel")
                 icon.name: "dialog-cancel"
-                onTriggered: {
-                    root.pendingChanges = null
-                    confirmDialog.close()
-                }
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
-        ]
+        }
     }
 }

@@ -47,6 +47,14 @@ private:
 		sd_bus_error* retError);
 	static int methodSetTapToClick(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
+	static int methodGetTouchpadNaturalScroll(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodSetTouchpadNaturalScroll(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodGetMouseNaturalScroll(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
+	static int methodSetMouseNaturalScroll(sd_bus_message* message, void* userdata,
+		sd_bus_error* retError);
 	static int methodGetVirtualKeyboard(sd_bus_message* message, void* userdata,
 		sd_bus_error* retError);
 	static int methodSetVirtualKeyboard(sd_bus_message* message, void* userdata,

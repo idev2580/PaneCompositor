@@ -22,11 +22,8 @@ Window {
         interval: 1500
         onTriggered: toast.hide()
     }
-    Rectangle {
+    ShellSurface {
         anchors.fill: parent
-        radius: 16
-        color: Theme.background
-        border.color: Theme.border
         Text {
             x: 24
             y: 16

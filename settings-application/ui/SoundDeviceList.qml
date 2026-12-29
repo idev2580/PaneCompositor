@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 pragma ComponentBehavior: Bound
 import QtQuick
+import Pane.Input 1.0
 import QtQuick.Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -46,6 +47,8 @@ ColumnLayout {
             Layout.fillWidth: true
             columns: 3
             RadioButton {
+                down: pressed || input1.pressed
+                ClickArea { id: input1; anchors.fill: parent; target: parent }
                 objectName: "soundDefault"
                 Layout.columnSpan: 3
                 Layout.fillWidth: true
@@ -75,7 +78,7 @@ ColumnLayout {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 3
                 text: qsTr("%1%").arg(Math.round(volume.value * 100))
             }
-            Switch {
+            SettingsSwitch {
                 objectName: "soundMute"
                 text: qsTr("Mute")
                 checked: row.device.muted

@@ -25,7 +25,11 @@ public:
 
 public slots:
 	bool GetTapToClick();
+	bool GetTouchpadNaturalScroll();
+	bool GetMouseNaturalScroll();
 	bool SetTapToClick(bool enabled);
+	bool SetTouchpadNaturalScroll(bool enabled);
+	bool SetMouseNaturalScroll(bool enabled);
 	QString GetVirtualKeyboard();
 	bool SetVirtualKeyboard(const QString& desktopPath);
 	QList<QVariantMap> ListVirtualKeyboards();
@@ -37,6 +41,8 @@ public slots:
 
 signals:
 	void TapToClickChanged();
+	void TouchpadNaturalScrollChanged();
+	void MouseNaturalScrollChanged();
 	void VirtualKeyboardChanged();
 	void OskModeChanged();
 	void HasPhysicalKeyboardChanged(bool present);

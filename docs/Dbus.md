@@ -56,6 +56,9 @@ PaneCompositor의 모든 프로세스 간 통신은 세션 버스 위 D-Bus로�
 | `GetHasPhysicalKeyboard() → b` | 물리 키보드 연결 여부 |
 | `GetKeyRemaps() → a{sv}` / `SetKeyRemaps(a{sv}) → b` | 물리 키보드 XKB 키 리매핑 맵 조회/적용 (예: `"RALT": "Hangul"`) |
 | `TapToClickChanged()` | 변경 알림 |
+| `GetTouchpadNaturalScroll() → b`, `SetTouchpadNaturalScroll(b) → b` | 터치패드 스크롤 반전 |
+| `GetMouseNaturalScroll() → b`, `SetMouseNaturalScroll(b) → b` | 마우스 스크롤 반전 |
+| `TouchpadNaturalScrollChanged()`, `MouseNaturalScrollChanged()` | 변경 알림 |
 | `VirtualKeyboardChanged()` | 변경 알림 |
 | `OskModeChanged()` / `OskVisibleChanged(b)` / `HasPhysicalKeyboardChanged(b)` | OSK 상태 변경 알림 |
 | `KeyRemapsChanged()` | 키 리매핑 변경 알림 |
@@ -201,6 +204,9 @@ Pane 세션에서만 검색 경로에 추가하는 `pane-compat/umbriel`은 Pyth
 | `GetHasPhysicalKeyboard() → b` | 물리 키보드 연결 여부 조회 |
 | `GetKeyRemaps() → a{sv}` / `SetKeyRemaps(a{sv}) → b` | 물리 키보드 키 리매핑 조회/저장 후 컴포지터에 적용 (`inputs.key_remaps`) |
 | `TapToClickChanged()` | 변경 알림 |
+| `GetTouchpadNaturalScroll() → b`, `SetTouchpadNaturalScroll(b) → b` | 터치패드 스크롤 반전 |
+| `GetMouseNaturalScroll() → b`, `SetMouseNaturalScroll(b) → b` | 마우스 스크롤 반전 |
+| `TouchpadNaturalScrollChanged()`, `MouseNaturalScrollChanged()` | 변경 알림 |
 | `VirtualKeyboardChanged()` | 변경 알림 |
 | `OskModeChanged()` / `HasPhysicalKeyboardChanged(b)` | OSK 상태 변경 알림 |
 | `KeyRemapsChanged()` | 키 리매핑 변경 알림 |

@@ -221,24 +221,10 @@ void XdgView::focus(wlr_surface* surface) {
 	if (server_.sessionLocked() || server_.exclusiveKeyboardSurface()) {
 		return;
 	}
-	wlr_surface* previous = server_.seat()->keyboard_state.focused_surface;
-	if (previous == surface) {
+	server_.focusSurface(surface);
+	// A popup grab can keep the keyboard on the previous window.
+	if (surface && server_.seat()->keyboard_state.focused_surface == surface) {
 		wlr_scene_node_raise_to_top(&sceneTree_->node);
-		return;
-	}
-	if (View* previousView = server_.viewForSurface(previous)) {
-		previousView->setActive(false);
-	}
-	wlr_scene_node_raise_to_top(&sceneTree_->node);
-	setActive(true);
-
-	if (wlr_keyboard* keyboard = wlr_seat_get_keyboard(server_.seat())) {
-		wlr_seat_keyboard_notify_enter(server_.seat(), surface,
-			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
-	} else {
-		wlr_keyboard_modifiers modifiers{};
-		wlr_seat_keyboard_notify_enter(server_.seat(), surface, nullptr, 0,
-			&modifiers);
 	}
 }
 
@@ -316,6 +302,12 @@ void XdgView::setMinimized(bool minimized) {
 	if (!mapped_ || minimized_ == minimized) return;
 	minimized_ = minimized;
 	if (minimized) {
+		// A hidden popup must not keep its keyboard grab and prevent
+		// clearFocus from sending leave to the minimized window.
+		wlr_xdg_popup *popup, *next;
+		wl_list_for_each_safe(popup, next, &toplevel_->base->popups, link) {
+			wlr_xdg_popup_destroy(popup);
+		}
 		unpairSnap();
 		if (server_.cursor().grabbedView() == this) {
 			server_.cursor().cancelInteractive();

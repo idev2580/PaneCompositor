@@ -43,7 +43,7 @@ Kirigami.ScrollablePage {
         }
         RowLayout {
             spacing: Kirigami.Units.smallSpacing
-            Button {
+            ShellButton {
                 objectName: "setPinButton"
                 visible: !root.lockClient.pinSet
                 enabled: root.lockClient.available && !root.lockClient.busy
@@ -54,7 +54,7 @@ Kirigami.ScrollablePage {
                 icon.source: Qt.resolvedUrl("icons/pin-set.svg")
                 onClicked: pinDialog.openFor("set")
             }
-            Button {
+            ShellButton {
                 objectName: "changePinButton"
                 visible: root.lockClient.pinSet
                 enabled: root.lockClient.available && !root.lockClient.busy
@@ -63,7 +63,7 @@ Kirigami.ScrollablePage {
                 icon.source: Qt.resolvedUrl("icons/pin-change.svg")
                 onClicked: pinDialog.openFor("change")
             }
-            Button {
+            ShellButton {
                 objectName: "removePinButton"
                 visible: root.lockClient.pinSet
                 enabled: root.lockClient.available && !root.lockClient.busy
@@ -78,7 +78,7 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Automatic Lock")
         }
-        Switch {
+        SettingsSwitch {
             objectName: "lockAfterScreenOffSwitch"
             Kirigami.FormData.label: qsTr("Lock when the screen turns off:")
             enabled: root.lockClient.available
@@ -90,7 +90,7 @@ Kirigami.ScrollablePage {
                 checked = Qt.binding(() => root.lockClient.lockAfterScreenOff)
             }
         }
-        SpinBox {
+        SettingsSpinBox {
             id: delaySpin
             objectName: "lockDelaySpin"
             Kirigami.FormData.label: qsTr("Seconds after the screen turns off:")
@@ -133,6 +133,7 @@ Kirigami.ScrollablePage {
     // Asks for the account password (always) and the new PIN twice (set,
     // change). The daemon checks the password (answer 3).
     Dialog {
+        background: ShellSurface {}
         id: pinDialog
         objectName: "pinDialog"
         property string action: "set"
@@ -160,6 +161,7 @@ Kirigami.ScrollablePage {
 
         parent: Overlay.overlay
         anchors.centerIn: parent
+        width: Math.min(parent.width - 16, Kirigami.Units.gridUnit * 18)
         modal: true
         closePolicy: root.lockClient.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
         title: action === "set" ? qsTr("Set PIN")
@@ -186,6 +188,7 @@ Kirigami.ScrollablePage {
             spacing: Kirigami.Units.smallSpacing
             Label { text: qsTr("Account password") }
             TextField {
+                background: ShellFieldBackground {}
                 id: password
                 objectName: "pinDialogPassword"
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 16
@@ -195,6 +198,7 @@ Kirigami.ScrollablePage {
             }
             Label { visible: pinDialog.needsPin; text: qsTr("New PIN (4 digits or more)") }
             TextField {
+                background: ShellFieldBackground {}
                 id: newPin
                 objectName: "pinDialogPin"
                 visible: pinDialog.needsPin
@@ -207,6 +211,7 @@ Kirigami.ScrollablePage {
             }
             Label { visible: pinDialog.needsPin; text: qsTr("Confirm the new PIN") }
             TextField {
+                background: ShellFieldBackground {}
                 id: confirmPin
                 objectName: "pinDialogConfirm"
                 visible: pinDialog.needsPin
@@ -233,7 +238,8 @@ Kirigami.ScrollablePage {
         }
 
         footer: DialogButtonBox {
-            Button {
+            background: null
+            ShellButton {
                 objectName: "pinDialogCancel"
                 text: qsTr("Cancel")
                 enabled: !root.lockClient.busy
@@ -241,7 +247,7 @@ Kirigami.ScrollablePage {
                 icon.source: Qt.resolvedUrl("icons/dialog-cancel.svg")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
-            Button {
+            ShellButton {
                 objectName: "pinDialogOk"
                 text: pinDialog.action === "remove" ? qsTr("Remove") : qsTr("Save")
                 enabled: pinDialog.ready && !root.lockClient.busy

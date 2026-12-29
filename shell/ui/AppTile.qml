@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
+import Pane.Input 1.0
 import QtQuick.Controls
 
-Button {
+ShellButton {
     id: tile
+    hoverEnabled: true
     required property var app
     required property var applications
     required property var windows
     property bool listMode: false
-    property bool held: false
+    property bool dragPreview: false
     property bool reorderable: false
     readonly property bool running: { const revision = windows.windows; return windows.isRunning(app.appId) }
     signal launched()
@@ -26,33 +28,34 @@ Button {
     padding: 12
     font.pixelSize: listMode ? 15 : 14
     palette.buttonText: listMode ? Theme.text : Theme.textOnAccent
-    background: Rectangle {
-        // Grid tiles are drawn in the main colour, list rows as raised areas.
-        // A grid tile with keyboard focus stays in the main colour: on the
-        // darker hover and press shades the focus ring would not show.
-        color: tile.listMode ? (tile.down ? Theme.surfacePressed : tile.hovered ? Theme.surfaceHover : Theme.surface)
-            : (tile.visualFocus ? Theme.accent : tile.down ? Theme.accentPressed : tile.hovered ? Theme.accentHover : Theme.accent)
-        border.color: tile.visualFocus ? Theme.focusRing : Theme.tileBorder
+    background: ShellButtonBackground {
+        control: tile
+        selected: !tile.listMode && !tile.dragPreview
+        filled: true
         border.width: tile.visualFocus ? 2 : 1
-        radius: 2
+        border.color: tile.visualFocus ? Theme.focusRing : Theme.tileBorder
+        // Keep the floating drag preview legible over its drop target.
+        Rectangle {
+            anchors.fill: parent
+            visible: tile.dragPreview
+            color: Theme.background
+            radius: Theme.controlRadius
+        }
     }
-    onPressedChanged: { if (pressed) held = false }
-    onClicked: { if (!held && applications.launchId(app.appId)) launched() }
-    TapHandler {
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onLongPressed: { tile.held = true; if (!tile.reorderable) favoriteMenu.open() }
-        onTapped: function(eventPoint, button) { if (button === Qt.RightButton) favoriteMenu.open() }
-    }
+    onClicked: if (applications.launchId(app.appId)) launched()
+    inputArea.mode: reorderable ? ClickArea.Reorder : ClickArea.Normal
+    inputArea.onContextRequested: tile.openMenu()
     function openMenu() { favoriteMenu.open() }
-    Menu {
+    ShellMenu {
         id: favoriteMenu
         property bool populated: false
         onAboutToShow: populated = true
         objectName: "favoriteMenu"
         Instantiator {
+            id: desktopItems
             active: favoriteMenu.populated
             model: active ? tile.applications.desktopActions(tile.app.appId) : []
-            delegate: MenuItem {
+            delegate: ShellMenuItem {
                 required property var modelData
                 text: modelData.name
                 onTriggered: {
@@ -62,7 +65,20 @@ Button {
             onObjectAdded: (index, item) => favoriteMenu.insertItem(index, item)
             onObjectRemoved: (index, item) => favoriteMenu.removeItem(item)
         }
-        MenuItem {
+        MenuSeparator {
+            objectName: "desktopActionSeparator"
+            verticalPadding: 4
+            contentItem: Rectangle { implicitHeight: 1; color: Theme.border }
+            visible: desktopItems.count > 0
+            height: visible ? implicitHeight : 0
+        }
+        ShellMenuItem {
+            objectName: "pinAction"
+            text: tile.applications.pinnedIds.includes(tile.app.appId)
+                ? qsTr("Unpin from taskbar") : qsTr("Pin to taskbar")
+            onTriggered: tile.applications.togglePin(tile.app.appId)
+        }
+        ShellMenuItem {
             objectName: "favoriteAction"
             text: tile.app.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
             onTriggered: tile.applications.toggleFavorite(tile.app.appId)
@@ -78,6 +94,5 @@ Button {
         anchors.bottomMargin: 4
         anchors.horizontalCenter: parent.horizontalCenter
     }
-    ToolTip.visible: hovered
-    ToolTip.text: app.name
+    ShellToolTip { visible: !tile.dragPreview; modelKey: tile.app.appId }
 }

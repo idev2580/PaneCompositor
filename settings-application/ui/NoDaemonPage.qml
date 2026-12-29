@@ -17,10 +17,10 @@ Kirigami.Page {
         width: parent.width - Kirigami.Units.gridUnit * 4
         text: qsTr("The settings daemon is not available.")
         explanation: qsTr("Start the compositor (it launches the daemon), then reopen Settings.")
-        helpfulAction: Action {
+        ShellButton {
             objectName: "retryAction"
             text: qsTr("Retry")
-            onTriggered: root.displayClient.refresh()
+            onClicked: root.displayClient.refresh()
         }
     }
 }

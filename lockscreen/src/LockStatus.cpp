@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/lockscreen/LockStatus.hpp"
 
+#include "../../common/LockWallpaper.hpp"
 #include <QColor>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -33,9 +34,19 @@ void query(QObject* owner, const QString& group, const QString& method, Callback
 }
 
 LockStatus::LockStatus(QObject* parent) : QObject{parent} {
+	connect(&wallpaperWatcher_, &QFileSystemWatcher::fileChanged, this, [this] {
+		// Hide the previous generation immediately, even on same-path rewrites.
+		wallpaper_["Path"] = QUrl{};
+		Q_EMIT wallpaperChanged();
+		refreshWallpaper();
+	});
 	auto bus = QDBusConnection::sessionBus();
 	bus.connect(service, path + shell, service + ".Shell", "WallpaperChanged",
 		this, SLOT(refreshWallpaper()));
+	bus.connect(service, path + shell, service + ".Shell", "ColorSchemeChanged",
+		this, SLOT(refreshColorScheme()));
+	bus.connect(service, path + shell, service + ".Shell", "MainColorChanged",
+		this, SLOT(refreshMainColor()));
 	bus.connect(service, path + batteryName, service + ".Battery", "StateChanged",
 		this, SLOT(refreshBattery()));
 	auto* watcher = new QDBusServiceWatcher(service, bus,
@@ -43,9 +54,13 @@ LockStatus::LockStatus(QObject* parent) : QObject{parent} {
 	connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this] {
 		refreshBattery();
 		refreshWallpaper();
+		refreshColorScheme();
+		refreshMainColor();
 	});
 	refreshBattery();
 	refreshWallpaper();
+	refreshColorScheme();
+	refreshMainColor();
 }
 
 void LockStatus::refreshBattery() {
@@ -60,25 +75,64 @@ void LockStatus::refreshBattery() {
 		});
 }
 
+QUrl LockStatus::wallpaperSource(const QUrl& source, const QString& fit, QSize size) const {
+	const QString path = lockWallpaper::pathFor(source.toLocalFile(), fit, size);
+	return lockWallpaper::available(path) ? QUrl::fromLocalFile(path) : source;
+}
+
 void LockStatus::refreshWallpaper() {
 	const auto request = ++wallpaperRequest_;
+	pendingWallpaper_.clear();
 	for (const QString& key : QStringList{"Type", "Path", "Color", "Fit"}) {
 		query<QString>(this, shell, "GetWallpaper" + key,
 			[this, request, key](const QString& value) {
 				if (request != wallpaperRequest_) return;
 				if (key == "Path") {
 					const QFileInfo file{value};
-					wallpaper_[key] = file.isAbsolute() && file.isFile() && file.isReadable()
+					pendingWallpaper_[key] = file.isAbsolute() && file.isFile() && file.isReadable()
 						? QUrl::fromLocalFile(value) : QUrl{};
 				} else if (key == "Color") {
 					const QColor color{value};
-					wallpaper_[key] = color.isValid() ? color.name() : QStringLiteral("#17122b");
+					pendingWallpaper_[key] = color.isValid() ? color.name() : QStringLiteral("#17122b");
 				} else {
-					wallpaper_[key] = value;
+					pendingWallpaper_[key] = value;
 				}
-				Q_EMIT wallpaperChanged();
+				// Publish one complete snapshot, never a new path with the old fit.
+				if (pendingWallpaper_.size() == 4 && pendingWallpaper_ != wallpaper_) {
+					wallpaper_ = pendingWallpaper_;
+					const auto watched = wallpaperWatcher_.files();
+					if (!watched.isEmpty()) wallpaperWatcher_.removePaths(watched);
+					const auto source = wallpaper_["Path"].toUrl().toLocalFile();
+					if (wallpaper_["Type"] == "image" && !source.isEmpty())
+						wallpaperWatcher_.addPath(source);
+					Q_EMIT wallpaperChanged();
+				}
 			});
 	}
+}
+
+void LockStatus::refreshColorScheme() {
+	query<QString>(this, shell, "GetColorScheme",
+		[this, request = ++colorSchemeRequest_](const QString& value) {
+			if (request != colorSchemeRequest_) return;
+			const QString next = value == QStringLiteral("light")
+				? QStringLiteral("light") : QStringLiteral("dark");
+			if (next == colorScheme_) return;
+			colorScheme_ = next;
+			Q_EMIT colorSchemeChanged();
+		});
+}
+
+void LockStatus::refreshMainColor() {
+	query<QString>(this, shell, "GetMainColor",
+		[this, request = ++mainColorRequest_](const QString& value) {
+			if (request != mainColorRequest_) return;
+			const QString next = value == QStringLiteral("blue")
+				? QStringLiteral("blue") : QStringLiteral("purple");
+			if (next == mainColor_) return;
+			mainColor_ = next;
+			Q_EMIT mainColorChanged();
+		});
 }
 
 } // namespace pane::lockscreen

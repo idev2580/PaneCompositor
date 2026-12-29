@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
+import Pane.Input 1.0
 import org.kde.kirigami as Kirigami
 
 // Settings window. Kirigami's page row holds two columns: the category
@@ -39,22 +40,25 @@ Kirigami.ApplicationWindow {
     visible: true
     title: qsTr("Settings")
     color: Theme.background
+    footer: Item {
+        implicitHeight: slot.implicitHeight + 4
+        HintSlot {
+            id: slot
+            objectName: "settingsHintSlot"
+            anchors.bottom: parent.bottom
+            width: parent.width
+            blocked: root.pageStack.columnView.moving
+        }
+    }
 
     // PageRow.wideMode is width >= defaultColumnWidth * 2, so 360 keeps
     // the 720 px narrow/wide breakpoint.
     pageStack.defaultColumnWidth: 360
-    // Category pages draw their own text back button (DetailTitle.qml).
+    // Category pages draw their own back icon (DetailTitle.qml).
     pageStack.globalToolBar.showNavigationButtons: Kirigami.ApplicationHeaderStyle.NoNavigationButtons
 
     // Colour scheme shared with the shell (requirement 23): dark or light,
-    // purple (default) or blue, as stored by the daemon. The settings app
-    // keeps backgrounds and surfaces neutral so only accents take the main
-    // colour.
-    Binding {
-        target: Theme
-        property: "neutralSurfaces"
-        value: true
-    }
+    // purple (default) or blue, as stored by the daemon.
     Binding {
         target: Theme
         property: "dark"
@@ -92,7 +96,7 @@ Kirigami.ApplicationWindow {
     palette.highlightedText: Theme.textOnAccent
     palette.accent: Theme.accent
     palette.placeholderText: Theme.textSecondary
-    palette.toolTipBase: Theme.surface
+    palette.toolTipBase: Theme.background
     palette.toolTipText: Theme.text
     palette.link: Theme.accentText
     palette.disabled.windowText: Theme.textDisabled
@@ -200,6 +204,7 @@ Kirigami.ApplicationWindow {
     }
 
     function rebuildPages() {
+        slot.dismiss()
         pageStack.clear()
         if (!displayClient.available) {
             pageStack.push(noDaemonPage)
@@ -214,6 +219,7 @@ Kirigami.ApplicationWindow {
     }
 
     function selectCategory(id) {
+        slot.dismiss()
         currentCategory = id
         // Replace column 1 so the list column always stays.
         pageStack.currentIndex = pageStack.depth - 1

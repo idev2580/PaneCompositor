@@ -7,6 +7,7 @@ This guide covers runtime (**User**) and build (**Development**) dependencies fo
 | Dependency | Minimum version | Notes |
 | --- | --- | --- |
 | CMake | 3.24 | With a C and C++20 compiler (GCC or Clang) and `pkg-config` / `pkgconf` |
+| Python | 3.8 | The default top-level build (`BUILD_TESTING=ON`) requires a Python 3 interpreter for `pane-button-coverage`. |
 | wlroots | 0.20 | `wlroots-0.20` pkg-config module, built with Xwayland support (`wlr/xwayland/xwayland.h`) |
 | Qt 6 | 6.9 | `Core`, `Gui`, `GuiPrivate`, `DBus`, `Network`, `Quick`, `QuickControls2`, `WaylandClient`, `WaylandClientPrivate` (`Test`, `QuickTest` for unit tests) |
 | KDE Frameworks 6 | Kirigami 6.16+ | Plus `LayerShellQt` 6, `NetworkManagerQt`, `BluezQt` |
@@ -92,7 +93,7 @@ Build toolchain and development headers (includes private Qt 6 headers required 
 ```sh
 sudo apt update
 sudo apt install \
-    build-essential cmake ninja-build pkg-config \
+    build-essential cmake ninja-build pkg-config python3 \
     libwlroots-0.20-dev \
     libwayland-dev libwayland-bin wayland-protocols \
     libxkbcommon-dev libsystemd-dev libinput-dev libudev-dev \
@@ -147,7 +148,7 @@ Build toolchain and development headers:
 
 ```sh
 sudo dnf install \
-    gcc gcc-c++ cmake ninja-build pkgconf-pkg-config \
+    gcc gcc-c++ cmake ninja-build pkgconf-pkg-config python3 \
     wlroots-devel \
     wayland-devel wayland-protocols-devel \
     libxkbcommon-devel systemd-devel libinput-devel \
@@ -203,7 +204,7 @@ Install the **User (Runtime)** required packages above, plus the build toolchain
 
 ```sh
 sudo pacman -S --needed \
-    base-devel cmake ninja pkgconf wayland-protocols
+    base-devel cmake ninja pkgconf wayland-protocols python
 ```
 
 ---
@@ -244,7 +245,7 @@ Build toolchain and development headers (including `qt6-declarative-tools` for `
 
 ```sh
 sudo zypper install \
-    gcc gcc-c++ cmake ninja pkgconf-pkg-config \
+    gcc gcc-c++ cmake ninja pkgconf-pkg-config python3 \
     wlroots-devel \
     wayland-devel wayland-protocols-devel \
     libxkbcommon-devel systemd-devel libinput-devel \
@@ -268,14 +269,35 @@ For power profile selection, install and enable power-profiles-daemon or a compa
 
 Configure and build all eight components (`pane-compositor`, `pane-shell`, `pane-settings-daemon`, `pane-settings`, `pane-lockscreen`, `pane-polkit-agent`, `pane-portal`, `pane-osk`):
 
-Limit builds to 4–8 parallel jobs (`-j4` to `-j8`) to avoid running out of memory. Use `-j4` on machines with limited RAM.
+Use at most four build jobs (`-j4`). On machines with limited RAM, use `-j1` or `-j2`.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4
 ```
 
-For a debug build with unit tests enabled (`BUILD_TESTING=ON` is the default):
+Both Release and Debug builds enable tests by default. Top-level builds require
+Python 3.8 or newer unless configured with `-DBUILD_TESTING=OFF`. When all six
+Qt UIs are enabled, `pane-button-coverage` runs their tests from that build.
+Partial UI builds register `pane-button-coverage-static` instead, which only
+checks the source inventory. Install `Xwayland` and
+`dbus-run-session` before configuring to include the headless
+`pane-xwayland-titlebar-handlers` test.
+
+For `pane-taskbar-focus` and [the Wayland hint test](shell/tests/wayland_hints/README.md),
+enable both compositor and shell and install the `libei-1.0` development files
+(client library, in addition to `libeis-1.0`), `dbus-run-session`, and `python3`
+before configuring. On Linux, use Python 3.9+ with `dbus` (dbus-python), `gi`
+(PyGObject), and `PIL` (Pillow). Put `grim` and, for `pane-wayland-hints`, `qml6`
+on `PATH`. The hint test uses Linux pidfds and starts its own session buses.
+CTest reports missing runtime dependencies (exit 77) as skipped, not passed.
+
+**Run exhaustive hover tests for all buttons only on rare, explicit requests, not
+as a routine check.** These tests are retained and can run as part of an
+unfiltered `ctest` invocation, including the example below. See
+[Button coverage](docs/design/ButtonCoverage.md) for details.
+
+For a debug build with tests:
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
@@ -295,6 +317,9 @@ To run QML static checks:
 ```sh
 cmake --build build -j4 --target pane-shell_qmllint pane-settings_qmllint pane-osk_qmllint
 ```
+
+`Pane.Input` types such as `ClickArea` are registered at runtime. `qmllint`
+can report them as unresolved; run the UI tests to check the actual registration.
 
 ### Component Build Options
 

@@ -45,7 +45,7 @@ Kirigami.ScrollablePage {
     }
 
     Kirigami.FormLayout {
-        ComboBox {
+        ShellComboBox {
             objectName: "powerProfileCombo"
             Kirigami.FormData.label: qsTr("Power profile:")
             property var profiles: root.powerProfiles
@@ -59,7 +59,7 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Buttons and Lid")
         }
-        ComboBox {
+        ShellComboBox {
             id: buttonCombo
 
             function select(value) {
@@ -82,7 +82,7 @@ Kirigami.ScrollablePage {
                     select(root.powerClient.powerButtonAction)
             }
         }
-        ComboBox {
+        ShellComboBox {
             id: lidCombo
 
             function select(value) {
@@ -105,7 +105,7 @@ Kirigami.ScrollablePage {
                     select(root.powerClient.lidCloseAction)
             }
         }
-        ComboBox {
+        ShellComboBox {
             id: timeoutCombo
 
             function select(value) {
@@ -132,7 +132,7 @@ Kirigami.ScrollablePage {
                     select(root.powerClient.screenOffTimeout)
             }
         }
-        ComboBox {
+        ShellComboBox {
             id: suspendCombo
 
             function select(value) {
@@ -164,7 +164,7 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Battery")
         }
-        Switch {
+        SettingsSwitch {
             objectName: "showBatteryPercentageSwitch"
             Kirigami.FormData.label: qsTr("Show battery percentage in top bar:")
             enabled: root.powerClient.available

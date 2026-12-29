@@ -50,18 +50,19 @@ ColumnLayout {
                 restoreMode: Binding.RestoreNone
             }
         }
-        ToolButton {
+        ShellToolButton {
+            filled: true
             objectName: "deviceMenuButton"
             text: "\u2630"
             enabled: deviceSlider.devices.length > 0
             onClicked: deviceMenu.open()
-            Menu {
+            ShellMenu {
                 id: deviceMenu
                 objectName: "deviceMenu"
                 y: parent.height
                 Repeater {
                     model: deviceSlider.devices
-                    delegate: MenuItem {
+                    delegate: ShellMenuItem {
                         required property var modelData
                         text: modelData[deviceSlider.labelKey]
                         checkable: true

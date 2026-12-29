@@ -172,6 +172,10 @@ bool Daemon::start() {
 		&DisplayService::TouchDevicesChanged);
 	connect(inputClient_, &InputClient::tapToClickChanged, inputService_,
 		&InputService::TapToClickChanged);
+	connect(inputClient_, &InputClient::touchpadNaturalScrollChanged, inputService_,
+		&InputService::TouchpadNaturalScrollChanged);
+	connect(inputClient_, &InputClient::mouseNaturalScrollChanged, inputService_,
+		&InputService::MouseNaturalScrollChanged);
 	connect(inputClient_, &InputClient::virtualKeyboardChanged, inputService_,
 		&InputService::VirtualKeyboardChanged);
 	connect(inputClient_, &InputClient::oskModeChanged, inputService_,
@@ -349,6 +353,10 @@ void Daemon::applyStoredInputs() {
 							 .value(QStringLiteral("tap_to_click"), true)
 							 .toBool();
 	inputClient_->setTapToClick(enabled);
+	inputClient_->setTouchpadNaturalScroll(
+		store_->inputConfig().value(QStringLiteral("touchpad_natural_scroll"), false).toBool());
+	inputClient_->setMouseNaturalScroll(
+		store_->inputConfig().value(QStringLiteral("mouse_natural_scroll"), false).toBool());
 	const QString virtualKeyboard =
 		store_->inputConfig()
 			.value(QStringLiteral("virtual_keyboard"))

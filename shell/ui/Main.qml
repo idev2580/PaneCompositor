@@ -27,6 +27,7 @@ QtObject {
     required property var settingsApp
     // PortalStatusControl: active ScreenCast / RemoteDesktop indicator & stop UI.
     property var portalStatus: null
+    property var tray: null
     readonly property int barHeight: 44
     readonly property bool barOnTop: shellSettings.barPosition !== "bottom"
     // Dark unless the daemon says light, purple unless it says blue (also
@@ -51,6 +52,7 @@ QtObject {
         function onTargetsChanged() {
             shell.tasks.hide()
             shell.portalPanel.hide()
+            shell.barPopup.hide()
         }
     }
     // One wallpaper window per connected output on LayerBackground.
@@ -71,10 +73,15 @@ QtObject {
     property Instantiator bars: Instantiator {
         model: shell.barScreens.targets
         delegate: TopBar {
+            barScreens: shell.barScreens
             required property var modelData
             height: shell.barHeight
+            // Follow the reveal target even while the closing window is still visible.
+            launcherOpen: !!shell.launcher?.visible && shell.launcher.requestedOpen
+            controlsOpen: !!shell.controls?.visible && shell.controls.requestedOpen
+            clockOpen: !!shell.barPopup?.visible && !shell.barPopup.item
             panelOpen: !!(shell.launcher?.visible || shell.controls?.visible ||
-                          shell.tasks?.visible || shell.portalPanel?.visible)
+                          shell.tasks?.visible || shell.portalPanel?.visible || shell.barPopup?.visible)
             onConcealedChanged: shell.barScreens.updateInput(this)
             onWidthChanged: { if (concealed) shell.barScreens.updateInput(this) }
             applications: shell.applications
@@ -85,15 +92,32 @@ QtObject {
             battery: shell.battery
             notificationCount: shell.notifications.count
             portalStatus: shell.portalStatus
+            tray: shell.tray
+            onPopupRequested: (item, center) => shell.toggleBarPopup(item, center)
             portrait: modelData.portrait
             positionTop: shell.barOnTop
             targetWidth: modelData.width
+            onTaskbarAppClicked: {
+                shell.launcher.dismiss()
+                shell.barPopup.hide()
+            }
             onLauncherRequested: shell.toggleLauncher()
             onControlsRequested: shell.toggleControls()
             onPortalStatusRequested: shell.togglePortalStatus()
             onWindowsRequested: function(appId) { shell.requestTasks(appId) }
         }
         onObjectAdded: function(index, object) { shell.barScreens.configureBar(object, model[index].screen) }
+    }
+    property BarPopup barPopup: BarPopup {
+        barHeight: shell.barHeight
+        top: shell.barOnTop
+    }
+    function toggleBarPopup(item, center) {
+        launcher.dismiss()
+        controls.dismiss()
+        tasks.hide()
+        portalPanel.hide()
+        barPopup.toggle(item, center)
     }
     property LevelToast toast: LevelToast {}
     property Connections volumeWatcher: Connections {
@@ -169,6 +193,7 @@ QtObject {
         else if (pairingPending()) showRequest("bluetooth")
     }
     function showRequest(page) {
+        barPopup.hide()
         const showing = controls.visible && controls.requestedOpen ? controls.currentPage() : ""
         const otherOpen = page === "wifi" ? showing === "bluetooth" && pairingPending()
             : showing === "wifi" && passwordPending()
@@ -182,24 +207,28 @@ QtObject {
         controls.openPage(page)
     }
     function toggleLauncher() {
+        barPopup.hide()
         controls.dismiss()
         tasks.hide()
         portalPanel.hide()
         launcher.toggle()
     }
     function toggleControls() {
+        barPopup.hide()
         launcher.dismiss()
         tasks.hide()
         portalPanel.hide()
         controls.toggle()
     }
     function togglePortalStatus() {
+        barPopup.hide()
         launcher.dismiss()
         controls.dismiss()
         tasks.hide()
         portalPanel.visible = !portalPanel.visible
     }
     function requestTasks(appId) {
+        barPopup.hide()
         launcher.dismiss()
         controls.dismiss()
         portalPanel.hide()

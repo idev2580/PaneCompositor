@@ -37,7 +37,7 @@ GridLayout {
             wrapMode: Text.Wrap
         }
     }
-    ComboBox {
+    ShellComboBox {
         id: picker
         objectName: (root.singleType ? "single-" : "app-") + root.types[0]
         Accessible.name: root.label

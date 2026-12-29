@@ -47,6 +47,7 @@ public:
 	XwaylandManager(const XwaylandManager&) = delete;
 	XwaylandManager& operator=(const XwaylandManager&) = delete;
 
+	[[nodiscard]] wlr_xwayland* handle() const noexcept { return xwayland_; }
 	// The value for DISPLAY (e.g. ":1").
 	[[nodiscard]] const char* displayName() const noexcept;
 	[[nodiscard]] double scale() const noexcept { return scale_; }

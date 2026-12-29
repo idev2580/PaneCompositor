@@ -11,12 +11,14 @@ class QDBusInterface;
 namespace pane::settings {
 
 // QML-facing client for org.pane.Settings.Inputs on the session bus.
-// A single global touchpad policy today; per-device settings stay a
+// Global touchpad and mouse policies; per-device settings stay a
 // future extension. When the daemon is missing, available is false and
 // the last known value is kept for display.
 class InputSettingsClient : public QObject {
 	Q_OBJECT
 	Q_PROPERTY(bool tapToClick READ tapToClick NOTIFY tapToClickChanged)
+	Q_PROPERTY(bool touchpadNaturalScroll READ touchpadNaturalScroll NOTIFY touchpadNaturalScrollChanged)
+	Q_PROPERTY(bool mouseNaturalScroll READ mouseNaturalScroll NOTIFY mouseNaturalScrollChanged)
 	Q_PROPERTY(QString virtualKeyboard READ virtualKeyboard NOTIFY
 			virtualKeyboardChanged)
 	Q_PROPERTY(QVariantList virtualKeyboards READ virtualKeyboards NOTIFY
@@ -28,6 +30,8 @@ public:
 	explicit InputSettingsClient(QObject* parent = nullptr);
 
 	[[nodiscard]] bool tapToClick() const { return tapToClick_; }
+	[[nodiscard]] bool touchpadNaturalScroll() const { return touchpadNaturalScroll_; }
+	[[nodiscard]] bool mouseNaturalScroll() const { return mouseNaturalScroll_; }
 	[[nodiscard]] QString virtualKeyboard() const { return virtualKeyboard_; }
 	[[nodiscard]] QVariantList virtualKeyboards() const {
 		return virtualKeyboards_;
@@ -37,6 +41,8 @@ public:
 
 	Q_INVOKABLE void refresh();
 	Q_INVOKABLE bool setTapToClick(bool enabled);
+	Q_INVOKABLE bool setTouchpadNaturalScroll(bool enabled);
+	Q_INVOKABLE bool setMouseNaturalScroll(bool enabled);
 	Q_INVOKABLE bool setVirtualKeyboard(const QString& desktopPath);
 	Q_INVOKABLE bool setKeyRemaps(const QVariantMap& remaps);
 	Q_INVOKABLE bool addKeyRemap(const QString& fromKey, const QString& toKeysym);
@@ -44,6 +50,8 @@ public:
 
 signals:
 	void tapToClickChanged();
+	void touchpadNaturalScrollChanged();
+	void mouseNaturalScrollChanged();
 	void virtualKeyboardChanged();
 	void virtualKeyboardsChanged();
 	void keyRemapsChanged();
@@ -62,6 +70,8 @@ private:
 
 	QDBusInterface* iface_{nullptr};
 	bool tapToClick_{true};
+	bool touchpadNaturalScroll_{false};
+	bool mouseNaturalScroll_{false};
 	QString virtualKeyboard_;
 	QVariantList virtualKeyboards_;
 	QVariantMap keyRemaps_;

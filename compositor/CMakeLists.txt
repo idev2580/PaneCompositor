@@ -105,8 +105,8 @@ foreach(header IN ITEMS
     file(WRITE "${WLROOTS_CXX_COMPAT_DIR}/${header}" "${header_contents}")
 endforeach()
 
-add_executable(pane-compositor
-    src/main.cpp
+# The headless titlebar test exercises the same compositor objects as production.
+add_library(pane-compositor-core OBJECT
     src/Server.cpp
     src/SessionLock.cpp
     src/SessionDbus.cpp
@@ -195,26 +195,26 @@ add_executable(pane-compositor
     src/Switch.cpp
 )
 
-target_compile_features(pane-compositor PRIVATE cxx_std_20)
-set_target_properties(pane-compositor PROPERTIES
+target_compile_features(pane-compositor-core PUBLIC cxx_std_20)
+set_target_properties(pane-compositor-core PROPERTIES
     CXX_EXTENSIONS OFF
     CXX_STANDARD_REQUIRED ON
 )
-target_compile_definitions(pane-compositor PRIVATE WLR_USE_UNSTABLE
+target_compile_definitions(pane-compositor-core PUBLIC WLR_USE_UNSTABLE
     PANE_INSTALL_BINDIR="${CMAKE_INSTALL_FULL_BINDIR}")
-target_compile_options(pane-compositor PRIVATE
+target_compile_options(pane-compositor-core PUBLIC
     -Wall
     -Wextra
     -Wpedantic
     -Wshadow
     -Wconversion
 )
-target_include_directories(pane-compositor SYSTEM BEFORE PRIVATE
+target_include_directories(pane-compositor-core SYSTEM BEFORE PUBLIC
     "${WLROOTS_CXX_COMPAT_DIR}"
 )
-target_include_directories(pane-compositor PRIVATE include
+target_include_directories(pane-compositor-core PUBLIC include
     "${PROTOCOL_OUTPUT_DIR}")
-target_link_libraries(pane-compositor PRIVATE
+target_link_libraries(pane-compositor-core PUBLIC
     PkgConfig::WLROOTS
     PkgConfig::XCB
     PkgConfig::PANGOCAIRO
@@ -228,6 +228,9 @@ target_link_libraries(pane-compositor PRIVATE
     PkgConfig::GLIB
 )
 
+add_executable(pane-compositor src/main.cpp)
+set_target_properties(pane-compositor PROPERTIES CXX_EXTENSIONS OFF CXX_STANDARD_REQUIRED ON)
+target_link_libraries(pane-compositor PRIVATE pane-compositor-core)
 install(TARGETS pane-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 if(BUILD_TESTING)
@@ -306,6 +309,24 @@ if(BUILD_TESTING)
     target_include_directories(pane-main-color-test PRIVATE include)
     add_test(NAME pane-main-color COMMAND pane-main-color-test)
 
+    add_executable(pane-xwayland-titlebar-render-test
+        tests/XwaylandTitleBarRenderTest.cpp
+        src/XwaylandTitleBar.cpp
+        src/CairoBuffer.cpp
+        src/MainColor.cpp)
+    target_compile_features(pane-xwayland-titlebar-render-test PRIVATE cxx_std_20)
+    target_compile_definitions(pane-xwayland-titlebar-render-test PRIVATE WLR_USE_UNSTABLE)
+    target_include_directories(pane-xwayland-titlebar-render-test PRIVATE
+        include "${WLROOTS_CXX_COMPAT_DIR}" "${PROTOCOL_OUTPUT_DIR}")
+    target_link_libraries(pane-xwayland-titlebar-render-test PRIVATE
+        PkgConfig::WLROOTS PkgConfig::PANGOCAIRO)
+    add_test(NAME pane-xwayland-titlebar-render COMMAND pane-xwayland-titlebar-render-test)
+
+    add_executable(pane-xwayland-titlebar-input-test tests/TitlebarInput.cpp)
+    target_compile_features(pane-xwayland-titlebar-input-test PRIVATE cxx_std_20)
+    target_include_directories(pane-xwayland-titlebar-input-test PRIVATE include)
+    add_test(NAME pane-xwayland-titlebar-input COMMAND pane-xwayland-titlebar-input-test)
+
     add_executable(pane-bus-wait-test
         tests/BusWaitTest.cpp src/BusWait.cpp)
     target_compile_features(pane-bus-wait-test PRIVATE cxx_std_20)
@@ -382,6 +403,18 @@ if(BUILD_TESTING)
     add_test(NAME pane-dbus-watch COMMAND pane-dbus-watch-test)
 
     find_program(DBUS_RUN_SESSION dbus-run-session)
+    find_program(PANE_XWAYLAND Xwayland)
+    if(DBUS_RUN_SESSION AND PANE_XWAYLAND)
+        add_executable(pane-xwayland-titlebar-handlers-test tests/TitlebarHandlers.cpp)
+        set_target_properties(pane-xwayland-titlebar-handlers-test PROPERTIES
+            CXX_EXTENSIONS OFF CXX_STANDARD_REQUIRED ON)
+        target_link_libraries(pane-xwayland-titlebar-handlers-test PRIVATE pane-compositor-core)
+        add_test(NAME pane-xwayland-titlebar-handlers COMMAND sh
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/TitlebarHandlers.sh"
+            $<TARGET_FILE:pane-xwayland-titlebar-handlers-test>)
+        set_tests_properties(pane-xwayland-titlebar-handlers PROPERTIES TIMEOUT 30)
+    endif()
+
     find_program(BUSCTL busctl)
     if(DBUS_RUN_SESSION AND BUSCTL)
         find_program(DBUS_SEND dbus-send)

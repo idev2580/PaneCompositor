@@ -320,7 +320,7 @@ int RemoteInputDbus::methodNotifyTouchDown(sd_bus_message* message,
 	if (!eis || !eis->hasSession(sessionId, RemoteDeviceType::Touch)) {
 		return sd_bus_reply_method_return(message, "b", 0);
 	}
-	eis->bridge().touchDownOnOutput(
+	eis->bridge().touchDownOnOutput(sessionId,
 		output, slot, x, y, EisInputBridge::nowMsec());
 	eis->bridge().touchFrame();
 	return sd_bus_reply_method_return(message, "b", 1);
@@ -345,7 +345,7 @@ int RemoteInputDbus::methodNotifyTouchMotion(sd_bus_message* message,
 	if (!eis || !eis->hasSession(sessionId, RemoteDeviceType::Touch)) {
 		return sd_bus_reply_method_return(message, "b", 0);
 	}
-	eis->bridge().touchMotionOnOutput(
+	eis->bridge().touchMotionOnOutput(sessionId,
 		output, slot, x, y, EisInputBridge::nowMsec());
 	eis->bridge().touchFrame();
 	return sd_bus_reply_method_return(message, "b", 1);
@@ -366,7 +366,7 @@ int RemoteInputDbus::methodNotifyTouchUp(sd_bus_message* message,
 	if (!eis || !eis->hasSession(sessionId, RemoteDeviceType::Touch)) {
 		return sd_bus_reply_method_return(message, "b", 0);
 	}
-	eis->bridge().touchUp(slot, false, EisInputBridge::nowMsec());
+	eis->bridge().touchUp(sessionId, slot, false, EisInputBridge::nowMsec());
 	eis->bridge().touchFrame();
 	return sd_bus_reply_method_return(message, "b", 1);
 }

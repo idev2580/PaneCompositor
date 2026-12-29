@@ -104,6 +104,10 @@ private Q_SLOTS:
         QCOMPARE(model.rowCount(), 0);
         model.setCategory("Utility");
         QCOMPARE(model.rowCount(), 1);
+        model.togglePin("pane-test.desktop");
+        QCOMPARE(pane::shell::ApplicationModel{}.pinnedIds(), QStringList{"pane-test.desktop"});
+        model.togglePin("pane-test.desktop");
+        QVERIFY(pane::shell::ApplicationModel{}.pinnedIds().isEmpty());
         model.toggleFavorite("pane-test.desktop");
         QCOMPARE(model.favorites().size(), 1);
         QCOMPARE(model.favorites()[0].toMap().value("appId").toString(), QString{"pane-test.desktop"});

@@ -9,6 +9,11 @@ import org.kde.kirigami as Kirigami
 // immediately through the daemon.
 ScrollView {
     id: root
+    contentWidth: availableWidth
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+    // Switching to a narrower touch scroll bar can rewrap the scale presets
+    // and move the position buttons away from a finger already pressing them.
+    ScrollBar.vertical.interactive: true
 
     required property var displayClient
 
@@ -76,19 +81,21 @@ ScrollView {
     }
 
     Kirigami.FormLayout {
-        width: root.availableWidth
+        // The vertical scroll bar floats above the last pixels of the form.
+        width: root.availableWidth - root.effectiveScrollBarWidth
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Monitor")
         }
-        ComboBox {
+        ShellComboBox {
+            objectName: "outputCombo"
             Kirigami.FormData.label: qsTr("Output:")
             Layout.fillWidth: true
             enabled: root.hasSelection
             model: displayClient.outputs
             currentIndex: displayClient.outputs.indexOf(displayClient.selectedOutput)
-            onActivated: displayClient.selectOutput(textAt(index))
+            onActivated: index => displayClient.selectOutput(textAt(index))
         }
         Label {
             Layout.fillWidth: true
@@ -97,13 +104,15 @@ ScrollView {
             wrapMode: Text.Wrap
             font.italic: true
         }
-        Switch {
+        SettingsSwitch {
+            objectName: "outputEnabled"
             Kirigami.FormData.label: qsTr("Enabled:")
             enabled: root.hasSelection
             checked: !!root.info.enabled
             onClicked: displayClient.applyConfig({ "enabled": checked })
         }
-        Button {
+        ShellButton {
+            objectName: "makePrimary"
             enabled: root.hasSelection && !root.info.primary
             text: root.info.primary ? qsTr("★ Primary Display") : qsTr("Set as Primary")
             onClicked: displayClient.setPrimary(displayClient.selectedOutput)
@@ -112,7 +121,8 @@ ScrollView {
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
         }
-        ComboBox {
+        ShellComboBox {
+            objectName: "resolutionCombo"
             Kirigami.FormData.label: qsTr("Resolution:")
             Layout.fillWidth: true
             enabled: root.hasSelection
@@ -121,7 +131,7 @@ ScrollView {
                 var current = root.info.width + "x" + root.info.height;
                 return Math.max(model.indexOf(current), 0);
             }
-            onActivated: {
+            onActivated: index => {
                 var pick = root.resolutions[index];
                 var keep = root.info.refresh;
                 if (root.refreshRates.indexOf(keep) < 0)
@@ -129,25 +139,27 @@ ScrollView {
                 displayClient.applyConfig({ "width": pick.width, "height": pick.height, "refresh": keep });
             }
         }
-        ComboBox {
+        ShellComboBox {
+            objectName: "refreshCombo"
             Kirigami.FormData.label: qsTr("Refresh Rate:")
             Layout.fillWidth: true
             enabled: root.hasSelection && root.refreshRates.length > 0
             model: root.refreshRates.map(function (r) { return refreshLabel(r); })
             currentIndex: Math.max(root.refreshRates.indexOf(root.info.refresh), 0)
-            onActivated: {
+            onActivated: index => {
                 displayClient.applyConfig({ "width": root.info.width, "height": root.info.height, "refresh": root.refreshRates[index] });
             }
         }
-        ComboBox {
+        ShellComboBox {
+            objectName: "orientationCombo"
             Kirigami.FormData.label: qsTr("Orientation:")
             Layout.fillWidth: true
             enabled: root.hasSelection
             model: root.orientations
             currentIndex: Math.min(Math.max(root.info.transform || 0, 0), 7)
-            onActivated: displayClient.applyConfig({ "transform": index })
+            onActivated: index => displayClient.applyConfig({ "transform": index })
         }
-        SpinBox {
+        SettingsSpinBox {
             objectName: "scaleSpinBox"
             Kirigami.FormData.label: qsTr("Scale:")
             Layout.fillWidth: true
@@ -171,7 +183,7 @@ ScrollView {
             enabled: root.hasSelection
             Repeater {
                 model: [100, 125, 150, 175, 200]
-                delegate: Button {
+                delegate: ShellButton {
                     required property int modelData
                     objectName: "scalePreset-" + modelData
                     text: modelData + "%"
@@ -193,7 +205,7 @@ ScrollView {
                     .arg(Math.round((root.info.recommended_scale || 1) * 100))
                     .arg(Math.round(root.info.dpi || 0))
             }
-            Button {
+            ShellButton {
                 objectName: "applyRecommendedScaleButton"
                 visible: Math.round((root.info.scale || 1) * 100) !== Math.round((root.info.recommended_scale || 1) * 100)
                 text: qsTr("Use Recommended")
@@ -207,8 +219,9 @@ ScrollView {
             Label {
                 text: qsTr("X")
             }
-            SpinBox {
+            SettingsSpinBox {
                 id: xSpin
+                objectName: "xSpin"
 
                 Layout.fillWidth: true
                 from: -10000
@@ -220,8 +233,9 @@ ScrollView {
             Label {
                 text: qsTr("Y")
             }
-            SpinBox {
+            SettingsSpinBox {
                 id: ySpin
+                objectName: "ySpin"
 
                 Layout.fillWidth: true
                 from: -10000
@@ -235,19 +249,21 @@ ScrollView {
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
         }
-        Switch {
+        SettingsSwitch {
+            objectName: "autoRotateSwitch"
             Kirigami.FormData.label: qsTr("Auto-rotate:")
             enabled: root.hasSelection
             checked: !!root.info.auto_rotate
             onClicked: displayClient.applyConfig({ "auto_rotate": checked })
         }
-        ComboBox {
+        ShellComboBox {
+            objectName: "rotationOffsetCombo"
             Kirigami.FormData.label: qsTr("Auto-rotate Offset:")
             Layout.fillWidth: true
             enabled: root.hasSelection
             model: ["+0°", "+90°", "+180°", "+270°"]
             currentIndex: Math.min(Math.max(Math.round((root.info.rotation_offset || 0) / 90), 0), 3)
-            onActivated: displayClient.applyConfig({ "rotation_offset": index * 90 })
+            onActivated: index => displayClient.applyConfig({ "rotation_offset": index * 90 })
         }
         Label {
             Layout.fillWidth: true
@@ -259,7 +275,7 @@ ScrollView {
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
         }
-        ComboBox {
+        ShellComboBox {
             id: touchCombo
 
             objectName: "touchCombo"
@@ -274,7 +290,7 @@ ScrollView {
                 var pick = manual.length === 0 ? "" : manual[0];
                 return Math.max(indexOfValue(pick), 0);
             }
-            onActivated: {
+            onActivated: index => {
                 var value = valueAt(index);
                 if (value === "")
                     displayClient.setOutputTouch(displayClient.selectedOutput, []);
@@ -306,7 +322,7 @@ ScrollView {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("HiDPI & X11 Apps")
         }
-        Switch {
+        SettingsSwitch {
             objectName: "autoHiDpiSwitch"
             Kirigami.FormData.label: qsTr("Automatic HiDPI scaling:")
             enabled: displayClient.available
@@ -319,14 +335,14 @@ ScrollView {
             font.italic: true
             text: qsTr("Automatically picks a scale factor from each monitor's physical DPI when connected without a custom scale.")
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "xwaylandScaleCombo"
             Kirigami.FormData.label: qsTr("Enlarge X11 apps:")
             Layout.fillWidth: true
             enabled: displayClient.available
             model: [qsTr("Don't enlarge"), qsTr("Enlarge")]
             currentIndex: displayClient.xwaylandScaleApps ? 1 : 0
-            onActivated: displayClient.setXwaylandScaleApps(index === 1)
+            onActivated: index => displayClient.setXwaylandScaleApps(index === 1)
         }
         Label {
             Layout.fillWidth: true

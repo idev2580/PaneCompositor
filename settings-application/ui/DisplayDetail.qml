@@ -49,11 +49,13 @@ Kirigami.Page {
         visible: root.stacked
 
         MonitorCanvas {
+            objectName: "narrowMonitorCanvas"
             Layout.fillWidth: true
             Layout.preferredHeight: 240
             displayClient: root.displayClient
         }
         MonitorForm {
+            objectName: "narrowMonitorForm"
             Layout.fillWidth: true
             Layout.fillHeight: true
             displayClient: root.displayClient

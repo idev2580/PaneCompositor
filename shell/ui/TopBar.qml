@@ -6,7 +6,12 @@ import QtQuick.Layouts
 
 PanelWindow {
     id: bar
+    property var barScreens: null
+    readonly property BarHintWindow hintWindow: BarHintWindow { sourceBar: bar }
     title: qsTr("Pane Shell Top Bar")
+    property bool launcherOpen: false
+    property bool controlsOpen: false
+    property bool clockOpen: false
     property bool panelOpen: false
     readonly property bool autoHide: {
         if (!positionTop) return false
@@ -31,7 +36,7 @@ PanelWindow {
     Item {
         anchors.fill: parent
         z: 10
-        enabled: bar.autoHide
+        visible: bar.autoHide
         PointHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.TouchScreen
             acceptedButtons: Qt.LeftButton
@@ -40,15 +45,6 @@ PanelWindow {
                     expiry.restart()
             }
             onActiveChanged: { if (!bar.concealed && bar.autoHide) expiry.restart() }
-        }
-        HoverHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            property point previous
-            onPointChanged: {
-                const current = point.position
-                if (hovered && bar.autoHide && !bar.concealed && current !== previous) expiry.restart()
-                previous = current
-            }
         }
         PointHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -59,6 +55,17 @@ PanelWindow {
             enabled: !bar.concealed
             blocking: false
             onWheel: expiry.restart()
+        }
+    }
+    // Observe motion on the content item so the overlay does not intercept button hover.
+    HoverHandler {
+        enabled: bar.autoHide
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        property point previous
+        onPointChanged: {
+            const current = point.position
+            if (hovered && bar.autoHide && !bar.concealed && current !== previous) expiry.restart()
+            previous = current
         }
     }
     required property var applications
@@ -80,9 +87,12 @@ PanelWindow {
     required property bool positionTop
     required property int targetWidth
     width: targetWidth
+    property var tray: null
+    signal popupRequested(var item, real center)
     signal launcherRequested()
     signal controlsRequested()
     signal portalStatusRequested()
+    signal taskbarAppClicked()
     signal windowsRequested(string appId)
     // Measure full button labels independent of their visibility so narrow
     // portrait bars can collapse the labels to icon-only without a binding loop.
@@ -107,30 +117,33 @@ PanelWindow {
         anchors.right: clock.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 8
+        anchors.leftMargin: 0
         anchors.rightMargin: 8
         spacing: 8
-        Button {
+        ShellButton {
             id: launcherButton
+            Layout.fillHeight: true
+            horizontalPadding: 12
+            topInset: 0
+            bottomInset: 0
             objectName: "launcherButton"
             text: qsTr("Apps")
             Accessible.name: qsTr("Apps")
-            ToolTip.visible: bar.compactPortraitLeft && hovered
-            ToolTip.text: text
-            background: Rectangle {
-                radius: 6
-                color: launcherButton.down ? launcherButton.palette.highlight : "transparent"
-                border.width: launcherButton.visualFocus ? 1 : 0
-                border.color: launcherButton.palette.buttonText
+            ShellToolTip { visible: bar.compactPortraitLeft }
+            highlighted: bar.launcherOpen
+            readonly property color foreground: highlighted ? Theme.textOnAccent : palette.buttonText
+            background: ShellButtonBackground {
+                control: launcherButton
+                selected: launcherButton.highlighted
             }
             onClicked: bar.launcherRequested()
             contentItem: RowLayout {
-                AppsIcon { color: launcherButton.palette.buttonText }
+                AppsIcon { color: launcherButton.foreground }
                 Label {
                     objectName: "launcherButtonLabel"
                     visible: !bar.compactPortraitLeft
                     text: launcherButton.text
-                    color: launcherButton.palette.buttonText
+                    color: launcherButton.foreground
                 }
             }
         }
@@ -142,6 +155,7 @@ PanelWindow {
             portrait: bar.portrait
             compact: bar.compactPortraitLeft
             positionTop: bar.positionTop
+            onAppClicked: bar.taskbarAppClicked()
             onWindowsRequested: function(appId) { bar.windowsRequested(appId) }
         }
     }
@@ -150,6 +164,9 @@ PanelWindow {
         id: clock
         visible: !bar.concealed
         anchors.centerIn: parent
+        height: parent.height
+        highlighted: bar.clockOpen
+        onClicked: bar.popupRequested(null, bar.width / 2)
     }
     RowLayout {
         id: barRightGroup
@@ -160,15 +177,20 @@ PanelWindow {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 8
         spacing: 8
+        TrayStrip {
+            tray: bar.tray
+            limit: Math.max(0, bar.leftOfClockWidth - controlsButton.width -
+                            (portalStatusButton.visible ? portalStatusButton.width + 8 : 0) - 8)
+            onMenuRequested: (item, center) => bar.popupRequested(item, center)
+        }
         // Visible while ScreenCast or RemoteDesktop is active; opens the
         // session panel so the user can inspect or immediately stop sharing.
-        Button {
+        ShellButton {
             id: portalStatusButton
             objectName: "portalStatusButton"
             visible: bar.portalStatus !== null && bar.portalStatus.activeCount > 0
             Accessible.name: qsTr("Active Sharing & Remote Control")
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Click to manage or stop active sharing")
+            ShellToolTip { text: qsTr("Click to manage or stop active sharing") }
             onClicked: bar.portalStatusRequested()
             contentItem: RowLayout {
                 spacing: 6
@@ -192,10 +214,13 @@ PanelWindow {
         }
         // Opens the quick controls; includes the notification indicator because
         // notifications and quick controls share the same panel.
-        Button {
+        ShellButton {
+            id: controlsButton
             objectName: "controlsButton"
             Accessible.name: qsTr("Quick Controls")
             flat: true
+            highlighted: bar.controlsOpen
+            readonly property color foreground: highlighted ? Theme.textOnAccent : palette.buttonText
             onClicked: bar.controlsRequested()
             contentItem: RowLayout {
                 spacing: 6
@@ -203,23 +228,23 @@ PanelWindow {
                 NotificationIndicator {
                     objectName: "notificationIndicator"
                     count: bar.notificationCount
-                    color: bar.palette.buttonText
+                    color: controlsButton.foreground
                 }
                 MuteIcon {
                     objectName: "muteIcon"
                     visible: bar.audio.selected !== "" && bar.audio.muted
-                    color: bar.palette.buttonText
+                    color: controlsButton.foreground
                 }
                 // Logo while Bluetooth is on, one dot per connected device.
                 BluetoothStatusIcon {
                     objectName: "bluetoothStatusIcon"
                     visible: bar.bluetooth.available && bar.bluetooth.powered
                     connected: bar.bluetooth.connectedCount
-                    color: bar.palette.buttonText
+                    color: controlsButton.foreground
                 }
                 WifiStatusIcon {
                     objectName: "wifiStatusIcon"
-                    color: bar.palette.buttonText
+                    color: controlsButton.foreground
                     status: !bar.network.available || !bar.network.enabled ? "off"
                         : bar.network.activeState === "connected" ? "connected"
                         : bar.network.activeState === "connecting" ? "connecting"
@@ -231,13 +256,13 @@ PanelWindow {
                     objectName: "batteryIcon"
                     visible: bar.battery.present
                     percentage: bar.battery.percentage
-                    color: bar.palette.buttonText
+                    color: controlsButton.foreground
                 }
                 Label {
                     objectName: "batteryPercentageLabel"
                     visible: bar.battery.present && bar.battery.showPercentage !== false
                     text: Math.round(bar.battery.percentage) + "%"
-                    color: bar.palette.buttonText
+                    color: controlsButton.foreground
                     font.pixelSize: 12
                 }
             }

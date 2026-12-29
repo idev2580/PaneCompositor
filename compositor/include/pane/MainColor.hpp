@@ -30,4 +30,21 @@ struct PreviewColors {
 };
 [[nodiscard]] PreviewColors previewColors(MainColor color, ColorScheme scheme) noexcept;
 
+// Colours of the compositor-drawn Xwayland title bar, matching
+// shell/ui/Theme.qml (surface, background, border, text, textDisabled).
+struct RgbaColor {
+	double r;
+	double g;
+	double b;
+	double a;
+};
+struct TitleBarColors {
+	RgbaColor activeBackground;
+	RgbaColor inactiveBackground;
+	RgbaColor border;
+	RgbaColor activeForeground;
+	RgbaColor inactiveForeground;
+};
+[[nodiscard]] TitleBarColors titleBarColors(MainColor color, ColorScheme scheme) noexcept;
+
 } // namespace pane

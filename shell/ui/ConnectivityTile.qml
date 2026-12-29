@@ -19,15 +19,21 @@ RowLayout {
     Layout.fillWidth: true
     Layout.fillHeight: false
     Layout.preferredWidth: 1
-    spacing: 1
+    spacing: 0
 
-    Button {
+    ShellButton {
         id: toggle
         objectName: tile.key + "Toggle"
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumWidth: 0
         Layout.preferredWidth: 1
+        background: ShellButtonBackground {
+            control: toggle
+            filled: true
+            topRightRadius: 0
+            bottomRightRadius: 0
+        }
         text: tile.title
         checkable: true
         checked: tile.powered
@@ -67,7 +73,19 @@ RowLayout {
             }
         }
     }
-    Button {
+    Rectangle {
+        Layout.preferredWidth: 1
+        Layout.fillHeight: true
+        color: toggle.visualFocus || arrow.visualFocus ? Theme.focusRing : Theme.textDisabled
+    }
+    ShellButton {
+        id: arrow
+        background: ShellButtonBackground {
+            control: arrow
+            filled: true
+            topLeftRadius: 0
+            bottomLeftRadius: 0
+        }
         objectName: tile.key + "PageButton"
         Layout.fillHeight: true
         Layout.preferredWidth: 40
@@ -77,8 +95,7 @@ RowLayout {
         icon.color: palette.buttonText
         icon.width: 24
         icon.height: 24
-        ToolTip.visible: hovered
-        ToolTip.text: text
+        ShellToolTip {}
         onClicked: tile.pageRequested()
     }
 }

@@ -100,7 +100,12 @@ Kirigami.ScrollablePage {
                 color: Theme.textSecondary
             }
             BusyIndicator { visible: root.busy; running: visible; implicitWidth: 26; implicitHeight: 26 }
-            Button { text: qsTr("Refresh"); enabled: !root.busy; onClicked: root.reload() }
+            ShellButton {
+                objectName: "refreshApplications"
+                text: qsTr("Refresh")
+                enabled: !root.busy
+                onClicked: root.reload()
+            }
         }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
@@ -122,12 +127,13 @@ Kirigami.ScrollablePage {
         Kirigami.Separator { Layout.fillWidth: true }
         Kirigami.Heading { level: 3; text: qsTr("File types and protocols") }
         TextField {
+            background: ShellFieldBackground {}
             id: filter
             Layout.fillWidth: true
             placeholderText: qsTr("Filter by type, e.g. png or mailto")
             onTextChanged: root.selectedType = ""
         }
-        ComboBox {
+        ShellComboBox {
             objectName: "mimeTypePicker"
             Layout.fillWidth: true
             Layout.minimumWidth: 0

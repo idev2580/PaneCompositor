@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <QObject>
+#include <QRect>
 #include <QVariantList>
 class QDBusInterface;
 namespace pane::shell {
 class ShellSettings;
 // Decides which screens get a top bar and with what orientation. Each
-// target entry is {screen: QScreen*, name, portrait, width}. The monitor
+// target entry is {screen: QScreen*, name, portrait, width, height}. The monitor
 // mode comes only from the settings daemon: while it is unknown there
 // are no targets (no bars) rather than assumed ones. Portrait and width
 // come from the compositor output data (mode size + transform), so
@@ -28,6 +29,7 @@ public:
     // the fallback. The result is always valid for non-empty names.
     static int primaryIndex(const QStringList& screenNames, const QString& compositorPrimary, int qtPrimary);
     Q_INVOKABLE void configureBar(QObject* bar, QObject* screen);
+    Q_INVOKABLE bool configureHint(QObject* bar, QObject* hint, QRect output, QRect rect, const QString& edge);
     Q_INVOKABLE void updateInput(QObject* bar);
     Q_INVOKABLE void repositionBar(QObject* bar);
     Q_INVOKABLE void refresh();

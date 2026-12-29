@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
+import Pane.Input 1.0
 import QtQuick.Controls
 import org.kde.kirigami as Kirigami
 
@@ -38,7 +39,7 @@ Kirigami.FormLayout {
         Kirigami.FormData.isSection: true
         Kirigami.FormData.label: ip.v6 ? qsTr("IPv6") : qsTr("IPv4")
     }
-    ComboBox {
+    ShellComboBox {
         objectName: ip.prefix + "Method"
         Kirigami.FormData.label: qsTr("Method:")
         textRole: "text"
@@ -62,6 +63,7 @@ Kirigami.FormLayout {
         onActivated: ip.edited(ip.prefix + "Method", currentValue)
     }
     TextArea {
+        background: ShellFieldBackground {}
         id: addresses
         objectName: ip.prefix + "Addresses"
         visible: ip.takesAddresses
@@ -71,6 +73,7 @@ Kirigami.FormLayout {
         onTextChanged: if (activeFocus) ip.edited(ip.prefix + "Addresses", ip.lines(text))
     }
     TextField {
+        background: ShellFieldBackground {}
         objectName: ip.prefix + "Gateway"
         visible: ip.takesAddresses
         Kirigami.FormData.label: qsTr("Gateway:")
@@ -78,6 +81,7 @@ Kirigami.FormLayout {
         onTextEdited: ip.edited(ip.prefix + "Gateway", text)
     }
     TextField {
+        background: ShellFieldBackground {}
         id: dns
         objectName: ip.prefix + "Dns"
         visible: ip.method !== "disabled" && ip.method !== "ignore"
@@ -86,6 +90,9 @@ Kirigami.FormLayout {
         onTextEdited: ip.edited(ip.prefix + "Dns", ip.lines(text))
     }
     CheckBox {
+        down: pressed || input1.pressed
+        ClickArea { id: input1; anchors.fill: parent; target: parent }
+        objectName: ip.prefix + "IgnoreAutoDns"
         visible: ip.method === "auto" || ip.method === "dhcp"
         Kirigami.FormData.label: qsTr("Only these DNS servers:")
         checked: ip.form[ip.prefix + "IgnoreAutoDns"] === true

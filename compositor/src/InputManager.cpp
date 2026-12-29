@@ -5,6 +5,7 @@
 #include "pane/Wlroots.hpp"
 
 #include <algorithm>
+#include <string_view>
 
 namespace pane {
 
@@ -17,6 +18,7 @@ void InputManager::addDevice(wlr_input_device* device) {
 		return;
 	}
 	devices_.push_back(device);
+	applyScroll(device);
 	applyTap(device);
 }
 
@@ -29,6 +31,44 @@ void InputManager::setTapToClick(bool enabled) {
 	tapToClick_ = enabled;
 	for (auto* device : devices_) {
 		applyTap(device);
+	}
+}
+
+void InputManager::setTouchpadNaturalScroll(bool enabled) {
+	touchpadNaturalScroll_ = enabled;
+	for (auto* device : devices_) {
+		applyScroll(device);
+	}
+}
+
+void InputManager::setMouseNaturalScroll(bool enabled) {
+	mouseNaturalScroll_ = enabled;
+	for (auto* device : devices_) {
+		applyScroll(device);
+	}
+}
+
+void InputManager::applyScroll(wlr_input_device* device) const {
+	if (!wlr_input_device_is_libinput(device)) return;
+	auto* handle = wlr_libinput_get_device_handle(device);
+	if (!handle || !libinput_device_config_scroll_has_natural_scroll(handle)) return;
+
+	auto* udev = libinput_device_get_udev_device(handle);
+	if (!udev) return;
+	const auto tagged = [udev](const char* key) {
+		const char* value = udev_device_get_property_value(udev, key);
+		return value && std::string_view{value} == "1";
+	};
+	const bool touchpad = tagged("ID_INPUT_TOUCHPAD");
+	const bool mouse = tagged("ID_INPUT_MOUSE");
+	udev_device_unref(udev);
+	if (!touchpad && !mouse) return;
+
+	const bool enabled = touchpad ? touchpadNaturalScroll_ : mouseNaturalScroll_;
+	if (libinput_device_config_scroll_set_natural_scroll_enabled(handle, enabled) !=
+		LIBINPUT_CONFIG_STATUS_SUCCESS) {
+		wlr_log(WLR_ERROR, "Cannot set natural scrolling on %s",
+			device->name ? device->name : "(unnamed)");
 	}
 }
 

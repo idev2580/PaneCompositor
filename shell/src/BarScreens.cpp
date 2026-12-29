@@ -25,6 +25,7 @@ bool sameTargets(const QVariantList& a, const QVariantList& b) {
         if (first.value("name") != second.value("name")) return false;
         if (first.value("portrait") != second.value("portrait")) return false;
         if (first.value("width") != second.value("width")) return false;
+        if (first.value("height") != second.value("height")) return false;
     }
     return true;
 }
@@ -79,6 +80,27 @@ void BarScreens::configureBar(QObject* bar, QObject* screen) {
     updateInput(bar);
     window->show();
 }
+bool BarScreens::configureHint(QObject* bar, QObject* hint, QRect output, QRect rect, const QString& edge) {
+    auto* source = qobject_cast<QWindow*>(bar);
+    auto* window = qobject_cast<QWindow*>(hint);
+    if (!source || !source->screen() || !window || window->isVisible() ||
+        !source->isVisible() || !rect.isValid() || !output.contains(rect)) return false;
+    window->setFlags(Qt::Window | Qt::FramelessWindowHint |
+        Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus);
+    window->setScreen(source->screen());
+    if (QGuiApplication::platformName() != QStringLiteral("wayland")) {
+        window->setGeometry(rect);
+        return true;
+    }
+    const auto position = LayerSurface::positionFromString(edge);
+    const int margin = position == LayerSurface::Position::Top
+        ? rect.top() - output.top() : output.bottom() - rect.bottom();
+    if (margin < source->height() + 4) return false;
+    window->resize(rect.size());
+    LayerSurface::configure(*window, LayerSurface::Role::ButtonHint, source->height(),
+        position, source->screen(), QPoint(rect.left() - output.left(), margin));
+    return true;
+}
 void BarScreens::updateInput(QObject* bar) {
     auto* window = qobject_cast<QWindow*>(bar);
     if (!window) return;
@@ -120,12 +142,14 @@ void BarScreens::refresh() {
         const OutputInfo info = outputInfo(screen->name());
         bool portrait = screen->geometry().height() > screen->geometry().width();
         int width = screen->geometry().width();
+        int height = screen->geometry().height();
         if (info.known && info.width > 0 && info.height > 0) {
             portrait = effectivePortrait(info.width, info.height, info.transform);
             width = effectiveLogicalWidth(info.width, info.height, info.transform, info.scale);
+            height = effectiveLogicalWidth(info.height, info.width, info.transform, info.scale);
         }
         next.push_back(QVariantMap{{"screen", QVariant::fromValue(screen)},
-            {"name", screen->name()}, {"portrait", portrait}, {"width", width}});
+            {"name", screen->name()}, {"portrait", portrait}, {"width", width}, {"height", height}});
     }
     if (!sameTargets(targets_, next)) {
         targets_ = next;

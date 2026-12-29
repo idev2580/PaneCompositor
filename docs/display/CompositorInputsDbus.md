@@ -20,6 +20,15 @@
   (1핑거=좌클릭, 2핑거=우클릭 LRM 맵). 항상 `true`.
 - 적용 후 `TapToClickChanged`를 방출한다.
 
+### Natural scrolling
+
+- `GetTouchpadNaturalScroll() → b`, `SetTouchpadNaturalScroll(b enabled) → b`
+- `GetMouseNaturalScroll() → b`, `SetMouseNaturalScroll(b enabled) → b`
+- 기본값은 각각 false. 지원하는 장치에 즉시 적용하며 새로 연결된 장치에도 적용한다.
+- 각각 `TouchpadNaturalScrollChanged()`, `MouseNaturalScrollChanged()`를 방출한다.
+- org.pane.Settings.Inputs의 같은 메서드로 설정하면 inputs 아래
+  `touchpad_natural_scroll`, `mouse_natural_scroll`로 저장하고 시작 시 복원한다.
+
 ### GetVirtualKeyboard / SetVirtualKeyboard
 
 - 시그니처: `GetVirtualKeyboard() → s`, `SetVirtualKeyboard(s desktopPath) → b`

@@ -28,6 +28,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         TextField {
+            background: ShellFieldBackground {}
             selectionColor: Theme.accent
             selectedTextColor: Theme.textOnAccent
             id: passwordField
@@ -46,20 +47,20 @@ ColumnLayout {
             }
             onAccepted: if (connectButton.enabled) connectButton.clicked()
         }
-        ToolButton {
+        ShellToolButton {
+            filled: true
             id: reveal
             objectName: "wifiPasswordReveal"
             checkable: true
             icon.source: checked ? "qrc:/pane/icons/visibility_off.svg" : "qrc:/pane/icons/visibility.svg"
             display: AbstractButton.IconOnly
             text: checked ? qsTr("Hide password") : qsTr("Show password")
-            ToolTip.visible: hovered
-            ToolTip.text: text
+            ShellToolTip {}
         }
     }
     RowLayout {
         Layout.alignment: Qt.AlignRight
-        Button {
+        ShellButton {
             objectName: "wifiPasswordCancel"
             icon.source: "qrc:/pane/icons/cancel.svg"
             text: qsTr("Cancel")
@@ -68,7 +69,7 @@ ColumnLayout {
                 else box.page.pendingSsid = ""
             }
         }
-        Button {
+        ShellButton {
             id: connectButton
             objectName: "wifiConnectButton"
             icon.source: "qrc:/pane/icons/link.svg"

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 pragma ComponentBehavior: Bound
 import QtQuick
+import Pane.Input 1.0
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -39,31 +40,36 @@ PanelWindow {
         onClosed: { if (!panel.requestedOpen) panel.hide() }
         LauncherExitZone {
             sheetAbove: panel.barOnTop
-            sheetRadius: sheet.cornerRadius
             y: panel.barOnTop ? panel.height - height : 0
             width: panel.width
             height: panel.exitZoneExtent
             onDismissed: panel.dismiss()
         }
-        // The sheet: translucent version of the bar's theme colour so the
-        // background subtly shows through. Only the two corners toward the
-        // exit zone are rounded (individual radii avoid overlapping fill
-        // bands when translucent).
+        // The sheet and the exit strip share a straight edge.
         Rectangle {
             id: sheet
             objectName: "launcherSheet"
-            readonly property int cornerRadius: 18
             y: panel.barOnTop ? 0 : panel.exitZoneExtent
             width: panel.width
             height: panel.height - panel.exitZoneExtent
             color: Qt.alpha(Theme.background, 1 - panel.transparency / 100)
-            topLeftRadius: panel.barOnTop ? 0 : cornerRadius
-            topRightRadius: panel.barOnTop ? 0 : cornerRadius
-            bottomLeftRadius: panel.barOnTop ? cornerRadius : 0
-            bottomRightRadius: panel.barOnTop ? cornerRadius : 0
+            readonly property real inset: Math.min(32, panel.width * 0.04)
+            HintSlot {
+                id: slot
+                objectName: "launcherHintSlot"
+                panel: sheet
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: sheet.inset
+                compact: sheet.height < 400
+                blocked: !reveal.shown || reveal.animating
+            }
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Math.min(32, panel.width * 0.04)
+                anchors.margins: sheet.inset
+                anchors.bottomMargin: sheet.inset + slot.height + 4
+                clip: true
                 spacing: 20
                 LauncherHeader {
                     id: header
@@ -82,6 +88,7 @@ PanelWindow {
                 }
                 StackLayout {
                     id: stack
+                    clip: true
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     currentIndex: panel.currentTab

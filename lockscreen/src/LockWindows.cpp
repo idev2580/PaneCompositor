@@ -9,7 +9,9 @@
 #include <QGuiApplication>
 
 #include <cstdlib>
+#include <QQmlEngine>
 #include <QQuickView>
+#include <QQuickItem>
 #include <QScreen>
 #include <QtWaylandClient/private/qwaylandintegration_p.h>
 #include <QtWaylandClient/private/qwaylandscreen_p.h>
@@ -65,7 +67,9 @@ void LockWindows::addScreen(QScreen* screen) {
 	}
 	auto view = std::make_unique<QQuickView>();
 	view->setScreen(screen);
-	view->setColor(QColor{0x18, 0x1a, 0x20});
+	connect(view->engine(), &QQmlEngine::exit, this, &LockWindows::failed);
+	view->resize(screen->size());
+	view->setColor(QColor{0x17, 0x12, 0x2b});
 	view->setResizeMode(QQuickView::SizeRootObjectToView);
 	view->setInitialProperties(
 		{{QStringLiteral("controller"), QVariant::fromValue(&controller_)}});
@@ -86,7 +90,11 @@ void LockWindows::addScreen(QScreen* screen) {
 		return;
 	}
 	waylandWindow->setShellIntegration(&integration_);
-	view->show();
+	// The compositor already covers the output and blocks input.
+	if (!QMetaObject::invokeMethod(view->rootObject(), "prepare")) {
+		failed();
+		return;
+	}
 	windows_.emplace(screen, std::move(view));
 }
 

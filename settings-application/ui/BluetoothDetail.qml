@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 pragma ComponentBehavior: Bound
 import QtQuick
+import Pane.Input 1.0
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
@@ -95,7 +96,7 @@ Kirigami.ScrollablePage {
         Kirigami.FormLayout {
             visible: root.available
             Layout.fillWidth: true
-            Switch {
+            SettingsSwitch {
                 objectName: "bluetoothPower"
                 Kirigami.FormData.label: qsTr("Bluetooth:")
                 checked: root.powered
@@ -109,27 +110,27 @@ Kirigami.ScrollablePage {
                 enabled: root.powered
                 Kirigami.FormData.label: qsTr("Adapter name:")
                 TextField {
+                    background: ShellFieldBackground {}
                     id: adapterField
                     objectName: "bluetoothAdapterName"
                     text: root.adapterName
-                    onAccepted: renameAdapter.clicked()
+                    onAccepted: renameAdapter.click()
                 }
-                ToolButton {
+                ShellToolButton {
                     id: renameAdapter
                     objectName: "bluetoothAdapterRename"
                     enabled: adapterField.text.trim() !== "" && adapterField.text !== root.adapterName
                     icon.source: "qrc:/pane/icons/drive_file_rename_outline.svg"
                     display: AbstractButton.IconOnly
                     text: qsTr("Rename")
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
+                    SettingsHint {}
                     onClicked: {
                         root.bluetooth.call("SetAdapterName", [adapterField.text.trim()])
                         root.reload()
                     }
                 }
             }
-            Switch {
+            SettingsSwitch {
                 objectName: "bluetoothDiscoverable"
                 enabled: root.powered
                 Kirigami.FormData.label: qsTr("Visible to other devices:")
@@ -166,11 +167,13 @@ Kirigami.ScrollablePage {
                 objectName: "device-" + modelData
                 Layout.fillWidth: true
                 spacing: 0
-                ItemDelegate {
+                ShellItemDelegate {
                     id: deviceButton
+                    objectName: "deviceButton"
                     Layout.fillWidth: true
                     onClicked: root.openAddress = deviceRow.open ? "" : deviceRow.device.address
                     contentItem: RowLayout {
+                        z: 1 // Keep Connect and Details above the row's ClickArea.
                         spacing: Kirigami.Units.smallSpacing
                         IconImage {
                             source: "qrc:/pane/icons/bluetooth.svg"
@@ -202,7 +205,7 @@ Kirigami.ScrollablePage {
                             Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                             Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                         }
-                        ToolButton {
+                        ShellToolButton {
                             objectName: "deviceConnect"
                             icon.source: deviceRow.device.connected ? "qrc:/pane/icons/link_off.svg"
                                 : deviceRow.device.paired ? "qrc:/pane/icons/link.svg"
@@ -210,20 +213,18 @@ Kirigami.ScrollablePage {
                             display: AbstractButton.IconOnly
                             text: deviceRow.device.connected ? qsTr("Disconnect")
                                 : deviceRow.device.paired ? qsTr("Connect") : qsTr("Pair")
-                            ToolTip.visible: hovered
-                            ToolTip.text: text
+                            SettingsHint {}
                             onClicked: root.bluetooth.call(deviceRow.device.connected ? "Disconnect"
                                 : deviceRow.device.paired ? "Connect" : "Pair", [deviceRow.device.address])
                         }
-                        ToolButton {
+                        ShellToolButton {
                             objectName: "deviceMore"
                             checkable: true
                             checked: deviceRow.open
                             icon.source: "qrc:/pane/icons/settings.svg"
                             display: AbstractButton.IconOnly
                             text: qsTr("Details")
-                            ToolTip.visible: hovered
-                            ToolTip.text: text
+                            SettingsHint {}
                             onToggled: root.openAddress = checked ? deviceRow.device.address : ""
                         }
                     }
@@ -238,7 +239,7 @@ Kirigami.ScrollablePage {
             Layout.fillWidth: true
             Label {
                 Kirigami.FormData.label: qsTr("Address:")
-                text: root.openDevice.address
+                text: root.openDevice.address || ""
             }
             Label {
                 Kirigami.FormData.label: qsTr("Type:")
@@ -247,20 +248,20 @@ Kirigami.ScrollablePage {
             RowLayout {
                 Kirigami.FormData.label: qsTr("Name:")
                 TextField {
+                    background: ShellFieldBackground {}
                     id: nameField
                     objectName: "deviceName"
-                    text: root.openDevice.name
-                    onAccepted: renameDevice.clicked()
+                    text: root.openDevice.name || ""
+                    onAccepted: renameDevice.click()
                 }
-                ToolButton {
+                ShellToolButton {
                     id: renameDevice
                     objectName: "deviceRename"
                     enabled: nameField.text.trim() !== "" && nameField.text !== root.openDevice.name
                     icon.source: "qrc:/pane/icons/drive_file_rename_outline.svg"
                     display: AbstractButton.IconOnly
                     text: qsTr("Rename")
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
+                    SettingsHint {}
                     onClicked: {
                         root.bluetooth.call("SetDeviceName", [root.openDevice.address, nameField.text.trim()])
                         root.reload()
@@ -268,6 +269,8 @@ Kirigami.ScrollablePage {
                 }
             }
             CheckBox {
+                down: pressed || input1.pressed
+                ClickArea { id: input1; anchors.fill: parent; target: parent }
                 objectName: "deviceTrusted"
                 Kirigami.FormData.label: qsTr("Trusted (connects without asking):")
                 checked: root.openDevice.trusted === true
@@ -278,6 +281,8 @@ Kirigami.ScrollablePage {
                 }
             }
             CheckBox {
+                down: pressed || input2.pressed
+                ClickArea { id: input2; anchors.fill: parent; target: parent }
                 objectName: "deviceBlocked"
                 Kirigami.FormData.label: qsTr("Blocked:")
                 checked: root.openDevice.blocked === true
@@ -287,14 +292,15 @@ Kirigami.ScrollablePage {
                     checked = Qt.binding(() => root.openDevice.blocked === true)
                 }
             }
-            Button {
+            ShellButton {
                 objectName: "deviceForget"
-                visible: root.openDevice.paired
+                visible: root.openDevice.paired === true
                 icon.source: "qrc:/pane/icons/delete.svg"
                 text: qsTr("Forget")
                 onClicked: {
+                    const address = root.openAddress
                     root.openAddress = ""
-                    root.bluetooth.call("Forget", [root.openDevice.address])
+                    root.bluetooth.call("Forget", [address])
                 }
             }
         }

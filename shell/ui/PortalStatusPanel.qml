@@ -4,18 +4,33 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Pane.Input 1.0
 
 PanelWindow {
     id: panel
+    color: "transparent"
+    ShellSurface { anchors.fill: parent }
     title: qsTr("Active Sharing & Remote Control")
     required property var portalStatus
     width: Math.min(420, Screen.width)
-    height: Math.min(360, Math.max(160, content.implicitHeight + 32))
+    height: Math.min(360, Math.max(1, Screen.height - barHeight),
+                     Math.max(160, content.implicitHeight + 2 * Theme.panelPadding) + slot.height + 4)
+
+    HintSlot {
+        id: slot
+        objectName: "portalHintSlot"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Theme.panelPadding
+        compact: true
+    }
 
     ColumnLayout {
         id: content
         anchors.fill: parent
-        anchors.margins: 16
+        anchors.margins: Theme.panelPadding
+        anchors.bottomMargin: Theme.panelPadding + slot.height + 4
         spacing: 10
 
         RowLayout {
@@ -25,7 +40,7 @@ PanelWindow {
                 font.bold: true
                 Layout.fillWidth: true
             }
-            Button {
+            ShellButton {
                 objectName: "stopAllPortalButton"
                 visible: panel.portalStatus !== null && panel.portalStatus.activeCount > 0
                 text: qsTr("Stop All")
@@ -34,7 +49,7 @@ PanelWindow {
                     panel.hide()
                 }
             }
-            Button {
+            ShellButton {
                 text: qsTr("Close")
                 onClicked: panel.hide()
             }
@@ -58,8 +73,9 @@ PanelWindow {
                 required property var modelData
                 width: ListView.view ? ListView.view.width : 360
                 height: row.implicitHeight + 16
-                radius: 8
-                color: Theme.surface
+                radius: Theme.controlRadius
+                color: "transparent"
+                border.color: Theme.border
 
                 RowLayout {
                     id: row
@@ -92,7 +108,7 @@ PanelWindow {
                         }
                     }
 
-                    Button {
+                    ShellButton {
                         text: qsTr("Stop")
                         onClicked: panel.portalStatus.stopSession(sessionRow.modelData.id)
                     }

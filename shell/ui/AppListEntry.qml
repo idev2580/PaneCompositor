@@ -18,7 +18,7 @@ AppTile {
             display: AbstractButton.IconOnly
             icon.width: 36
             icon.height: 36
-            flat: true
+            background: null
             enabled: false
             palette.disabled.buttonText: Theme.text
             Layout.preferredWidth: 44

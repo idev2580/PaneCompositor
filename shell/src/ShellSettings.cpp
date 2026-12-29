@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pane/shell/ShellSettings.hpp"
+#include "LockWallpaperPreparer.hpp"
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
@@ -43,6 +44,7 @@ bool isValidWallpaperFit(const QString& fit) {
 }
 }
 ShellSettings::ShellSettings(QObject* parent) : QObject{parent} {
+    new LockWallpaperPreparer(this);
     iface_ = new QDBusInterface{QString::fromLatin1(serviceName),
         QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
         QDBusConnection::sessionBus(), this};

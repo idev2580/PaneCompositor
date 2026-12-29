@@ -10,6 +10,8 @@ namespace pane::daemon {
 namespace {
 
 constexpr const char* tapToClickKey = "tap_to_click";
+constexpr const char* touchpadNaturalScrollKey = "touchpad_natural_scroll";
+constexpr const char* mouseNaturalScrollKey = "mouse_natural_scroll";
 constexpr const char* virtualKeyboardKey = "virtual_keyboard";
 constexpr const char* oskModeKey = "osk_mode";
 constexpr const char* keyRemapsKey = "key_remaps";
@@ -47,6 +49,42 @@ bool InputService::SetTapToClick(bool enabled) {
 		emit TapToClickChanged();
 	}
 	return applied;
+}
+
+bool InputService::GetTouchpadNaturalScroll() {
+	bool ok = false;
+	const bool live = client_->touchpadNaturalScroll(&ok);
+	if (ok) {
+		return live;
+	}
+	return store_->inputConfig()
+		.value(QString::fromLatin1(touchpadNaturalScrollKey), false)
+		.toBool();
+}
+
+bool InputService::SetTouchpadNaturalScroll(bool enabled) {
+	store_->updateInputConfig(
+		QVariantMap{{QString::fromLatin1(touchpadNaturalScrollKey), enabled}});
+	if (!store_->save()) return false;
+	return client_->setTouchpadNaturalScroll(enabled);
+}
+
+bool InputService::GetMouseNaturalScroll() {
+	bool ok = false;
+	const bool live = client_->mouseNaturalScroll(&ok);
+	if (ok) {
+		return live;
+	}
+	return store_->inputConfig()
+		.value(QString::fromLatin1(mouseNaturalScrollKey), false)
+		.toBool();
+}
+
+bool InputService::SetMouseNaturalScroll(bool enabled) {
+	store_->updateInputConfig(
+		QVariantMap{{QString::fromLatin1(mouseNaturalScrollKey), enabled}});
+	if (!store_->save()) return false;
+	return client_->setMouseNaturalScroll(enabled);
 }
 
 QString InputService::GetVirtualKeyboard() {

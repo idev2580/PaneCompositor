@@ -87,6 +87,8 @@ int EisServer::openSession(std::uint32_t devices, std::string& sessionId) {
 }
 
 bool EisServer::closeSession(std::string_view sessionId) {
+	// Legacy NotifyTouch* may have active contacts before a sender binds.
+	bridge_->cancelTouches(sessionId);
 	bool found = false;
 	if (auto it = sessionDevices_.find(sessionId);
 			it != sessionDevices_.end()) {

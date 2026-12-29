@@ -1,15 +1,20 @@
 // SPDX-FileCopyrightText: 2026 idev2580
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
+import QtQuick.Controls
 import QtTest
+import Pane.Input 1.0
 import org.kde.kirigami as Kirigami
 import "../ui"
+import "ButtonChecks.js" as Buttons
+import "ButtonEffects.js" as Effects
 
 TestCase {
     id: testCase
 
     name: "SettingsNavigation"
     when: windowShown
+    property var actions: []
 
     // Fake daemon client with two monitors. Mirrors the C++ client API.
     QtObject {
@@ -92,11 +97,15 @@ TestCase {
         property var lastConfig: ({})
         property string lastPrimary: ""
         property int refreshCount: 0
+        property int configCount: 0
+        property int selectionCount: 0
 
         function refresh() {
             refreshCount += 1
         }
         function selectOutput(name) {
+            actions.push(["select", name])
+            ++selectionCount
             selectedOutput = name
             for (let i = 0; i < allInfos.length; i++) {
                 if (allInfos[i].name === name)
@@ -107,24 +116,30 @@ TestCase {
             return applyOutput(selectedOutput, config)
         }
         function applyOutput(name, config) {
+            actions.push(["output", name, config])
+            ++configCount
             lastConfig = config
             let merged = Object.assign({}, outputInfo, config)
             outputInfo = merged
             return true
         }
         function setPrimary(name) {
+            actions.push(["primary", name])
             lastPrimary = name
             primary = name
             return true
         }
         function setOutputTouch(name, ids) {
+            actions.push(["touch", name, ids])
             return true
         }
         function setXwaylandScaleApps(enabled) {
+            actions.push(["xwayland", enabled])
             xwaylandScaleApps = enabled
             return true
         }
         function setAutoHiDpi(enabled) {
+            actions.push(["autoHiDpi", enabled])
             autoHiDpi = enabled
             return true
         }
@@ -135,6 +150,18 @@ TestCase {
         id: fakeInputClient
 
         property bool tapToClick: true
+        property bool touchpadNaturalScroll: false
+        function setTouchpadNaturalScroll(enabled) {
+            actions.push(["touchpadNaturalScroll", enabled])
+            touchpadNaturalScroll = enabled
+            return true
+        }
+        property bool mouseNaturalScroll: false
+        function setMouseNaturalScroll(enabled) {
+            actions.push(["mouseNaturalScroll", enabled])
+            mouseNaturalScroll = enabled
+            return true
+        }
         property string virtualKeyboard: ""
         property var virtualKeyboards: [
             { "id": "/usr/share/applications/org.fcitx.Fcitx5.desktop", "name": "Fcitx 5" }
@@ -145,10 +172,12 @@ TestCase {
         function refresh() {
         }
         function setTapToClick(enabled) {
+            actions.push(["tapToClick", enabled])
             tapToClick = enabled
             return true
         }
         function setVirtualKeyboard(path) {
+            actions.push(["virtualKeyboard", path])
             virtualKeyboard = path
             return true
         }
@@ -157,12 +186,14 @@ TestCase {
             return true
         }
         function addKeyRemap(fromKey, toKeysym) {
+            actions.push(["addRemap", fromKey, toKeysym])
             const next = Object.assign({}, keyRemaps)
             next[fromKey] = toKeysym
             keyRemaps = next
             return true
         }
         function removeKeyRemap(fromKey) {
+            actions.push(["removeRemap", fromKey])
             const next = Object.assign({}, keyRemaps)
             delete next[fromKey]
             keyRemaps = next
@@ -185,23 +216,33 @@ TestCase {
         property string barMonitors: "primary"
         property string colorScheme: "dark"
         property string mainColor: "purple"
+        property string wallpaperPath: ""
+        property string wallpaperType: "color"
+        property string wallpaperFit: "cover"
+        function setWallpaperPath(path) { actions.push(["wallpaperPath", path]); wallpaperPath = path }
+        function setWallpaperType(type) { actions.push(["wallpaperType", type]); wallpaperType = type }
+        function setWallpaperFit(fit) { actions.push(["wallpaperFit", fit]); wallpaperFit = fit }
         property bool available: true
 
         function refresh() {
         }
         function setBarPosition(position) {
+            actions.push(["barPosition", position])
             barPosition = position
             return true
         }
         function setBarMonitors(monitors) {
+            actions.push(["barMonitors", monitors])
             barMonitors = monitors
             return true
         }
         function setColorScheme(scheme) {
+            actions.push(["colorScheme", scheme])
             colorScheme = scheme
             return true
         }
         function setMainColor(color) {
+            actions.push(["mainColor", color])
             mainColor = color
             return true
         }
@@ -227,6 +268,7 @@ TestCase {
         function refresh() {
         }
         function setShortcuts(changes) {
+            actions.push(["shortcuts", changes])
             const next = shortcuts.map(function (action) {
                 const copy = Object.assign({}, action)
                 if (changes[action.id] !== undefined)
@@ -238,6 +280,7 @@ TestCase {
         }
         // Like the compositor: a default key another action holds stays there.
         function resetShortcut(id) {
+            actions.push(["reset", id])
             const others = []
             shortcuts.forEach(function (action) {
                 if (action.id !== id)
@@ -262,10 +305,12 @@ TestCase {
             })
         }
         function startCapture() {
+            actions.push(["capture"])
             capturing = true
             return true
         }
         function cancelCapture() {
+            actions.push(["cancelCapture"])
             capturing = false
             captured("")
         }
@@ -351,22 +396,27 @@ TestCase {
         function refresh() {
         }
         function setPowerButtonAction(action) {
+            actions.push(["powerButton", action])
             powerButtonAction = action
             return true
         }
         function setLidCloseAction(action) {
+            actions.push(["lidClose", action])
             lidCloseAction = action
             return true
         }
         function setScreenOffTimeout(seconds) {
+            actions.push(["screenOffTimeout", seconds])
             screenOffTimeout = seconds
             return true
         }
         function setAutoSuspendTimeout(seconds) {
+            actions.push(["autoSuspendTimeout", seconds])
             autoSuspendTimeout = seconds
             return true
         }
         function setShowBatteryPercentage(show) {
+            actions.push(["battery", show])
             showBatteryPercentage = show
             return true
         }
@@ -386,18 +436,22 @@ TestCase {
         function refresh() {
         }
         function setLockAfterScreenOff(enabled) {
+            actions.push(["lockAfter", enabled])
             lockAfterScreenOff = enabled
             return true
         }
         function setLockDelay(seconds) {
+            actions.push(["delay", seconds])
             lockDelay = seconds
             return true
         }
         function setPin(password, pin) {
+            actions.push(["setPin", password, pin])
             pinSet = true
             pinChangeFinished("")
         }
         function removePin(password) {
+            actions.push(["removePin", password])
             pinSet = false
             pinChangeFinished("")
         }
@@ -432,6 +486,12 @@ TestCase {
         audioObject: fakeAudio
         brightnessObject: fakeBrightness
         powerClient: fakePowerClient
+        powerProfiles: QtObject {
+            property var labels: ["Power Saver", "Balanced"]
+            property bool busy: false
+            property int current: 0
+            function select(index) { actions.push(["profile", index]); current = index }
+        }
         lockClient: fakeLockClient
         width: 960
         height: 640
@@ -456,8 +516,7 @@ TestCase {
     }
 
     // Depth-first search of visual children for a visible item whose
-    // `text` matches. Used for the button Kirigami.PlaceholderMessage
-    // creates for its helpfulAction (it has no objectName).
+    // `text` matches.
     function findVisibleByText(item, text) {
         if (!item)
             return null
@@ -483,6 +542,7 @@ TestCase {
     function clickRow(id) {
         const row = findChild(sidebar(), "categoryRow-" + id)
         verify(row !== null, "category row " + id)
+        Buttons.reveal(row)
         mouseClick(row, row.width / 2, row.height / 2)
         compare(appWin.currentCategory, id)
     }
@@ -520,6 +580,9 @@ TestCase {
     }
 
     function cleanup() {
+        actions = []
+        Buttons.closeDialogs()
+        fakeShortcutClient.available = true
         fakeShortcutClient.restoreDefaults()
         appWin.width = 960
         appWin.height = 640
@@ -528,7 +591,16 @@ TestCase {
         fakeClient.xwaylandScaleApps = false
         fakeClient.autoHiDpi = true
         fakeClient.refreshCount = 0
+        fakeClient.selectedOutput = "HDMI-A-1"
+        fakeClient.outputInfo = fakeClient.allInfos[0]
+        fakeClient.configCount = 0
+        fakeClient.selectionCount = 0
+        fakeLockClient.pinSet = false
+        fakeLockClient.lockDelay = 0
+        fakeLockClient.lockAfterScreenOff = true
         fakeInputClient.tapToClick = true
+        fakeInputClient.touchpadNaturalScroll = false
+        fakeInputClient.mouseNaturalScroll = false
         fakeInputClient.virtualKeyboard = ""
         fakeInputClient.keyRemaps = ({})
         fakeInputClient.available = true
@@ -537,6 +609,8 @@ TestCase {
         fakeShellClient.colorScheme = "dark"
         fakeShellClient.mainColor = "purple"
         fakeShellClient.available = true
+        fakeShellClient.wallpaperType = "color"
+        fakeShellClient.wallpaperPath = ""
         fakeNetwork.calls = []
         fakeBluetooth.calls = []
         fakeAudio.calls = []
@@ -552,6 +626,79 @@ TestCase {
         tryCompare(appWin, "width", 960)
         tryCompare(appWin, "isNarrow", false)
     }
+
+    function test_button_data() { return Buttons.rows() }
+    function test_button(data) { Buttons.check(data) }
+    function test_tap_data() { return Buttons.rows() }
+    function test_tap(data) { Buttons.check(data, true) }
+    function test_firstClick_data() { return Buttons.firstClickRows() }
+    function test_firstClick(data) { Buttons.check(data, false) }
+    function test_hideHint_data() { return Buttons.transitions() }
+    function test_hideHint(data) { Buttons.hideHint(data) }
+    function test_replaceHint_data() {
+        return [{tag: "network.disconnect", next: "network.connect"},
+                {tag: "device.pair", next: "device.connect"},
+                {tag: "device.connect", next: "device.disconnect"},
+                {tag: "connection.show", next: "connection.hide"},
+                {tag: "connection.hide", next: "connection.show"}]
+    }
+    function test_replaceHint(data) { Buttons.replaceHint(data) }
+    function test_adjacentButtons() { Buttons.adjacentButtons() }
+    function test_denseSettings() { Buttons.denseSettings() }
+    function test_monitorInput() { Buttons.monitorInput() }
+    function test_positionTap_data() {
+        return ["center", "left", "right", "top", "bottom"].map(edge => ({tag: edge}))
+    }
+    function test_positionTap(data) { Buttons.positionTap(data.tag) }
+    function test_monitorScroll_data() {
+        return ["wheel", "touch", "mouseBar", "touchBar"].map(tag => ({tag}))
+    }
+    function test_monitorScroll(data) {
+        clickRow("display")
+        const form = findChild(detailPage(), "monitorForm")
+        Buttons.reveal(form)
+        const view = form.contentItem
+        const bar = form.ScrollBar.vertical
+        verify(bar.visible && bar.interactive && bar.size < 1)
+        const start = view.contentY
+        const gutter = form.effectiveScrollBarWidth
+        const x = Math.floor(bar.width / 2)
+        const y = Math.floor(bar.height * bar.size / 2)
+        if (data.tag === "wheel") {
+            mouseWheel(view, 4, view.height / 2, 0, -120, Qt.NoButton)
+        } else if (data.tag === "mouseBar") {
+            mouseDrag(bar, x, y, 0, 60)
+        } else {
+            const onBar = data.tag === "touchBar"
+            const target = onBar ? bar : view
+            const px = onBar ? x : 4
+            const py = onBar ? y : Math.floor(view.height / 2)
+            const dy = onBar ? 12 : -12
+            const sequence = touchEvent(target)
+            sequence.press(0, target, px, py).commit()
+            for (let i = 1; i <= 5; ++i) {
+                sequence.move(0, target, px, py + dy * i).commit()
+                wait(25)
+            }
+            const dragged = onBar ? bar.pressed : view.dragging
+            sequence.release(0, target, px, py + dy * 5).commit()
+            verify(dragged)
+        }
+        tryVerify(() => view.contentY > start)
+        verify(bar.position > 0)
+        compare(form.effectiveScrollBarWidth, gutter)
+        compare(fakeClient.configCount, 0)
+        compare(fakeClient.selectionCount, 0)
+    }
+    function test_comboChoices_data() { return Buttons.combos() }
+    function test_comboChoices(data) { Buttons.comboChoices(data) }
+    function test_comboEdges_data() { return Buttons.comboEdges() }
+    function test_comboEdges(data) { Buttons.comboChoices(data) }
+    function test_narrowDialog_data() { return Buttons.dialogs() }
+    function test_narrowDialog(data) { Buttons.check(data, data.tap) }
+    function test_monitorDrag_data() { return [{tag: "wide"}, {tag: "narrow"}] }
+    function test_monitorDrag(data) { Buttons.monitorDrag(data.tag) }
+    function test_bluetoothDrag() { Buttons.bluetoothDrag() }
 
     function test_wideNothingSelected() {
         verify(!appWin.isNarrow)
@@ -637,6 +784,17 @@ TestCase {
         })
         mouseClick(toggle, toggle.width / 2, toggle.height / 2)
         tryCompare(fakeInputClient, "tapToClick", true)
+        const pad = findChild(detailPage(), "touchpadNaturalScrollSwitch")
+        const mouse = findChild(detailPage(), "mouseNaturalScrollSwitch")
+        verify(!pad.checked && !mouse.checked)
+        mouseClick(pad)
+        tryCompare(fakeInputClient, "touchpadNaturalScroll", true)
+        verify(!mouse.checked)
+        mouseClick(mouse)
+        tryCompare(fakeInputClient, "mouseNaturalScroll", true)
+        mouseClick(pad)
+        tryCompare(fakeInputClient, "touchpadNaturalScroll", false)
+        verify(mouse.checked)
         const vkCombo = findChild(detailPage(), "virtualKeyboardCombo")
         verify(vkCombo !== null)
         compare(vkCombo.count, 2)
@@ -666,13 +824,11 @@ TestCase {
         shoot("wide-inputs.png")
     }
 
-    // Requirement 23 + neutral settings surfaces: the settings app follows the
-    // dark/light scheme and purple/blue accent without tinting backgrounds or
-    // surfaces with the main colour.
+    // Settings follows the same background and accent as the shell.
     function test_colorSchemeColorsPages() {
         clickRow("shell")
         tryVerify(function () { return findChild(detailPage(), "colorSchemeCombo") !== null })
-        verify(Theme.neutralSurfaces)
+        verify(!Theme.neutralSurfaces)
         const darkBackground = Theme.background.toString()
         const darkSurface = Theme.surface.toString()
         verify(Qt.colorEqual(detailPage().Kirigami.Theme.backgroundColor, darkBackground))
@@ -690,13 +846,33 @@ TestCase {
         fakeShellClient.mainColor = "blue"
         verify(Qt.colorEqual(detailPage().Kirigami.Theme.highlightColor, Theme.accent))
         verify(!Qt.colorEqual(Theme.accent, purple))
-        // Switching mainColor to blue must keep backgrounds and surfaces neutral.
-        verify(Qt.colorEqual(Theme.background, lightBackground))
-        verify(Qt.colorEqual(Theme.surface, lightSurface))
+        verify(!Qt.colorEqual(Theme.background, lightBackground))
+        verify(!Qt.colorEqual(Theme.surface, lightSurface))
         fakeShellClient.colorScheme = "dark"
-        verify(Qt.colorEqual(Theme.background, darkBackground))
-        verify(Qt.colorEqual(Theme.surface, darkSurface))
+        verify(!Qt.colorEqual(Theme.background, darkBackground))
+        verify(!Qt.colorEqual(Theme.surface, darkSurface))
         fakeShellClient.mainColor = "purple"
+    }
+
+    function test_shellStyle() {
+        clickRow("shell")
+        const row = findChild(sidebar(), "categoryRow-shell")
+        const idle = findChild(sidebar(), "categoryRow-display")
+        verify(Qt.colorEqual(row.background.color, Theme.accent))
+        verify(Qt.colorEqual(idle.background.color, "transparent"))
+        const combo = findChild(detailPage(), "colorSchemeCombo")
+        compare(combo.background.radius, Theme.controlRadius)
+        compare(combo.palette.mid.a, 0)
+        compare(combo.background.border.width, 0)
+        combo.popup.open()
+        tryCompare(combo.popup, "opened", true)
+        compare(combo.popup.background.radius, Theme.panelRadius)
+        verify(Qt.colorEqual(combo.popup.background.color, Theme.background))
+        compare(combo.popup.padding, Theme.menuPadding)
+        const currentItem = combo.popup.contentItem.itemAtIndex(combo.currentIndex)
+        verify(currentItem !== null && currentItem.text.startsWith("✓  "), currentItem ? currentItem.text : "null")
+        verify(currentItem.Accessible.selected)
+        combo.popup.close()
     }
 
     function test_selectShellWide() {
@@ -792,7 +968,7 @@ TestCase {
         fakeShortcutClient.press("Alt+F1")
         const dialog = findChild(detailPage(), "confirmDialog")
         tryVerify(function () { return dialog.opened })
-        dialog.customFooterActions[0].trigger()
+        mouseClick(findChild(dialog.footer, "confirmMove"))
         tryVerify(function () { return !dialog.visible })
         tryVerify(function () {
             return shortcutKeys("window.focus_next").length === 0
@@ -805,7 +981,7 @@ TestCase {
         verify(resetNext.enabled)
         mouseClick(resetNext, resetNext.width / 2, resetNext.height / 2)
         tryVerify(function () { return dialog.opened })
-        dialog.customFooterActions[0].trigger()
+        mouseClick(findChild(dialog.footer, "confirmMove"))
         tryVerify(function () { return !dialog.visible })
         tryVerify(function () {
             return shortcutKeys("window.focus_next").indexOf("Alt+F1") >= 0
@@ -870,6 +1046,9 @@ TestCase {
 
     function test_narrowPowerDetail() {
         goNarrow()
+        const powerRow = findChild(sidebar(), "categoryRow-power")
+        verify(powerRow !== null)
+        tryVerify(() => powerRow.mapToItem(appWin.contentItem, 0, powerRow.height).y <= appWin.height)
         clickRow("power")
         tryVerify(function () {
             return appWin.detailOpen

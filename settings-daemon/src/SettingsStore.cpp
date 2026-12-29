@@ -77,6 +77,10 @@ void readSection(const QJsonObject& root, const QString& key,
 
 QVariantMap inputsToMap(const QJsonObject& object) {
 	QVariantMap map;
+	for (const auto& key : {QStringLiteral("touchpad_natural_scroll"),
+			 QStringLiteral("mouse_natural_scroll")}) {
+		if (object.value(key).isBool()) map.insert(key, object.value(key).toBool());
+	}
 	if (object.contains(QStringLiteral("tap_to_click"))) {
 		map.insert(QStringLiteral("tap_to_click"),
 			object.value(QStringLiteral("tap_to_click")).toBool());

@@ -5,9 +5,8 @@
 #include "pane/Cursor.hpp"
 #include "pane/Keyboard.hpp"
 #include "pane/Output.hpp"
-#include "pane/PowerManager.hpp"
-#include "pane/SceneSurfaceOrigin.hpp"
 #include "pane/Server.hpp"
+#include "pane/Touch.hpp"
 #include "pane/View.hpp"
 #include "pane/Wlroots.hpp"
 
@@ -208,91 +207,61 @@ void EisInputBridge::keyboardKeysym(
 	}
 }
 
-void EisInputBridge::touchDown(std::uint32_t clientTouchId, double lx,
-	double ly, std::uint32_t timeMsec) {
-	if (server_.sessionLocked() || server_.powerManager().wakeOnInput()) {
-		return;
-	}
-	if (touchPoints_.contains(clientTouchId)) {
-		return;
-	}
-	wlr_surface* surface = nullptr;
-	double sx = 0.0;
-	double sy = 0.0;
-	View* view = server_.cursor().viewAt(lx, ly, surface, sx, sy);
-	if (!surface) {
-		return;
-	}
-	const std::int32_t seatId = server_.allocateTouchId();
-	wlr_seat_touch_notify_down(server_.seat(), surface, timeMsec, seatId, sx,
-		sy);
-	touchPoints_.emplace(clientTouchId, seatId);
-	if (view) {
-		view->focus(view->surface());
-	} else {
-		server_.focusSurface(surface);
-	}
+void EisInputBridge::touchDown(std::string_view session, std::uint32_t clientTouchId,
+		double lx, double ly, std::uint32_t timeMsec) {
+	if (server_.sessionLocked()) return;
+	// Slot IDs are local to the sender. Touch assigns seat IDs and checks
+	// wake-only input, title bars and client surfaces just as for hardware.
+	auto& device = touchDevices_[std::string{session}];
+	if (!device) device = Touch::createRemote(server_);
+	device->down(static_cast<std::int32_t>(clientTouchId), lx, ly, timeMsec);
 }
 
-void EisInputBridge::touchDownOnOutput(std::string_view outputName,
+void EisInputBridge::touchDownOnOutput(std::string_view session, std::string_view outputName,
 	std::uint32_t clientTouchId, double x, double y, std::uint32_t timeMsec) {
 	double lx = 0.0;
 	double ly = 0.0;
 	if (outputCoordsToLayout(outputName, x, y, lx, ly)) {
-		touchDown(clientTouchId, lx, ly, timeMsec);
+		touchDown(session, clientTouchId, lx, ly, timeMsec);
 	}
 }
 
-void EisInputBridge::touchMotion(std::uint32_t clientTouchId, double lx,
-	double ly, std::uint32_t timeMsec) {
-	if (server_.sessionLocked()) {
-		return;
-	}
-	const auto it = touchPoints_.find(clientTouchId);
-	if (it == touchPoints_.end()) {
-		return;
-	}
-	auto* point = wlr_seat_touch_get_point(server_.seat(), it->second);
-	if (!point || !point->surface) {
-		return;
-	}
-	double ox = 0.0;
-	double oy = 0.0;
-	if (!sceneSurfaceOrigin(
-			server_.scene()->tree.node, point->surface, ox, oy)) {
-		return;
-	}
-	const double scale = server_.surfaceInputScale(point->surface);
-	wlr_seat_touch_notify_motion(server_.seat(), timeMsec, it->second,
-		(lx - ox) * scale, (ly - oy) * scale);
+void EisInputBridge::touchMotion(std::string_view session, std::uint32_t clientTouchId,
+		double lx, double ly, std::uint32_t timeMsec) {
+	if (server_.sessionLocked()) return;
+	const auto it = touchDevices_.find(session);
+	if (it != touchDevices_.end())
+		it->second->motion(static_cast<std::int32_t>(clientTouchId), lx, ly, timeMsec);
 }
 
-void EisInputBridge::touchMotionOnOutput(std::string_view outputName,
+void EisInputBridge::touchMotionOnOutput(std::string_view session, std::string_view outputName,
 	std::uint32_t clientTouchId, double x, double y, std::uint32_t timeMsec) {
 	double lx = 0.0;
 	double ly = 0.0;
 	if (outputCoordsToLayout(outputName, x, y, lx, ly)) {
-		touchMotion(clientTouchId, lx, ly, timeMsec);
+		touchMotion(session, clientTouchId, lx, ly, timeMsec);
 	}
 }
 
-void EisInputBridge::touchUp(
+void EisInputBridge::touchUp(std::string_view session,
 	std::uint32_t clientTouchId, bool cancel, std::uint32_t timeMsec) {
-	const auto it = touchPoints_.find(clientTouchId);
-	if (it == touchPoints_.end()) {
-		return;
-	}
-	const std::int32_t seatId = it->second;
-	touchPoints_.erase(it);
-	auto* point = wlr_seat_touch_get_point(server_.seat(), seatId);
-	if (!point) {
-		return;
-	}
-	if (cancel) {
-		wlr_seat_touch_notify_cancel(server_.seat(), point->client);
+	const auto it = touchDevices_.find(session);
+	if (it == touchDevices_.end()) return;
+	const auto id = static_cast<std::int32_t>(clientTouchId);
+	if (cancel || server_.sessionLocked()) {
+		it->second->cancel(id);
 	} else {
-		wlr_seat_touch_notify_up(server_.seat(), timeMsec, seatId);
+		it->second->up(id, timeMsec);
 	}
+}
+
+void EisInputBridge::cancelTouches(std::string_view session) {
+	const auto it = touchDevices_.find(session);
+	if (it != touchDevices_.end()) touchDevices_.erase(it);
+}
+
+void EisInputBridge::cancelAllTouches() {
+	touchDevices_.clear();
 }
 
 void EisInputBridge::touchFrame() {

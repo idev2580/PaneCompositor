@@ -16,20 +16,12 @@ extern "C" {
 namespace pane {
 namespace {
 
-struct Colour {
-	double r, g, b;
-};
-
-constexpr Colour activeBackground{0.18, 0.18, 0.20};
-constexpr Colour inactiveBackground{0.12, 0.12, 0.14};
-constexpr Colour activeForeground{0.95, 0.95, 0.95};
-constexpr Colour inactiveForeground{0.55, 0.55, 0.58};
 constexpr double fontPixels = 14.0;
 constexpr double textPadding = 12.0;
 constexpr double iconSize = 12.0;
 
-void setColour(cairo_t* cr, const Colour& colour) {
-	cairo_set_source_rgb(cr, colour.r, colour.g, colour.b);
+void setColour(cairo_t* cr, const RgbaColor& colour) {
+	cairo_set_source_rgba(cr, colour.r, colour.g, colour.b, colour.a);
 }
 
 // Icons are drawn in layout units (the context is already scaled), centred
@@ -77,6 +69,52 @@ void drawClose(cairo_t* cr, double left) {
 
 } // namespace
 
+void drawXwaylandTitleBar(cairo_t* cr, int width, int height,
+		int buttonWidth, double scale, const std::string& title, bool active,
+		bool maximized, MainColor mainColor, ColorScheme colorScheme) {
+	const TitleBarColors colors = titleBarColors(mainColor, colorScheme);
+	const RgbaColor background =
+		active ? colors.activeBackground : colors.inactiveBackground;
+	const RgbaColor foreground =
+		active ? colors.activeForeground : colors.inactiveForeground;
+	const double dWidth = width;
+	const double dHeight = height;
+	const double dButtonWidth = buttonWidth;
+	cairo_scale(cr, scale, scale);
+	setColour(cr, background);
+	cairo_rectangle(cr, 0, 0, dWidth, dHeight);
+	cairo_fill(cr);
+
+	setColour(cr, colors.border);
+	cairo_rectangle(cr, 0, dHeight - 1.0, dWidth, 1.0);
+	cairo_fill(cr);
+
+	setColour(cr, foreground);
+	cairo_set_line_width(cr, 1.5);
+	const double buttonsLeft = dWidth - 3.0 * dButtonWidth;
+	drawMinimize(cr, buttonsLeft);
+	drawMaximize(cr, buttonsLeft + dButtonWidth, maximized);
+	drawClose(cr, buttonsLeft + 2.0 * dButtonWidth);
+
+	const double textWidth = buttonsLeft - 2.0 * textPadding;
+	if (textWidth <= 0.0 || title.empty()) return;
+	PangoLayout* layout = pango_cairo_create_layout(cr);
+	PangoFontDescription* font = pango_font_description_from_string("Sans");
+	pango_font_description_set_absolute_size(font, fontPixels * PANGO_SCALE);
+	pango_layout_set_font_description(layout, font);
+	pango_font_description_free(font);
+	pango_layout_set_text(layout, title.c_str(), -1);
+	pango_layout_set_single_paragraph_mode(layout, TRUE);
+	pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+	pango_layout_set_width(layout, static_cast<int>(textWidth * PANGO_SCALE));
+	int textPixelsWidth = 0;
+	int textPixelsHeight = 0;
+	pango_layout_get_pixel_size(layout, &textPixelsWidth, &textPixelsHeight);
+	cairo_move_to(cr, textPadding, (dHeight - textPixelsHeight) / 2.0);
+	pango_cairo_show_layout(cr, layout);
+	g_object_unref(layout);
+}
+
 XwaylandTitleBar::XwaylandTitleBar(wlr_scene_tree* parent)
 	: tree_{wlr_scene_tree_create(parent)} {}
 
@@ -85,9 +123,11 @@ XwaylandTitleBar::~XwaylandTitleBar() {
 }
 
 void XwaylandTitleBar::update(int width, const std::string& title,
-		bool active, bool maximized, double scale) {
+		bool active, bool maximized, double scale,
+		MainColor mainColor, ColorScheme colorScheme) {
 	if (drawn_ && width == width_ && title == title_ && active == active_ &&
-			maximized == maximized_ && scale == scale_) {
+			maximized == maximized_ && scale == scale_ &&
+			mainColor == mainColor_ && colorScheme == colorScheme_) {
 		return;
 	}
 	width_ = width;
@@ -95,6 +135,8 @@ void XwaylandTitleBar::update(int width, const std::string& title,
 	active_ = active;
 	maximized_ = maximized;
 	scale_ = scale > 0.0 ? scale : 1.0;
+	mainColor_ = mainColor;
+	colorScheme_ = colorScheme;
 	render();
 }
 
@@ -104,14 +146,7 @@ void XwaylandTitleBar::setEnabled(bool enabled) {
 }
 
 XwaylandTitleBar::Part XwaylandTitleBar::partAt(double x, double y) const noexcept {
-	if (!enabled_ || x < 0.0 || y < 0.0 || x >= width_ || y >= height) {
-		return Part::None;
-	}
-	const double fromRight = width_ - x;
-	if (fromRight <= buttonWidth) return Part::Close;
-	if (fromRight <= 2.0 * buttonWidth) return Part::Maximize;
-	if (fromRight <= 3.0 * buttonWidth) return Part::Minimize;
-	return Part::Drag;
+	return enabled_ ? partAt(width_, x, y) : Part::None;
 }
 
 bool XwaylandTitleBar::contains(const wlr_scene_node* node) const noexcept {
@@ -124,45 +159,10 @@ void XwaylandTitleBar::render() {
 		static_cast<int>(std::lround(width_ * scale_)));
 	const int pixelHeight = std::max(1,
 		static_cast<int>(std::lround(height * scale_)));
-	const Colour background = active_ ? activeBackground : inactiveBackground;
-	const Colour foreground = active_ ? activeForeground : inactiveForeground;
-	const double width = width_;
 	wlr_buffer* buffer = createCairoBuffer(pixelWidth, pixelHeight,
 		[&](cairo_t* cr) {
-			cairo_scale(cr, scale_, scale_);
-			setColour(cr, background);
-			cairo_rectangle(cr, 0, 0, width, height);
-			cairo_fill(cr);
-
-			setColour(cr, foreground);
-			cairo_set_line_width(cr, 1.5);
-			const double buttonsLeft = width - 3.0 * buttonWidth;
-			drawMinimize(cr, buttonsLeft);
-			drawMaximize(cr, buttonsLeft + buttonWidth, maximized_);
-			drawClose(cr, buttonsLeft + 2.0 * buttonWidth);
-
-			const double textWidth = buttonsLeft - 2.0 * textPadding;
-			if (textWidth <= 0.0 || title_.empty()) return;
-			PangoLayout* layout = pango_cairo_create_layout(cr);
-			PangoFontDescription* font =
-				pango_font_description_from_string("Sans");
-			pango_font_description_set_absolute_size(font,
-				fontPixels * PANGO_SCALE);
-			pango_layout_set_font_description(layout, font);
-			pango_font_description_free(font);
-			pango_layout_set_text(layout, title_.c_str(), -1);
-			pango_layout_set_single_paragraph_mode(layout, TRUE);
-			pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
-			pango_layout_set_width(layout,
-				static_cast<int>(textWidth * PANGO_SCALE));
-			int textPixelsWidth = 0;
-			int textPixelsHeight = 0;
-			pango_layout_get_pixel_size(layout, &textPixelsWidth,
-				&textPixelsHeight);
-			cairo_move_to(cr, textPadding,
-				(height - textPixelsHeight) / 2.0);
-			pango_cairo_show_layout(cr, layout);
-			g_object_unref(layout);
+			drawXwaylandTitleBar(cr, width_, height, buttonWidth, scale_,
+				title_, active_, maximized_, mainColor_, colorScheme_);
 		});
 	if (!buffer) return;
 	if (!buffer_) {

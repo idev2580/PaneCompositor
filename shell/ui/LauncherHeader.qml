@@ -67,6 +67,11 @@ ColumnLayout {
                 : launcherHeader.pendingAction === "reboot" ? qsTr("Restart this computer?")
                 : qsTr("Power off this computer?")
             standardButtons: Dialog.Ok | Dialog.Cancel
+            background: ShellSurface {}
+            footer: DialogButtonBox {
+                background: null
+                delegate: ShellButton {}
+            }
             modal: true
             anchors.centerIn: parent
             onAccepted: launcherHeader.session.request(launcherHeader.pendingAction)

@@ -144,7 +144,7 @@ Kirigami.ScrollablePage {
             RowLayout {
                 Layout.fillWidth: true
                 Kirigami.Heading { level: 3; text: qsTr("Wi-Fi"); Layout.fillWidth: true }
-                Switch {
+                SettingsSwitch {
                     objectName: "networkWifiSwitch"
                     enabled: root.wifiAvailable
                     checked: root.wifiAvailable && root.wifiEnabled
@@ -168,7 +168,7 @@ Kirigami.ScrollablePage {
             Repeater {
                 objectName: "savedConnections"
                 model: root.connectionKeys
-                delegate: ItemDelegate {
+                delegate: ShellItemDelegate {
                     id: savedRow
                     required property string modelData
                     readonly property var row: root.connectionOf(modelData)
@@ -176,6 +176,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     onClicked: root.edit(modelData)
                     contentItem: RowLayout {
+                        z: 1 // The two child actions take priority over the row.
                         spacing: Kirigami.Units.smallSpacing
                         IconImage {
                             source: root.typeIcon(savedRow.row.type)
@@ -201,23 +202,22 @@ Kirigami.ScrollablePage {
                                     .filter(each => each !== "").join(" \u00B7 ")
                             }
                         }
-                        ToolButton {
+                        ShellToolButton {
                             objectName: "connectionToggle"
                             icon.source: savedRow.row.state === "connected"
                                 ? "qrc:/pane/icons/link_off.svg" : "qrc:/pane/icons/link.svg"
                             display: AbstractButton.IconOnly
                             text: savedRow.row.state === "connected" ? qsTr("Disconnect") : qsTr("Connect")
-                            ToolTip.visible: hovered
-                            ToolTip.text: text
+                            SettingsHint {}
                             onClicked: root.network.call(savedRow.row.state === "connected"
                                 ? "DeactivateConnection" : "ActivateConnection", [savedRow.row.uuid])
                         }
-                        ToolButton {
+                        ShellToolButton {
+                            objectName: "connectionEdit"
                             icon.source: "qrc:/pane/icons/edit.svg"
                             display: AbstractButton.IconOnly
                             text: qsTr("Edit")
-                            ToolTip.visible: hovered
-                            ToolTip.text: text
+                            SettingsHint {}
                             onClicked: root.edit(savedRow.row.uuid)
                         }
                     }
@@ -231,7 +231,7 @@ Kirigami.ScrollablePage {
                 Item {
                     implicitWidth: rescan.implicitWidth
                     implicitHeight: rescan.implicitHeight
-                    ToolButton {
+                    ShellToolButton {
                         id: rescan
                         objectName: "networkRescan"
                         anchors.fill: parent
@@ -239,8 +239,7 @@ Kirigami.ScrollablePage {
                         icon.source: "qrc:/pane/icons/refresh.svg"
                         display: AbstractButton.IconOnly
                         text: qsTr("Scan for networks")
-                        ToolTip.visible: hovered
-                        ToolTip.text: text
+                        SettingsHint {}
                         onClicked: root.network.call("RequestScan")
                     }
                     BusyIndicator {
@@ -256,7 +255,7 @@ Kirigami.ScrollablePage {
             Repeater {
                 objectName: "newNetworks"
                 model: root.wifiEnabled ? root.newNetworkKeys : []
-                delegate: ItemDelegate {
+                delegate: ShellItemDelegate {
                     id: newRow
                     required property string modelData
                     readonly property var row: root.networkOf(modelData)
@@ -264,6 +263,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     onClicked: root.add(row)
                     contentItem: RowLayout {
+                        z: 1
                         spacing: Kirigami.Units.smallSpacing
                         IconImage {
                             source: "qrc:/pane/icons/" + (newRow.row.strength >= 80 ? "signal_wifi_4_bar"
@@ -285,18 +285,18 @@ Kirigami.ScrollablePage {
                             elide: Text.ElideRight
                             text: newRow.row.ssid
                         }
-                        ToolButton {
+                        ShellToolButton {
+                            objectName: "newNetworkAdd"
                             icon.source: "qrc:/pane/icons/add.svg"
                             display: AbstractButton.IconOnly
                             text: qsTr("Add")
-                            ToolTip.visible: hovered
-                            ToolTip.text: text
+                            SettingsHint {}
                             onClicked: root.add(newRow.row)
                         }
                     }
                 }
             }
-            Button {
+            ShellButton {
                 objectName: "addHiddenNetwork"
                 visible: root.wifiAvailable
                 icon.source: "qrc:/pane/icons/add.svg"

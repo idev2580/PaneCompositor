@@ -26,6 +26,12 @@ InputSettingsClient::InputSettingsClient(QObject* parent) : QObject{parent} {
 		QStringLiteral("TapToClickChanged"), this, SLOT(onDaemonChanged()));
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
 		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("TouchpadNaturalScrollChanged"), this, SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
+		QStringLiteral("MouseNaturalScrollChanged"), this, SLOT(onDaemonChanged()));
+	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
+		QString::fromLatin1(objectPath), QString::fromLatin1(interfaceName),
 		QStringLiteral("VirtualKeyboardChanged"), this,
 		SLOT(onDaemonChanged()));
 	QDBusConnection::sessionBus().connect(QString::fromLatin1(serviceName),
@@ -50,6 +56,22 @@ void InputSettingsClient::refresh() {
 bool InputSettingsClient::setTapToClick(bool enabled) {
 	const QDBusReply<bool> reply =
 		iface_->call(QStringLiteral("SetTapToClick"), enabled);
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
+bool InputSettingsClient::setTouchpadNaturalScroll(bool enabled) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetTouchpadNaturalScroll"), enabled);
+	const bool ok = reply.isValid() && reply.value();
+	refresh();
+	return ok;
+}
+
+bool InputSettingsClient::setMouseNaturalScroll(bool enabled) {
+	const QDBusReply<bool> reply =
+		iface_->call(QStringLiteral("SetMouseNaturalScroll"), enabled);
 	const bool ok = reply.isValid() && reply.value();
 	refresh();
 	return ok;
@@ -112,6 +134,18 @@ bool InputSettingsClient::queryDaemon() {
 	if (tapToClick_ != tapToClick.value()) {
 		tapToClick_ = tapToClick.value();
 		emit tapToClickChanged();
+	}
+	const QDBusReply<bool> touchpadNaturalScroll =
+		iface_->call(QStringLiteral("GetTouchpadNaturalScroll"));
+	if (touchpadNaturalScroll.isValid() && touchpadNaturalScroll_ != touchpadNaturalScroll.value()) {
+		touchpadNaturalScroll_ = touchpadNaturalScroll.value();
+		emit touchpadNaturalScrollChanged();
+	}
+	const QDBusReply<bool> mouseNaturalScroll =
+		iface_->call(QStringLiteral("GetMouseNaturalScroll"));
+	if (mouseNaturalScroll.isValid() && mouseNaturalScroll_ != mouseNaturalScroll.value()) {
+		mouseNaturalScroll_ = mouseNaturalScroll.value();
+		emit mouseNaturalScrollChanged();
 	}
 	return true;
 }

@@ -91,10 +91,11 @@ Window {
                 model: oskWindow.fnActive ? oskWindow.row1Fn : oskWindow.row1Normal
                 delegate: KeyButton {
                     required property var modelData
+                    objectName: "code" + modelData.code
                     label: oskWindow.fnActive
                         ? modelData.label
                         : (oskWindow.shiftActive ? modelData.shifted : modelData.label)
-                    secondaryLabel: oskWindow.fnActive ? "" : modelData.shifted
+                    secondaryLabel: modelData.shifted ?? ""
                     accented: oskWindow.fnActive
                     onTriggered: oskWindow.send(modelData.code)
                 }
@@ -126,6 +127,7 @@ Window {
                 model: oskWindow.row2Keys
                 delegate: KeyButton {
                     required property var modelData
+                    objectName: "code" + modelData.code
                     label: oskWindow.shiftActive ? modelData.shifted : modelData.label
                     onTriggered: oskWindow.send(modelData.code)
                 }
@@ -150,6 +152,7 @@ Window {
                 model: oskWindow.row3Keys
                 delegate: KeyButton {
                     required property var modelData
+                    objectName: "code" + modelData.code
                     label: oskWindow.shiftActive ? modelData.shifted : modelData.label
                     onTriggered: oskWindow.send(modelData.code)
                 }
@@ -181,6 +184,7 @@ Window {
                 model: oskWindow.row4Keys
                 delegate: KeyButton {
                     required property var modelData
+                    objectName: "code" + modelData.code
                     label: oskWindow.shiftActive ? modelData.shifted : modelData.label
                     onTriggered: oskWindow.send(modelData.code)
                 }
@@ -203,7 +207,7 @@ Window {
             }
         }
 
-        // Row 5: Fn + Ctrl + Meta + Alt + 한/영 + Space + Left + Down + Right
+        // Row 5: Fn + Ctrl + Meta + Alt + Space + 한/영 + Left + Down + Right
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -242,17 +246,17 @@ Window {
                 onTriggered: oskWindow.altActive = !oskWindow.altActive
             }
             KeyButton {
+                objectName: "keySpace"
+                label: qsTr("Space")
+                weight: 5.0
+                onTriggered: oskWindow.send(57)
+            }
+            KeyButton {
                 objectName: "keyHangeul"
                 label: qsTr("한/영")
                 weight: 1.3
                 accented: true
                 onTriggered: oskWindow.send(122)
-            }
-            KeyButton {
-                objectName: "keySpace"
-                label: qsTr("Space")
-                weight: 5.0
-                onTriggered: oskWindow.send(57)
             }
             KeyButton {
                 objectName: "keyLeft"

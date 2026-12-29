@@ -71,6 +71,7 @@ public:
 	void close() override;
 	void setActive(bool active) override;
 	void refreshLayout() override;
+	void refreshColors() override;
 	void setPosition(int x, int y) override;
 	void maximize(wlr_output* output) override;
 	void setMaximized(bool maximized) override;

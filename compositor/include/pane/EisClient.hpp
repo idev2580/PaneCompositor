@@ -71,7 +71,6 @@ private:
 	bool pendingModifiersSync_{};
 	std::set<std::uint32_t> pressedButtons_;
 	std::set<std::uint32_t> pressedKeys_;
-	std::set<std::uint32_t> activeTouches_;
 };
 
 } // namespace pane

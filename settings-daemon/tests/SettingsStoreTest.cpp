@@ -181,6 +181,8 @@ void SettingsStoreTest::inputConfigRoundTrip() {
 	SettingsStore store{path};
 	store.updateInputConfig(QVariantMap{
 		{QStringLiteral("tap_to_click"), false},
+		{QStringLiteral("touchpad_natural_scroll"), true},
+		{QStringLiteral("mouse_natural_scroll"), false},
 		{QStringLiteral("virtual_keyboard"),
 			QStringLiteral("/usr/share/applications/org.fcitx.Fcitx5.desktop")},
 		{QStringLiteral("osk_mode"), QStringLiteral("pinned")},
@@ -194,6 +196,8 @@ void SettingsStoreTest::inputConfigRoundTrip() {
 
 	SettingsStore reloaded{path};
 	QVERIFY(reloaded.load());
+	QCOMPARE(reloaded.inputConfig().value(QStringLiteral("touchpad_natural_scroll")), QVariant{true});
+	QCOMPARE(reloaded.inputConfig().value(QStringLiteral("mouse_natural_scroll")), QVariant{false});
 	QCOMPARE(reloaded.inputConfig()
 				 .value(QStringLiteral("tap_to_click"), true)
 				 .toBool(),

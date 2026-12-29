@@ -106,7 +106,7 @@ Item {
             color: "transparent"
             border.color: Theme.accentText
             border.width: 3
-            radius: 3
+            radius: Theme.controlRadius
         }
     }
     Loader {
@@ -119,6 +119,7 @@ Item {
         rotation: 3
         opacity: 0.9
         sourceComponent: AppTile {
+            dragPreview: true
             app: favorites.dragApp || ({appId: "", name: "", iconName: "", iconSource: ""})
             applications: favorites.applications
             windows: favorites.windows
@@ -143,6 +144,10 @@ Item {
         visible: favorites.applications.favorites.length === 0
         Label { text: qsTr("Your favorite apps, within reach"); font.pixelSize: 22; Layout.alignment: Qt.AlignHCenter }
         Label { text: qsTr("Right-click or hold an app in All apps to add it here."); wrapMode: Text.Wrap; Layout.maximumWidth: favorites.width * 0.85 }
-        Button { text: qsTr("Browse all apps"); Layout.alignment: Qt.AlignHCenter; onClicked: favorites.browseRequested() }
+        ShellButton {
+            text: qsTr("Browse all apps")
+            Layout.alignment: Qt.AlignHCenter
+            onClicked: favorites.browseRequested()
+        }
     }
 }

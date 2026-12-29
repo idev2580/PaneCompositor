@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import QtQuick
 import QtQuick.Controls
+import Pane.Input 1.0
 import "KeyLayout.js" as KeyLayout
 
 Column {
@@ -21,16 +22,20 @@ Column {
     component Key: AbstractButton {
         id: button
         focusPolicy: Qt.NoFocus
+        down: pressed || area.pressed
+        ClickArea { id: area; anchors.fill: parent; target: button }
         implicitWidth: (pad.width - 60) / 13
         implicitHeight: 46
         background: Rectangle {
             radius: 8
-            color: button.down ? "#357fa6" : "#24465f"
+            color: button.down ? Theme.surfacePressed : button.hovered ? Theme.surfaceHover : Theme.surface
+            border.width: 1
+            border.color: Theme.tileBorder
         }
         contentItem: Text {
             text: button.text
             textFormat: Text.PlainText
-            color: "white"
+            color: Theme.text
             font.pixelSize: 19
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -84,8 +89,11 @@ Column {
             width: parent.unit * 1.8
             height: 46
             iconSource: Qt.resolvedUrl("icons/go-next.svg")
-            fill: "#b0e1ff"
-            fillDown: "#d8ebfa"
+            iconColor: Theme.textOnAccent
+            fill: Theme.accent
+            fillHover: Theme.accentHover
+            fillDown: Theme.accentPressed
+            borderWidth: 0
             onClicked: pad.submit()
         }
     }

@@ -1,0 +1,269 @@
+{
+  "version": 2,
+  "locale": "C",
+  "defaults": {
+    "visible": true,
+    "enabled": true,
+    "hovered": true,
+    "pressed": false,
+    "hoverMs": 400,
+    "hintWhen": true,
+    "staleHintVisible": false,
+    "clickHidden": false,
+    "disabledActionCount": 0,
+    "unlistedHint": null
+  },
+  "transitions": [
+    {"from": "sharing.active", "set": {"portalStatus.activeCount": 0}, "visible": false, "hintWhen": false},
+    {"from": "sharing.active", "set": {"portalStatus": null}, "visible": false, "hintWhen": false},
+    {"from": "activity.compact", "set": {"portrait": false}, "visible": false, "hintWhen": false},
+    {"from": "taskbar.single", "set": {"portrait": true}, "visible": false, "hintWhen": false},
+    {"from": "tray.normal", "set": {"limit": 0}, "visible": false, "hintWhen": false},
+    {"from": "tray.normal", "set": {"count": 0}, "visible": false, "hintWhen": false},
+    {"from": "wifi.scan", "set": {"network.scanning": true}, "visible": false, "hintWhen": false},
+    {"from": "wifi.scan", "set": {"network.enabled": false}, "visible": false, "hintWhen": false},
+    {"from": "wifi.setup", "set": {"setupSsid": ""}, "visible": false, "hintWhen": false},
+    {"from": "wifi.setup", "set": {"modelData.known": true}, "visible": false, "hintWhen": false},
+    {"from": "wifi.details", "set": {"modelData.known": false}, "visible": false, "hintWhen": false},
+    {"from": "wifi.row.hide", "set": {"passwordSsid": ""}, "visible": false, "hintWhen": false},
+    {"from": "wifi.top.hide", "set": {"passwordSsid": ""}, "visible": false, "hintWhen": false},
+    {"from": "settings.back", "set": {"showBack": false}, "visible": false, "hintWhen": false},
+    {"from": "network.connect", "set": {"editing": true}, "visible": false, "hintWhen": false},
+    {"from": "network.edit", "set": {"editing": true}, "visible": false, "hintWhen": false},
+    {"from": "network.scan", "set": {"scanning": true}, "visible": false, "hintWhen": false},
+    {"from": "network.scan", "set": {"wifiEnabled": false}, "visible": false, "hintWhen": false},
+    {"from": "network.add", "set": {"wifiEnabled": false}, "visible": false, "hintWhen": false},
+    {"from": "connection.hide", "set": {"form.security": "none"}, "visible": false, "hintWhen": false},
+    {"from": "adapter.rename", "set": {"available": false}, "visible": false, "hintWhen": false},
+    {"from": "device.disconnect", "set": {"powered": false}, "visible": false, "hintWhen": false},
+    {"from": "device.details", "set": {"powered": false}, "visible": false, "hintWhen": false},
+    {"from": "device.rename", "set": {"openAddress": ""}, "visible": false, "hintWhen": false},
+    {"from": "shortcut.cancel", "set": {"shortcutClient.capturing": false}, "visible": false, "hintWhen": false},
+    {"from": "shortcut.cancel", "set": {"captureTarget": "window.focus_next"}, "visible": false, "hintWhen": false}
+  ],
+  "targets": [
+    {
+      "source": "shell/ui/TopBar.qml", "key": "launcherButton",
+      "cases": [
+        {"id": "apps.compact", "when": {"compactPortraitLeft": true}, "text": "Apps"},
+        {"id": "apps.full", "from": "apps.compact", "when": {"compactPortraitLeft": false}, "text": "Apps", "hintWhen": false}
+      ]
+    },
+    {
+      "source": "shell/ui/TopBar.qml", "key": "portalStatusButton",
+      "cases": [
+        {"id": "sharing.active", "when": {"portalStatus.activeCount": 1}, "text": "Click to manage or stop active sharing"}
+      ]
+    },
+    {
+      "source": "shell/ui/Taskbar.qml", "key": "activeAppsButton",
+      "cases": [
+        {"id": "activity.compact", "when": {"portrait": true, "compact": true}, "text": "Activity"},
+        {"id": "activity.full", "from": "activity.compact", "when": {"portrait": true, "compact": false}, "text": "Activity", "hintWhen": false}
+      ]
+    },
+    {
+      "source": "shell/ui/Taskbar.qml", "key": "taskbarApp-{appId}",
+      "restored": true, "format": "{app.name} · {group.windows.length}",
+      "cases": [
+        {"id": "taskbar.pinned", "when": {"portrait": false, "appId": "A", "app.name": "Editor", "pinned": true, "group.windows.length": 0}, "text": "Editor · 0"},
+        {"id": "taskbar.single", "when": {"portrait": false, "appId": "A", "app.name": "Editor", "group.windows.length": 1}, "text": "Editor · 1"},
+        {"id": "taskbar.group", "when": {"portrait": false, "appId": "B", "app.name": "Files", "group.windows.length": 2}, "text": "Files · 2"},
+        {"id": "taskbar.long", "when": {"portrait": false, "appId": "C", "app.name": "Editor for a very long application name spanning multiple lines on a narrow screen", "group.windows.length": 12}, "text": "Editor for a very long application name spanning multiple lines on a narrow screen · 12"}
+      ]
+    },
+    {
+      "source": "shell/ui/TrayStrip.qml", "key": "trayButton", "format": "{modelData.title}",
+      "container": "trayStrip",
+      "cases": [
+        {"id": "tray.normal", "modelCases": ["tray.normal", "tray.menu"], "modelIndex": 0, "when": {"limit": 72, "modelData.title": "Sync", "modelData.menuOnly": false}, "text": "Sync"},
+        {"id": "tray.menu", "modelCases": ["tray.normal", "tray.menu"], "modelIndex": 1, "when": {"limit": 72, "modelData.title": "Volume", "modelData.menuOnly": true, "modelData.hasMenu": true}, "text": "Volume"},
+        {"id": "tray.long", "modelCases": ["tray.long"], "modelIndex": 0, "when": {"limit": 36, "modelData.title": "백업 — Synchronizing documents and photographs from the desktop to a remote folder (42 files remaining)"}, "text": "백업 — Synchronizing documents and photographs from the desktop to a remote folder (42 files remaining)"},
+        {"id": "tray.fallback", "modelCases": ["tray.fallback"], "modelIndex": 0, "when": {"limit": 36, "Title": "", "Id": "Backup", "modelData.title": "Backup"}, "text": "Backup"}
+      ]
+    },
+    {
+      "source": "shell/ui/AppTile.qml", "key": "favoriteTile-{appId}", "format": "{app.name}",
+      "usage": "shell/ui/FavoritesView.qml", "type": "FavoriteTile", "container": "favoritePages",
+      "cases": [
+        {"id": "launcher.grid", "when": {"appId": "files", "listMode": false, "dragPreview": false, "app.name": "Files"}, "text": "Files"}
+      ]
+    },
+    {
+      "source": "shell/ui/AppTile.qml", "key": "applicationButton", "format": "{app.name}",
+      "usage": "shell/ui/AllAppsView.qml", "type": "AppListEntry", "container": "applicationsList",
+      "cases": [
+        {"id": "launcher.list", "when": {"appId": "editor", "listMode": true, "dragPreview": false, "app.name": "Editor"}, "text": "Editor"}
+      ]
+    },
+    {
+      "source": "shell/ui/AppTile.qml", "key": "applicationButton", "format": "{app.name}",
+      "usage": "shell/ui/FavoritesView.qml", "type": "AppTile", "container": "favoritesView",
+      "cases": [
+        {"id": "launcher.preview", "from": "launcher.grid", "when": {"dragApp.appId": "files", "listMode": false, "dragPreview": true, "app.name": "Files"}, "enabled": false, "hintWhen": false, "text": "Files"}
+      ]
+    },
+    {
+      "source": "shell/ui/ConnectivityTile.qml", "key": "{key}PageButton", "format": "{pageTitle}",
+      "cases": [
+        {"id": "tile.wifi", "when": {"key": "wifi", "network.available": true, "pageTitle": "Wi-Fi networks"}, "text": "Wi-Fi networks"},
+        {"id": "tile.bluetooth", "when": {"key": "bluetooth", "bluetooth.available": true, "pageTitle": "Bluetooth devices"}, "text": "Bluetooth devices"},
+        {"id": "tile.osk", "when": {"key": "osk", "osk.available": true, "pageTitle": "On-screen keyboard"}, "text": "On-screen keyboard"},
+        {"id": "tile.wifi.disabled", "from": "tile.wifi", "when": {"key": "wifi", "network.available": false, "pageTitle": "Wi-Fi networks"}, "enabled": false, "hintWhen": true, "text": "Wi-Fi networks"},
+        {"id": "tile.bluetooth.disabled", "from": "tile.bluetooth", "when": {"key": "bluetooth", "bluetooth.available": false, "pageTitle": "Bluetooth devices"}, "enabled": false, "hintWhen": true, "text": "Bluetooth devices"},
+        {"id": "tile.osk.disabled", "from": "tile.osk", "when": {"key": "osk", "osk.available": false, "pageTitle": "On-screen keyboard"}, "enabled": false, "hintWhen": true, "text": "On-screen keyboard"}
+      ]
+    },
+    {
+      "source": "shell/ui/BluetoothPage.qml", "key": "bluetoothBackButton",
+      "cases": [{"id": "bluetooth.back", "when": {}, "text": "Back"}]
+    },
+    {
+      "source": "shell/ui/OskPage.qml", "key": "oskBackButton",
+      "cases": [{"id": "osk.back", "when": {}, "text": "Back"}]
+    },
+    {
+      "source": "shell/ui/NotificationList.qml", "key": "clearNotifications",
+      "cases": [
+        {"id": "notifications.clear", "when": {"notifications.count": 2}, "text": "Clear All"},
+        {"id": "notifications.empty", "from": "notifications.clear", "when": {"notifications.count": 0}, "enabled": false, "hintWhen": true, "text": "Clear All"}
+      ]
+    },
+    {
+      "source": "shell/ui/NotificationList.qml", "key": "dismissNotification",
+      "cases": [{"id": "notifications.dismiss", "from": "notifications.clear", "when": {"notifications.count": 1}, "hintWhen": false, "text": null}]
+    },
+    {
+      "source": "shell/ui/WifiPage.qml", "key": "wifiBackButton",
+      "cases": [{"id": "wifi.back", "when": {}, "text": "Back"}]
+    },
+    {
+      "source": "shell/ui/WifiPage.qml", "key": "wifiRefreshButton",
+      "cases": [{"id": "wifi.scan", "when": {"network.enabled": true, "network.scanning": false}, "text": "Scan for networks"}]
+    },
+    {
+      "source": "shell/ui/WifiPage.qml", "key": "networkSetup",
+      "cases": [{"id": "wifi.setup", "when": {"setupSsid": "Guest", "modelData.ssid": "Guest", "modelData.known": false}, "text": "Set up in Settings"}]
+    },
+    {
+      "source": "shell/ui/WifiPage.qml", "key": "networkMore",
+      "cases": [{"id": "wifi.details", "when": {"modelData.known": true}, "text": "Details"}]
+    },
+    {
+      "source": "shell/ui/WifiPasswordBox.qml", "key": "wifiPasswordReveal",
+      "usage": "shell/ui/WifiPage.qml", "container": "wifiPassword", "match": {"ssid": "Guest"},
+      "cases": [
+        {"id": "wifi.row.show", "when": {"passwordSsid": "Guest", "modelData.ssid": "Guest", "checked": false}, "text": "Show password"},
+        {"id": "wifi.row.hide", "when": {"passwordSsid": "Guest", "modelData.ssid": "Guest", "checked": true}, "text": "Hide password"}
+      ]
+    },
+    {
+      "source": "shell/ui/WifiPasswordBox.qml", "key": "wifiPasswordReveal",
+      "usage": "shell/ui/WifiPage.qml", "container": "wifiPasswordTop", "match": {"ssid": "Guest"},
+      "cases": [
+        {"id": "wifi.top.show", "when": {"passwordSsid": "Guest", "passwordSsidListed": false, "checked": false}, "text": "Show password"},
+        {"id": "wifi.top.hide", "when": {"passwordSsid": "Guest", "passwordSsidListed": false, "checked": true}, "text": "Hide password"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/DetailTitle.qml", "key": "backButton",
+      "cases": [
+        {"id": "settings.back", "when": {"page": "InputsDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.bluetooth.back", "when": {"page": "BluetoothDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.brightness.back", "when": {"page": "BrightnessDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.defaults.back", "when": {"page": "DefaultApplicationsDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.display.back", "when": {"page": "DisplayDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.lock.back", "when": {"page": "LockDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.network.back", "when": {"page": "NetworkDetail", "showBack": true, "editing": false}, "text": "Back"},
+        {"id": "settings.editor.back", "when": {"page": "NetworkDetail", "showBack": false, "editing": true}, "text": "Back"},
+        {"id": "settings.power.back", "when": {"page": "PowerDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.shell.back", "when": {"page": "ShellDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.shortcuts.back", "when": {"page": "ShortcutsDetail", "showBack": true}, "text": "Back"},
+        {"id": "settings.sound.back", "when": {"page": "SoundDetail", "showBack": true}, "text": "Back"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/NetworkDetail.qml", "key": "connectionToggle",
+      "cases": [
+        {"id": "network.disconnect", "when": {"editing": false, "savedRow.row.state": "connected"}, "text": "Disconnect"},
+        {"id": "network.connect", "when": {"editing": false, "savedRow.row.state": "disconnected"}, "text": "Connect"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/NetworkDetail.qml", "key": "savedRow.edit", "fixture": true,
+      "cases": [{"id": "network.edit", "when": {"editing": false, "connectionKeys.length": 1}, "text": "Edit"}]
+    },
+    {
+      "source": "settings-application/ui/NetworkDetail.qml", "key": "networkRescan",
+      "cases": [{"id": "network.scan", "when": {"editing": false, "wifiEnabled": true, "scanning": false}, "text": "Scan for networks"}]
+    },
+    {
+      "source": "settings-application/ui/NetworkDetail.qml", "key": "newRow.add", "fixture": true,
+      "cases": [{"id": "network.add", "when": {"editing": false, "wifiEnabled": true, "newNetworkKeys.length": 1}, "text": "Add"}]
+    },
+    {
+      "source": "settings-application/ui/ConnectionEditor.qml", "key": "connectionPasswordReveal",
+      "cases": [
+        {"id": "connection.show", "when": {"isWifi": true, "form.security": "psk", "checked": false}, "text": "Show password"},
+        {"id": "connection.hide", "when": {"isWifi": true, "form.security": "psk", "checked": true}, "text": "Hide password"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/BluetoothDetail.qml", "key": "bluetoothAdapterRename",
+      "cases": [
+        {"id": "adapter.rename", "when": {"available": true, "powered": true, "adapterName": "PC", "adapterField.text": "Laptop"}, "text": "Rename"},
+        {"id": "adapter.blank", "from": "adapter.rename", "when": {"available": true, "powered": true, "adapterName": "PC", "adapterField.text": " "}, "enabled": false, "hintWhen": true, "text": "Rename"},
+        {"id": "adapter.unchanged", "from": "adapter.rename", "when": {"available": true, "powered": true, "adapterName": "PC", "adapterField.text": "PC"}, "enabled": false, "hintWhen": true, "text": "Rename"},
+        {"id": "adapter.off", "from": "adapter.rename", "when": {"available": true, "powered": false, "adapterName": "PC", "adapterField.text": "Laptop"}, "enabled": false, "hintWhen": true, "text": "Rename"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/BluetoothDetail.qml", "key": "deviceConnect",
+      "cases": [
+        {"id": "device.pair", "when": {"powered": true, "device.paired": false, "device.connected": false}, "text": "Pair"},
+        {"id": "device.connect", "when": {"powered": true, "device.paired": true, "device.connected": false}, "text": "Connect"},
+        {"id": "device.disconnect", "when": {"powered": true, "device.paired": true, "device.connected": true}, "text": "Disconnect"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/BluetoothDetail.qml", "key": "deviceMore",
+      "cases": [{"id": "device.details", "when": {"powered": true, "deviceKeys.length": 1}, "text": "Details"}]
+    },
+    {
+      "source": "settings-application/ui/BluetoothDetail.qml", "key": "deviceRename",
+      "cases": [
+        {"id": "device.rename", "when": {"powered": true, "openAddress": "00:11:22:33:44:55", "openDevice.name": "Keys", "nameField.text": "Keyboard"}, "text": "Rename"},
+        {"id": "device.unchanged", "from": "device.rename", "when": {"powered": true, "openAddress": "00:11:22:33:44:55", "openDevice.name": "Keys", "nameField.text": "Keys"}, "enabled": false, "hintWhen": true, "text": "Rename"},
+        {"id": "device.blank", "from": "device.rename", "when": {"powered": true, "openAddress": "00:11:22:33:44:55", "openDevice.name": "Keys", "nameField.text": " "}, "enabled": false, "hintWhen": true, "text": "Rename"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/InputsDetail.qml", "key": "removeKeyRemap-{from}",
+      "cases": [
+        {"id": "input.remove", "when": {"inputClient.available": true, "from": "RALT"}, "text": "Remove remapping"},
+        {"id": "input.unavailable", "from": "input.remove", "when": {"inputClient.available": false, "from": "RALT"}, "enabled": false, "hintWhen": true, "text": "Remove remapping"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/ShortcutsDetail.qml", "key": "addKey-{id}",
+      "cases": [
+        {"id": "shortcut.add", "when": {"id": "session.quit", "shortcutClient.available": true, "shortcutClient.capturing": false}, "text": "Add key"},
+        {"id": "shortcut.busy", "from": "shortcut.add", "when": {"id": "session.quit", "shortcutClient.available": true, "shortcutClient.capturing": true}, "enabled": false, "hintWhen": true, "text": "Add key"},
+        {"id": "shortcut.unavailable", "from": "shortcut.add", "when": {"id": "session.quit", "shortcutClient.available": false, "shortcutClient.capturing": false}, "enabled": false, "hintWhen": true, "text": "Add key"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/ShortcutsDetail.qml", "key": "resetKeys-{id}",
+      "cases": [
+        {"id": "shortcut.reset", "when": {"id": "session.quit", "shortcutClient.available": true, "shortcutClient.capturing": false, "sameKeys": false}, "text": "Reset to default"},
+        {"id": "shortcut.default", "from": "shortcut.reset", "when": {"id": "session.quit", "shortcutClient.available": true, "shortcutClient.capturing": false, "sameKeys": true}, "enabled": false, "hintWhen": true, "text": "Reset to default"},
+        {"id": "shortcut.reset.busy", "from": "shortcut.reset", "when": {"id": "session.quit", "shortcutClient.available": true, "shortcutClient.capturing": true, "sameKeys": false}, "enabled": false, "hintWhen": true, "text": "Reset to default"},
+        {"id": "shortcut.reset.unavailable", "from": "shortcut.reset", "when": {"id": "session.quit", "shortcutClient.available": false, "shortcutClient.capturing": false, "sameKeys": false}, "enabled": false, "hintWhen": true, "text": "Reset to default"}
+      ]
+    },
+    {
+      "source": "settings-application/ui/ShortcutsDetail.qml", "key": "cancelCapture-{id}",
+      "cases": [{"id": "shortcut.cancel", "when": {"id": "session.quit", "shortcutClient.capturing": true, "captureTarget": "session.quit"}, "text": "Cancel"}]
+    }
+  ]
+}

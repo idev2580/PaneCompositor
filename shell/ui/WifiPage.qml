@@ -70,13 +70,13 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        ToolButton {
+        ShellToolButton {
+            filled: true
             objectName: "wifiBackButton"
             icon.source: "qrc:/pane/icons/arrow_back.svg"
             display: AbstractButton.IconOnly
             text: qsTr("Back")
-            ToolTip.visible: hovered
-            ToolTip.text: text
+            ShellToolTip {}
             onClicked: wifiPage.backRequested()
         }
         Label { text: qsTr("Wi-Fi"); font.bold: true; Layout.fillWidth: true }
@@ -85,7 +85,8 @@ ColumnLayout {
             implicitWidth: refreshButton.implicitWidth
             implicitHeight: refreshButton.implicitHeight
             visible: wifiPage.network.enabled
-            ToolButton {
+            ShellToolButton {
+                filled: true
                 id: refreshButton
                 objectName: "wifiRefreshButton"
                 anchors.fill: parent
@@ -93,8 +94,7 @@ ColumnLayout {
                 icon.source: "qrc:/pane/icons/refresh.svg"
                 display: AbstractButton.IconOnly
                 text: qsTr("Scan for networks")
-                ToolTip.visible: hovered
-                ToolTip.text: text
+                ShellToolTip {}
                 onClicked: wifiPage.network.scan()
             }
             BusyIndicator {
@@ -106,7 +106,7 @@ ColumnLayout {
                 running: visible
             }
         }
-        Switch {
+        ShellSwitch {
             objectName: "wifiPageSwitch"
             // Shows the daemon's state only, like the main page toggle (D31).
             checked: wifiPage.network.available && wifiPage.network.enabled
@@ -166,11 +166,12 @@ ColumnLayout {
                     wifiPage.network.connectTo(modelData.ssid, "")
                 }
             }
-            ItemDelegate {
+            ShellItemDelegate {
                 id: rowButton
                 Layout.fillWidth: true
                 onClicked: networkRow.clicked()
                 contentItem: RowLayout {
+                    z: 1 // Nested actions are above the row input area.
                     spacing: 8
                     IconImage {
                         objectName: "networkStrength"
@@ -221,17 +222,18 @@ ColumnLayout {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
                     }
-                    ToolButton {
+                    ShellToolButton {
+                        filled: true
                         objectName: "networkSetup"
                         visible: wifiPage.setupSsid === networkRow.modelData.ssid && !networkRow.modelData.known
                         icon.source: "qrc:/pane/icons/settings.svg"
                         display: AbstractButton.IconOnly
                         text: qsTr("Set up in Settings")
-                        ToolTip.visible: hovered
-                        ToolTip.text: text
+                        ShellToolTip {}
                         onClicked: wifiPage.openSettings("", networkRow.modelData.ssid)
                     }
-                    ToolButton {
+                    ShellToolButton {
+                        filled: true
                         objectName: "networkMore"
                         // Details and Forget for saved networks.
                         visible: networkRow.modelData.known
@@ -240,8 +242,7 @@ ColumnLayout {
                         icon.source: "qrc:/pane/icons/settings.svg"
                         display: AbstractButton.IconOnly
                         text: qsTr("Details")
-                        ToolTip.visible: hovered
-                        ToolTip.text: text
+                        ShellToolTip {}
                         onToggled: wifiPage.expandedSsid = checked ? networkRow.modelData.ssid : ""
                     }
                 }
@@ -264,7 +265,7 @@ ColumnLayout {
             }
         }
     }
-    Button {
+    ShellButton {
         objectName: "hiddenNetworkButton"
         visible: !hiddenForm.visible
         enabled: wifiPage.network.enabled

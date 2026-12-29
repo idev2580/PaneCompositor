@@ -21,6 +21,13 @@ class Server;
 class Touch final {
 public:
 	static std::unique_ptr<Touch> create(Server& server, wlr_input_device* device);
+	// One logical device per remote session. Coordinates already use the
+	// output layout, so there is no physical device or cursor listener.
+	static std::unique_ptr<Touch> createRemote(Server& server);
+	void down(std::int32_t id, double lx, double ly, std::uint32_t timeMs);
+	void motion(std::int32_t id, double lx, double ly, std::uint32_t timeMs);
+	void up(std::int32_t id, std::uint32_t timeMs);
+	void cancel(std::int32_t id);
 	~Touch();
 	Touch(const Touch&) = delete;
 	Touch& operator=(const Touch&) = delete;
@@ -30,14 +37,14 @@ public:
 	}
 	// Cancels every contact of this device for its clients and forgets
 	// it, so later motion/up events of those contacts are dropped.
-	// Cancels every contact of this device (the session is locking).
 	void cancelAll();
 
 private:
 	Touch(Server& server, wlr_input_device* device) noexcept;
 	void cancelPoints();
 	void cancelTitleBarPoints() noexcept;
-	bool beginTitleBarPoint(std::int32_t touchId, double lx, double ly);
+	bool beginTitleBarPoint(std::int32_t touchId, double lx, double ly,
+		std::uint32_t timeMs);
 	[[nodiscard]] bool isOwnEvent(const void* touch) const noexcept;
 	static void handleDown(wl_listener* listener, void* data);
 	static void handleMotion(wl_listener* listener, void* data);

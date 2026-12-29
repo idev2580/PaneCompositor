@@ -60,6 +60,16 @@ QtObject {
     readonly property var current: schemes[(dark ? "dark-" : "light-") + (mainColor === "blue" ? "blue" : "purple")]
     readonly property var surfaceSource: neutralSurfaces ? neutralSurfacePalettes[dark ? "dark" : "light"] : current
 
+    readonly property int panelRadius: 12
+    readonly property int controlRadius: 8
+    readonly property int panelPadding: 16
+    readonly property int menuPadding: 12
+    readonly property int menuRowHeight: 38
+
+    function buttonColor(pressed: bool, hovered: bool): color {
+        return pressed ? surfacePressed : hovered ? surfaceHover : "transparent"
+    }
+
     // Bar and opaque surface background.
     readonly property color background: surfaceSource.background
     // Floating panels (control panel, window list) are translucent over the

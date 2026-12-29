@@ -56,7 +56,7 @@ ColumnLayout {
     }
     RowLayout {
         Layout.alignment: Qt.AlignRight
-        Button {
+        ShellButton {
             objectName: "networkDisconnect"
             visible: detailsBox.row.active
             icon.source: "qrc:/pane/icons/link_off.svg"
@@ -66,7 +66,7 @@ ColumnLayout {
                 detailsBox.page.expandedSsid = ""
             }
         }
-        Button {
+        ShellButton {
             objectName: "networkForget"
             icon.source: "qrc:/pane/icons/delete.svg"
             text: qsTr("Forget")
@@ -75,7 +75,7 @@ ColumnLayout {
                 detailsBox.page.expandedSsid = ""
             }
         }
-        Button {
+        ShellButton {
             objectName: "networkSettings"
             icon.source: "qrc:/pane/icons/edit.svg"
             text: qsTr("Edit")

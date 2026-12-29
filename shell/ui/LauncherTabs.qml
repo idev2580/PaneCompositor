@@ -13,7 +13,7 @@ Row {
     ButtonGroup { id: selection }
     Repeater {
         model: [qsTr("Favorites"), qsTr("All apps")]
-        Button {
+        ShellButton {
             id: chip
             required property string modelData
             required property int index
@@ -27,12 +27,7 @@ Row {
             topPadding: 10
             bottomPadding: 10
             palette.buttonText: checked ? Theme.textOnAccent : Theme.text
-            background: Rectangle {
-                radius: height / 2
-                color: chip.checked ? Theme.accent : chip.hovered ? Theme.surfaceHover : Theme.surface
-                border.color: chip.visualFocus ? Theme.focusRing : Theme.tileBorder
-                border.width: chip.visualFocus ? 2 : 1
-            }
+            background: ShellButtonBackground { control: chip; implicitHeight: 0 }
             onClicked: tabs.tabSelected(index)
         }
     }

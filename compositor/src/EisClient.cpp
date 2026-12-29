@@ -119,6 +119,10 @@ void EisClient::destroyDevice(eis_device*& device) {
 	if (!device) {
 		return;
 	}
+	if (device == touch_) {
+		bridge_.cancelTouches(sessionId_);
+		pendingTouchFrame_ = false;
+	}
 	eis_device_remove(device);
 	eis_device_unref(device);
 	device = nullptr;
@@ -320,7 +324,7 @@ void EisClient::handleDeviceClosed(eis_device* device) {
 }
 
 void EisClient::handleEvent(eis_event* event) {
-	const std::uint32_t timeMsec = eventTimeMsec(event);
+	// Device lifecycle events have no timestamp. Read it only for input.
 	switch (eis_event_get_type(event)) {
 	case EIS_EVENT_DEVICE_START_EMULATING:
 		break;
@@ -330,7 +334,7 @@ void EisClient::handleEvent(eis_event* event) {
 	case EIS_EVENT_POINTER_MOTION:
 		if ((allowedDevices_ & RemoteDeviceType::Pointer) != 0U) {
 			bridge_.pointerMotion(eis_event_pointer_get_dx(event),
-				eis_event_pointer_get_dy(event), timeMsec);
+				eis_event_pointer_get_dy(event), eventTimeMsec(event));
 			pendingPointerFrame_ = true;
 		}
 		break;
@@ -338,7 +342,7 @@ void EisClient::handleEvent(eis_event* event) {
 		if ((allowedDevices_ & RemoteDeviceType::Pointer) != 0U) {
 			bridge_.pointerMotionAbsolute(
 				eis_event_pointer_get_absolute_x(event) + pointerOrigin_.x,
-				eis_event_pointer_get_absolute_y(event) + pointerOrigin_.y, timeMsec);
+				eis_event_pointer_get_absolute_y(event) + pointerOrigin_.y, eventTimeMsec(event));
 			pendingPointerFrame_ = true;
 		}
 		break;
@@ -351,14 +355,14 @@ void EisClient::handleEvent(eis_event* event) {
 			} else {
 				pressedButtons_.erase(button);
 			}
-			bridge_.pointerButton(button, pressed, timeMsec);
+			bridge_.pointerButton(button, pressed, eventTimeMsec(event));
 			pendingPointerFrame_ = true;
 		}
 		break;
 	case EIS_EVENT_SCROLL_DELTA:
 		if ((allowedDevices_ & RemoteDeviceType::Pointer) != 0U) {
 			bridge_.pointerAxis(eis_event_scroll_get_dx(event),
-				eis_event_scroll_get_dy(event), 0, 0, timeMsec);
+				eis_event_scroll_get_dy(event), 0, 0, eventTimeMsec(event));
 			pendingPointerFrame_ = true;
 		}
 		break;
@@ -368,7 +372,7 @@ void EisClient::handleEvent(eis_event* event) {
 			const std::int32_t dy = eis_event_scroll_get_discrete_dy(event);
 			// libei discrete values are in multiples of 120 per wheel detent.
 			bridge_.pointerAxis(static_cast<double>(dx) * 15.0 / 120.0,
-				static_cast<double>(dy) * 15.0 / 120.0, dx, dy, timeMsec);
+				static_cast<double>(dy) * 15.0 / 120.0, dx, dy, eventTimeMsec(event));
 			pendingPointerFrame_ = true;
 		}
 		break;
@@ -381,41 +385,39 @@ void EisClient::handleEvent(eis_event* event) {
 			} else {
 				pressedKeys_.erase(key);
 			}
-			bridge_.keyboardKey(key, pressed, timeMsec);
+			bridge_.keyboardKey(key, pressed, eventTimeMsec(event));
 			pendingModifiersSync_ = true;
 		}
 		break;
 	case EIS_EVENT_TEXT_KEYSYM:
 		if ((allowedDevices_ & RemoteDeviceType::Keyboard) != 0U) {
 			bridge_.keyboardKeysym(eis_event_text_get_keysym(event),
-				eis_event_text_get_keysym_is_press(event), timeMsec);
+				eis_event_text_get_keysym_is_press(event), eventTimeMsec(event));
 			pendingModifiersSync_ = true;
 		}
 		break;
 	case EIS_EVENT_TOUCH_DOWN:
 		if ((allowedDevices_ & RemoteDeviceType::Touch) != 0U) {
 			const std::uint32_t id = eis_event_touch_get_id(event);
-			activeTouches_.insert(id);
-			bridge_.touchDown(id, eis_event_touch_get_x(event) + touchOrigin_.x,
-				eis_event_touch_get_y(event) + touchOrigin_.y, timeMsec);
+			bridge_.touchDown(sessionId_, id, eis_event_touch_get_x(event) + touchOrigin_.x,
+				eis_event_touch_get_y(event) + touchOrigin_.y, eventTimeMsec(event));
 			pendingTouchFrame_ = true;
 		}
 		break;
 	case EIS_EVENT_TOUCH_MOTION:
 		if ((allowedDevices_ & RemoteDeviceType::Touch) != 0U) {
-			bridge_.touchMotion(eis_event_touch_get_id(event),
+			bridge_.touchMotion(sessionId_, eis_event_touch_get_id(event),
 				eis_event_touch_get_x(event) + touchOrigin_.x,
 				eis_event_touch_get_y(event) + touchOrigin_.y,
-				timeMsec);
+				eventTimeMsec(event));
 			pendingTouchFrame_ = true;
 		}
 		break;
 	case EIS_EVENT_TOUCH_UP:
 		if ((allowedDevices_ & RemoteDeviceType::Touch) != 0U) {
 			const std::uint32_t id = eis_event_touch_get_id(event);
-			activeTouches_.erase(id);
-			bridge_.touchUp(
-				id, eis_event_touch_get_is_cancel(event), timeMsec);
+			bridge_.touchUp(sessionId_,
+				id, eis_event_touch_get_is_cancel(event), eventTimeMsec(event));
 			pendingTouchFrame_ = true;
 		}
 		break;
@@ -461,14 +463,7 @@ void EisClient::releaseAllInputs() {
 			bridge_.keyboardKey(key, false, now);
 		}
 	}
-	if (!activeTouches_.empty()) {
-		const auto touches = activeTouches_;
-		activeTouches_.clear();
-		for (std::uint32_t id : touches) {
-			bridge_.touchUp(id, true, now);
-		}
-		bridge_.touchFrame();
-	}
+	bridge_.cancelTouches(sessionId_);
 	pendingPointerFrame_ = false;
 	pendingTouchFrame_ = false;
 	pendingModifiersSync_ = false;

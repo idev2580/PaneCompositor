@@ -36,6 +36,7 @@ ColumnLayout {
     Layout.fillWidth: true
     Label { text: qsTr("Hidden Network"); font.bold: true }
     TextField {
+        background: ShellFieldBackground {}
         id: ssidField
         // Selection on the main colour: the palette's highlight is the focus
         // ring colour (PanelWindow.qml).
@@ -48,7 +49,7 @@ ColumnLayout {
         readonly property int byteLength: form.utf8Length(text)
         onTextChanged: form.failed = false
     }
-    ComboBox {
+    ShellComboBox {
         id: securityBox
         objectName: "hiddenSecurity"
         Layout.fillWidth: true
@@ -63,6 +64,7 @@ ColumnLayout {
         ]
     }
     TextField {
+        background: ShellFieldBackground {}
         id: secretField
         // Selection on the main colour: the palette's highlight is the focus
         // ring colour (PanelWindow.qml).
@@ -90,7 +92,7 @@ ColumnLayout {
             : form.failed ? qsTr("Could not connect: Wi-Fi is not available.") : ""
     }
     RowLayout {
-        Button {
+        ShellButton {
             objectName: "hiddenCancel"
             icon.source: "qrc:/pane/icons/cancel.svg"
             text: qsTr("Cancel")
@@ -99,7 +101,7 @@ ColumnLayout {
                 form.closeRequested()
             }
         }
-        Button {
+        ShellButton {
             objectName: "hiddenConnect"
             icon.source: "qrc:/pane/icons/link.svg"
             text: qsTr("Connect")

@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Pane.Input 1.0
 
 // Full-screen overlay consent dialog for ScreenCast, RemoteDesktop, and
 // interactive Screenshot requests (same visual system as pane-polkit-agent).
@@ -21,6 +22,15 @@ Window {
     visible: false
     color: Theme.scrim
     title: qsTr("Permission Request")
+
+    component ConsentButton: Button {
+        down: pressed || area.pressed
+        ClickArea { id: area; anchors.fill: parent; target: parent }
+    }
+    component ConsentCheck: CheckBox {
+        down: pressed || area.pressed
+        ClickArea { id: area; anchors.fill: parent; target: parent }
+    }
 
     Binding {
         target: Theme
@@ -97,6 +107,8 @@ Window {
         height: content.implicitHeight + 48
         radius: 12
         color: palette.window
+        border.width: 1
+        border.color: Theme.border
 
         ColumnLayout {
             id: content
@@ -143,7 +155,7 @@ Window {
                 visible: dialog.controller !== null && dialog.controller.askScreenCast
                     && dialog.controller.allowMonitors && dialog.controller.allowWindows
                 spacing: 8
-                Button {
+                ConsentButton {
                     objectName: "monitorTabButton"
                     text: qsTr("Monitor")
                     checkable: true
@@ -153,7 +165,7 @@ Window {
                         dialog.selectedIndex = 0
                     }
                 }
-                Button {
+                ConsentButton {
                     objectName: "windowTabButton"
                     text: qsTr("Window")
                     checkable: true
@@ -175,12 +187,27 @@ Window {
                 spacing: 4
                 model: dialog.currentChoices()
                 delegate: ItemDelegate {
+                    id: sourceItem
+                    objectName: "source" + index
+                    down: pressed || sourceArea.pressed
+                    ClickArea { id: sourceArea; anchors.fill: parent; target: sourceItem }
                     required property int index
                     required property var modelData
                     width: sourceList.width
                     height: 36
                     text: modelData.label || modelData.id || ""
                     highlighted: dialog.selectedIndex === index
+                    palette.highlightedText: Theme.textOnAccent
+                    background: Rectangle {
+                        radius: 8
+                        color: sourceItem.highlighted
+                            ? (sourceItem.down ? Theme.accentPressed
+                                : sourceItem.hovered ? Theme.accentHover : Theme.accent)
+                            : (sourceItem.down ? Theme.surfacePressed
+                                : sourceItem.hovered ? Theme.surfaceHover : "transparent")
+                        border.width: sourceItem.activeFocus ? 1 : 0
+                        border.color: Theme.focusRing
+                    }
                     onClicked: dialog.selectedIndex = index
                 }
             }
@@ -192,21 +219,21 @@ Window {
                     font.bold: true
                     text: qsTr("Allowed input devices")
                 }
-                CheckBox {
+                ConsentCheck {
                     objectName: "keyboardCheck"
                     visible: dialog.controller !== null && dialog.controller.allowKeyboard
                     text: qsTr("Keyboard")
                     checked: dialog.grantKeyboard
                     onToggled: dialog.grantKeyboard = checked
                 }
-                CheckBox {
+                ConsentCheck {
                     objectName: "pointerCheck"
                     visible: dialog.controller !== null && dialog.controller.allowPointer
                     text: qsTr("Mouse / Pointer")
                     checked: dialog.grantPointer
                     onToggled: dialog.grantPointer = checked
                 }
-                CheckBox {
+                ConsentCheck {
                     objectName: "touchCheck"
                     visible: dialog.controller !== null && dialog.controller.allowTouch
                     text: qsTr("Touchscreen")
@@ -215,7 +242,7 @@ Window {
                 }
             }
 
-            CheckBox {
+            ConsentCheck {
                 objectName: "rememberCheck"
                 visible: dialog.controller !== null && dialog.controller.allowPersist
                 text: qsTr("Remember this permission")
@@ -226,12 +253,20 @@ Window {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: 8
-                Button {
+                ConsentButton {
+                    id: cancelButton
                     objectName: "cancelButton"
                     text: qsTr("Cancel")
+                    background: Rectangle {
+                        radius: 8
+                        color: cancelButton.down ? Theme.surfacePressed
+                            : cancelButton.hovered ? Theme.surfaceHover : "transparent"
+                        border.width: cancelButton.activeFocus ? 1 : 0
+                        border.color: Theme.focusRing
+                    }
                     onClicked: if (dialog.controller) dialog.controller.reject()
                 }
-                Button {
+                ConsentButton {
                     objectName: "allowButton"
                     text: dialog.controller && dialog.controller.mode === "screenshot"
                         ? qsTr("Capture")
